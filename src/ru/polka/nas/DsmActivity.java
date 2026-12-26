@@ -13,12 +13,18 @@ import java.security.cert.*;
 
 /** The whole DSM desktop in a window of the app, for settings that have no screen of their own. */
 public class DsmActivity extends Activity {
-    private WebView web; private ValueCallback<Uri[]> chooser; private boolean picking; private String host;
+    private WebView web; private ValueCallback<Uri[]> chooser; private boolean picking; private Uri base;
+    private static int portOf(String scheme, int port) { return port > 0 ? port : "https".equalsIgnoreCase(scheme) ? 443 : "http".equalsIgnoreCase(scheme) ? 80 : -1; }
+    static boolean sameOrigin(Uri a, Uri b) {
+        if (a == null || b == null) return false;
+        String sa = a.getScheme(), sb = b.getScheme(), ha = a.getHost(), hb = b.getHost();
+        return sa != null && ha != null && sa.equalsIgnoreCase(sb) && ha.equalsIgnoreCase(hb) && portOf(sa, a.getPort()) == portOf(sb, b.getPort());
+    }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (getSharedPreferences("app", MODE_PRIVATE).getBoolean("lock", false)) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         final Syno s; try { s = new Store(this).syno(getIntent().getStringExtra("nas")); } catch (Exception e) { finish(); return; }
-        final String arc = getIntent().getStringExtra("arc"); final String at = getIntent().getStringExtra("at") != null ? getIntent().getStringExtra("at") : s.at(), sid = s.session(at); host = Uri.parse(at).getHost();
+        final String arc = getIntent().getStringExtra("arc"); final String at = getIntent().getStringExtra("at") != null ? getIntent().getStringExtra("at") : s.at(), sid = s.session(at); base = Uri.parse(at);
         LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setBackgroundColor(0xFF14171F); l.setFitsSystemWindows(true);
         LinearLayout bar = new LinearLayout(this); bar.setGravity(Gravity.CENTER_VERTICAL);
         TextView t = new TextView(this); t.setText(arc != null ? "ARC Control" : "DSM целиком"); t.setTextColor(0xFFF3F4FA); t.setTextSize(17); int d = Math.round(getResources().getDisplayMetrics().density * 16); t.setPadding(d, 0, d, 0);
@@ -34,12 +40,12 @@ public class DsmActivity extends Activity {
             public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { finish(); return true; }
             /** The page of ARC Control takes the token of the session from the DSM desktop around it; here there is no desktop, so the token is put in by hand. */
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-                Uri a = r.getUrl(); if (arc == null || !r.isForMainFrame() || !(host != null && host.equals(a.getHost()) && "/webman/3rdparty/arc-control/ui/index.html".equals(a.getPath()))) return null;
-                try { String h = new String(s.arcPage(), "UTF-8"); int i = h.indexOf("<head>"); if (i < 0) return null; String js = "<script>window.SYNO={SDS:{Session:{SynoToken:" + org.json.JSONObject.quote(String.valueOf(s.token())).replace("</", "<\\/") + "}}};try{if(localStorage.getItem('darkMode')===null)localStorage.setItem('darkMode','" + getIntent().getBooleanExtra("dark", true) + "')}catch(e){}</script>"; return new WebResourceResponse("text/html", "utf-8", new ByteArrayInputStream((h.substring(0, i + 6) + js + h.substring(i + 6)).getBytes("UTF-8"))); }
+                Uri a = r.getUrl(); if (arc == null || !r.isForMainFrame() || !(sameOrigin(base, a) && "/webman/3rdparty/arc-control/ui/index.html".equals(a.getPath()))) return null;
+                try { String h = new String(s.arcPage(), "UTF-8"); int i = h.indexOf("<head>"); if (i < 0) return null; String tok = s.token(); String js = "<script>window.SYNO={SDS:{Session:{SynoToken:" + (tok == null ? "null" : org.json.JSONObject.quote(tok).replace("</", "<\\/")) + "}}};try{if(localStorage.getItem('darkMode')===null)localStorage.setItem('darkMode','" + getIntent().getBooleanExtra("dark", true) + "')}catch(e){}</script>"; return new WebResourceResponse("text/html", "utf-8", new ByteArrayInputStream((h.substring(0, i + 6) + js + h.substring(i + 6)).getBytes("UTF-8"))); }
                 catch (Exception e) { return new WebResourceResponse("text/html", "utf-8", new ByteArrayInputStream("<meta name=viewport content='width=device-width'><body style='font:17px sans-serif;padding:24px;background:#14171F;color:#fff'>ARC Control \u043d\u0435 \u043e\u0442\u043a\u0440\u044b\u043b\u0441\u044f".getBytes())); }
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, String u) {
-                Uri a = Uri.parse(u); if (host != null && host.equals(a.getHost())) return false;
+                Uri a = Uri.parse(u); if (sameOrigin(base, a)) return false;
                 if ("https".equals(a.getScheme()) || "http".equals(a.getScheme())) try { startActivity(new Intent(Intent.ACTION_VIEW, a)); } catch (ActivityNotFoundException e) { }
                 return true;
             }
@@ -48,7 +54,7 @@ public class DsmActivity extends Activity {
                 try { // the same certificate the user has already accepted for this NAS, and no other
                     byte[] c = SslCertificate.saveState(e.getCertificate()).getByteArray("x509-certificate");
                     X509Certificate k = (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(c));
-                    ok = host != null && host.equals(Uri.parse(e.getUrl()).getHost()) && s.known(k, e.getPrimaryError() == SslError.SSL_IDMISMATCH);
+                    ok = sameOrigin(base, Uri.parse(e.getUrl())) && s.known(k, e.getPrimaryError() == SslError.SSL_IDMISMATCH);
                 } catch (Exception z) { }
                 if (ok) h.proceed(); else { h.cancel(); Toast.makeText(DsmActivity.this, "Сертификат NAS не тот, что сохранён в Polka", Toast.LENGTH_LONG).show(); }
             }

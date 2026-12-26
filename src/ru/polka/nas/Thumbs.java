@@ -28,12 +28,15 @@ final class Thumbs {
         } finally { gate.release(); }
         throw last;
     }
-    static File file(Syno nas, File dir, String space, String size, String key, String id) throws IOException {
+    static String hash(String s) throws IOException {
         try {
-            byte[] h = MessageDigest.getInstance("SHA-1").digest((nas.base + "|" + space + "|" + size + "|" + key + "|" + id).getBytes("UTF-8"));
-            StringBuilder n = new StringBuilder(); for (byte b : h) n.append(String.format(Locale.ROOT, "%02x", b & 255));
-            return new File(dir, n.toString());
+            byte[] h = MessageDigest.getInstance("SHA-256").digest(s.getBytes("UTF-8"));
+            StringBuilder n = new StringBuilder(64); for (byte b : h) n.append(String.format(Locale.ROOT, "%02x", b & 255));
+            return n.toString();
         } catch (NoSuchAlgorithmException e) { throw new IOException(e); }
+    }
+    static File file(Syno nas, File dir, String space, String size, String key, String id) throws IOException {
+        return new File(dir, hash(nas.base + "|" + space + "|" + size + "|" + key + "|" + id));
     }
     private static void fetch(Syno nas, File f, String space, String size, String key, String id, boolean quoted) throws IOException {
         Map<String, String> q = new LinkedHashMap<String, String>();

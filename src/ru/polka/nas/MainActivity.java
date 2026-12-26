@@ -205,7 +205,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 Offline.remove(this, id, null); Contacts.forget(this, id); Pairs.forget(this, id); Motion.forget(this, id); Past.file(getFilesDir(), id).delete(); Said.forget(Said.file(getFilesDir(), id));
                 Syno s = store.forget(id); final Syno gone = s; runOnUiThread(new Runnable() { public void run() { if (gone != null && !MusicService.list.isEmpty() && MusicService.list.get(0).api == gone) MusicService.command("stop", 0); } }); if (m.equals("remove")) store.remove(id);
                 DocsProvider.changed(this); StatusWidget.draw(this);
-                if (!Transfers.needs("/open/")) wipe(OpenProvider.root(this), Long.MAX_VALUE); if (s != null) s.logout();
+                if (!Transfers.needs("/open/")) wipe(OpenProvider.root(this), Long.MAX_VALUE); if (s != null) { Stream.drop(s); s.logout(); }
                 return state();
             }
             case "has": return new JSONObject().put("yes", need().has(a.getString("api")));
@@ -250,13 +250,13 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 runOnUiThread(new Runnable() { public void run() { try { startActivityForResult(i, SHOT); } catch (ActivityNotFoundException e) { emit("nocamera", "null"); } } }); return null;
             }
             case "scanPick": pick("pages"); return null;
-            case "scanDrop": new File(OpenProvider.scans(this), a.getString("id")).delete(); return null;
+            case "scanDrop": new File(OpenProvider.scans(this), new File(a.getString("id")).getName()).delete(); return null;
             case "scanSave": {
                 JSONArray l = a.getJSONArray("pages"); List<Scan.Page> pages = new ArrayList<Scan.Page>();
                 for (int i = 0; i < l.length(); i++) { Scan.Page p = new Scan.Page(); Bitmap b = flat(l.getJSONObject(i).getString("id"), l.getJSONObject(i).getJSONArray("corners"), l.getJSONObject(i).getString("mode"), 2200); p.w = b.getWidth(); p.h = b.getHeight(); p.jpeg = jpeg(b, "bw".equals(l.getJSONObject(i).getString("mode")) ? 60 : 78); b.recycle(); pages.add(p); }
                 File f = new File(new File(OpenProvider.out(this), String.valueOf(System.nanoTime())), Transfers.clean(a.getString("name"))); f.getParentFile().mkdirs();
                 OutputStream o = new BufferedOutputStream(new FileOutputStream(f)); try { Scan.pdf(pages, o); } finally { o.close(); }
-                for (int i = 0; i < l.length(); i++) new File(OpenProvider.scans(this), l.getJSONObject(i).getString("id")).delete();
+                for (int i = 0; i < l.length(); i++) new File(OpenProvider.scans(this), new File(l.getJSONObject(i).getString("id")).getName()).delete();
                 List<Integer> ids = new ArrayList<Integer>(); put(OpenProvider.uri(this, f), f.getName(), "", f.length(), System.currentTimeMillis(), "application/pdf", ids); return describe(ids);
             }
             case "watch": {
@@ -711,7 +711,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
             if (p.equals("/pdf")) return res("image/jpeg", new FileInputStream(Pics.pdf(getApplicationContext(), need(), new File(getCacheDir(), "thumbs"), u.getQueryParameter("p"), u.getQueryParameter("t"), Long.parseLong(u.getQueryParameter("n")), "large".equals(u.getQueryParameter("s")))));
             if (p.equals("/phone")) return res("image/jpeg", new ByteArrayInputStream(Pics.phone(getApplicationContext(), Long.parseLong(u.getQueryParameter("id")), "1".equals(u.getQueryParameter("v")), "xl".equals(u.getQueryParameter("s")) ? 1920 : 384)));
             if (p.equals("/note")) { // a picture inside a note
-                File f = new File(new File(getCacheDir(), "thumbs"), "note" + Integer.toHexString((store.currentId() + u.getQuery()).hashCode()) + "_" + u.getQueryParameter("file").replaceAll("[^A-Za-z0-9]", ""));
+                File f = new File(new File(getCacheDir(), "thumbs"), "note_" + Thumbs.hash(store.currentId() + "|" + u.getQueryParameter("id") + "|" + u.getQueryParameter("file")));
                 if (!f.exists()) { f.getParentFile().mkdirs(); File t = File.createTempFile("note", null, getCacheDir()); boolean ok = false; try { OutputStream o = new FileOutputStream(t); try { need().noteFile(u.getQueryParameter("id"), u.getQueryParameter("file"), o, new Syno.Progress() { public void at(long d) throws IOException { if (d > 40000000L) throw new IOException("BIG"); } }); } finally { o.close(); } ok = t.renameTo(f); } finally { if (!ok) t.delete(); } }
                 return res("image/jpeg", new FileInputStream(f));
             }
