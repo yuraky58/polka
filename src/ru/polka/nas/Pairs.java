@@ -23,8 +23,13 @@ public class Pairs extends JobService {
         if (tree != null) { boolean used = false; for (int i = 0; i < b.length(); i++) if (b.optJSONObject(i).optString("tree").equals(tree)) used = true; if (!used) try { c.getContentResolver().releasePersistableUriPermission(Uri.parse(tree), 3); } catch (RuntimeException e) { } } schedule(c);
     }
     static void forget(Context c, String nas) { JSONArray a = list(c); for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i).optString("nas").equals(nas)) remove(c, a.optJSONObject(i).optString("id")); }
+    private static volatile boolean moved;
     static File index(Context c, String id) { return new File(new File(c.getFilesDir(), "pairs"), id + ".json"); }
-    static File safe(Context c) { File f = c.getExternalFilesDir("removed"); return f != null ? f : new File(c.getFilesDir(), "removed"); }
+    static File safe(Context c) {
+        File to = new File(c.getFilesDir(), "removed");
+        if (!moved) synchronized (Pairs.class) { if (!moved) { Mirror.migrate(c.getExternalFilesDir("removed"), to); moved = true; } }
+        return to;
+    }
     static void schedule(Context c) { JobScheduler js = (JobScheduler) c.getSystemService(JOB_SCHEDULER_SERVICE); JSONArray a = list(c); boolean any = false, wifi = true; for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i).optBoolean("on", true)) { any = true; if (!a.optJSONObject(i).optBoolean("wifi", true)) wifi = false; } if (!any) js.cancel(JOB); else js.schedule(new JobInfo.Builder(JOB, new ComponentName(c, Pairs.class)).setPeriodic(3600 * 1000L).setPersisted(true).setRequiredNetworkType(wifi ? JobInfo.NETWORK_TYPE_UNMETERED : JobInfo.NETWORK_TYPE_ANY).build()); }
     static void inApp(final Context c, final String only, final boolean sure) { if (running.get()) return; TransferService.start(c); new Thread() { public void run() { sync(c, only, sure); } }.start(); }
 

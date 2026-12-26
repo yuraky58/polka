@@ -204,7 +204,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 Offline.remove(this, id, null); Contacts.forget(this, id); Pairs.forget(this, id); Motion.forget(this, id); Past.file(getFilesDir(), id).delete(); Said.forget(Said.file(getFilesDir(), id));
                 Syno s = store.forget(id); final Syno gone = s; runOnUiThread(new Runnable() { public void run() { if (gone != null && !MusicService.list.isEmpty() && MusicService.list.get(0).api == gone) MusicService.command("stop", 0); } }); if (m.equals("remove")) store.remove(id);
                 DocsProvider.changed(this); StatusWidget.draw(this);
-                if (!Transfers.needs("/open/")) wipe(OpenProvider.root(this), Long.MAX_VALUE); if (s != null) s.logout();
+                if (!Transfers.needs("/open/")) wipe(OpenProvider.root(this), Long.MAX_VALUE); if (s != null) { s.logout(); s.wipe(); }
                 return state();
             }
             case "has": return new JSONObject().put("yes", need().has(a.getString("api")));
@@ -232,7 +232,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
             case "said": return Said.read(Said.file(getFilesDir(), store.currentId()));
             case "saidClear": Said.forget(Said.file(getFilesDir(), store.currentId())); return null;
             case "story": { Syno s = need(); IOException e = s.homeFault(); return s.story() + (e == null ? "" : ", дом: " + Errors.of(e).replaceAll("^cert:.*", "cert")); }
-            case "docs": app().edit().putBoolean("docs", a.getBoolean("on")).commit(); DocsProvider.changed(this); return appState();
+            case "docs": { boolean on = a.getBoolean("on"); if (on && app().getBoolean("lock", false)) check(); app().edit().putBoolean("docs", on).commit(); DocsProvider.changed(this); return appState(); }
             case "offAdd": Offline.add(this, store.currentId(), a.getString("path")); askNotes(); Offline.inApp(getApplicationContext()); return Offline.json(this);
             case "offRemove": Offline.remove(this, store.currentId(), a.getString("path")); return Offline.json(this);
             case "offSync": Offline.inApp(getApplicationContext()); return Offline.json(this);

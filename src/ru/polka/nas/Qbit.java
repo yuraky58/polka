@@ -7,8 +7,30 @@ import org.json.*;
 
 /** qBittorrent on the NAS, through its Web API v2: 4.1 to 5.x. Its address, login and password are its own, not those of DSM. */
 final class Qbit {
-    final String base; private final String user, pass; private final Syno net; private volatile String cookie, api;
-    Qbit(String base, String user, String pass, String pin) throws IOException { this.base = base; this.user = user; this.pass = pass; net = new Syno(base, "", "", null, pin); }
+    final String base; private final String user; private final char[] pass; private final Syno net; private volatile Syno owner; private volatile String cookie, api; private volatile boolean wiped;
+    Qbit(String base, String user, String pass, String pin) throws IOException { this.base = base; this.user = user; this.pass = pass == null ? null : pass.toCharArray(); net = new Syno(base, "", "", null, pin); }
+    void bind(Syno nas) { owner = nas; }
+    synchronized void wipe() { wiped = true; if (pass != null) Arrays.fill(pass, '\0'); cookie = null; }
+    /** Plain http on the NAS's own host must not send credentials in a foreign network where the NAS is not proved to be there. */
+    static void checkSafe(String qbUrl, Syno nas) throws IOException {
+        if (nas == null || qbUrl == null || !qbUrl.regionMatches(true, 0, "http://", 0, 7)) return;
+        String qh; try { qh = new URL(qbUrl).getHost(); } catch (MalformedURLException e) { return; }
+        String h = nas.homeUrl();
+        if (h != null) {
+            try {
+                if (qh.equalsIgnoreCase(new URL(h).getHost())) {
+                    if (!nas.atHome()) try { nas.checkHome(); } catch (IOException e) { }
+                    if (!nas.atHome() || (h.startsWith("http:") && nas.base.startsWith("https:") && !nas.proved())) throw new IOException("QB away");
+                }
+            } catch (MalformedURLException e) { }
+            return;
+        }
+        if (nas.base.startsWith("https:")) try {
+            if (qh.equalsIgnoreCase(new URL(nas.base).getHost())) {
+                try { nas.hello(); } catch (IOException e) { throw new IOException("QB away"); }
+            }
+        } catch (MalformedURLException e) { }
+    }
 
     private HttpURLConnection open(String path) throws IOException {
         HttpURLConnection c = net.conn(base, "/api/v2/" + path, false); c.setConnectTimeout(8000); c.setReadTimeout(25000);
@@ -21,9 +43,11 @@ final class Qbit {
     private static void send(HttpURLConnection c, String type, byte[] b) throws IOException { c.setDoOutput(true); c.setRequestProperty("Content-Type", type); c.setFixedLengthStreamingMode(b.length); OutputStream o = c.getOutputStream(); try { o.write(b); } finally { o.close(); } }
     /** 200 and "Ok." before 5.2, an empty 204 since then; the cookie has changed its name too, so any name is taken. */
     private synchronized void login(String stale) throws IOException {
+        if (wiped || pass == null) throw new IOException("QB unset");
+        checkSafe(base, owner);
         if (cookie != null && !cookie.equals(stale)) return; cookie = null; HttpURLConnection c = open("auth/login");
         try {
-            send(c, "application/x-www-form-urlencoded", ("username=" + Syno.enc(user) + "&password=" + Syno.enc(pass)).getBytes("UTF-8")); int r = c.getResponseCode();
+            send(c, "application/x-www-form-urlencoded", ("username=" + Syno.enc(user) + "&password=" + Syno.enc(new String(pass))).getBytes("UTF-8")); int r = c.getResponseCode();
             if (r / 100 == 3) throw new IOException("REDIRECT " + c.getHeaderField("Location")); if (r == 401) throw new IOException("QB auth"); if (r == 403) throw new IOException("QB ban"); if (r >= 500) throw new IOException("HTTP " + r); if (r / 100 != 2) throw new IOException("QB none");
             String t = body(c).trim(); if (t.equals("Fails.")) throw new IOException("QB auth"); if (t.length() > 0 && !t.equals("Ok.")) throw new IOException("QB none");
             StringBuilder k = new StringBuilder(); for (Map.Entry<String, List<String>> e : c.getHeaderFields().entrySet()) if ("set-cookie".equalsIgnoreCase(e.getKey())) for (String v : e.getValue()) { if (k.length() > 0) k.append("; "); k.append(v.split(";")[0].trim()); }
@@ -31,6 +55,8 @@ final class Qbit {
         } catch (IOException e) { throw net.map(e); } finally { c.disconnect(); }
     }
     private String call(String path, String type, byte[] b) throws IOException {
+        if (wiped) throw new IOException("QB unset");
+        checkSafe(base, owner);
         for (int i = 0; ; i++) {
             if (cookie == null) login(null); String was = cookie; HttpURLConnection c = open(path);
             try {

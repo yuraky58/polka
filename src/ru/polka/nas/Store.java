@@ -1,6 +1,7 @@
 package ru.polka.nas;
 
 import android.content.*;
+import android.os.Build;
 import android.security.keystore.*;
 import android.util.Base64;
 import java.io.IOException;
@@ -53,12 +54,12 @@ final class Store {
     void quick(String id, String qc) throws JSONException { synchronized (LOCK) { JSONObject o = find(id); if (o == null) return; o.remove("qc"); if (qc != null) o.put("qc", qc); put(o, false); } }
     /** qBittorrent of this NAS; its password is sealed like the one of DSM. */
     private static final Map<String, Qbit> bits = new ConcurrentHashMap<String, Qbit>();
-    void qbit(String id, String url, String user, String pass, String pin) throws Exception { Qbit q = null; JSONObject b = null; if (url != null) { q = new Qbit(url, user, pass, pin); q.version(); b = new JSONObject().put("url", url).put("user", user).put("pass", seal(pass)); if (pin != null) b.put("pin", pin); }
-        synchronized (LOCK) { JSONObject o = find(id); if (o == null) return; if (b == null) { o.remove("qb"); bits.remove(id); } else { o.put("qb", b); bits.put(id, q); } put(o, false); } }
-    Qbit qbit(String id) throws IOException { synchronized (LOCK) { Qbit q = bits.get(id); if (q != null) return q; JSONObject o = find(id), b = o == null ? null : o.optJSONObject("qb"); String pw = b == null ? null : unseal(b.optString("pass")); if (pw == null) throw new IOException("QB unset"); q = new Qbit(b.optString("url"), b.optString("user"), pw, b.has("pin") ? b.optString("pin") : null); bits.put(id, q); return q; } }
+    void qbit(String id, String url, String user, String pass, String pin) throws Exception { Qbit q = null; JSONObject b = null; if (url != null) { q = new Qbit(url, user, pass, pin); q.bind(live.get(id)); q.version(); b = new JSONObject().put("url", url).put("user", user).put("pass", seal(pass)); if (pin != null) b.put("pin", pin); }
+        synchronized (LOCK) { JSONObject o = find(id); if (o == null) return; Qbit old; if (b == null) { o.remove("qb"); old = bits.remove(id); } else { o.put("qb", b); old = bits.put(id, q); } if (old != null && old != q) old.wipe(); put(o, false); } }
+    Qbit qbit(String id) throws IOException { synchronized (LOCK) { Qbit q = bits.get(id); if (q != null) { q.bind(live.get(id)); return q; } JSONObject o = find(id), b = o == null ? null : o.optJSONObject("qb"); String pw = b == null ? null : unseal(b.optString("pass")); if (pw == null) throw new IOException("QB unset"); q = new Qbit(b.optString("url"), b.optString("user"), pw, b.has("pin") ? b.optString("pin") : null); q.bind(live.get(id)); bits.put(id, q); return q; } }
     String password(String id) { JSONObject o = find(id); return o == null || !o.has("pass") ? null : unseal(o.optString("pass")); }
     void remove(String id) throws JSONException {
-        put(new JSONObject().put("id", id), true); live.remove(id); bits.remove(id);
+        put(new JSONObject().put("id", id), true); Syno s = live.remove(id); if (s != null) s.wipe(); Qbit q = bits.remove(id); if (q != null) q.wipe();
         JSONArray a = list(); if (id.equals(currentId())) current(a.length() > 0 ? a.getJSONObject(0).getString("id") : "");
     }
     /** What the UI may know: no secrets. */
@@ -85,7 +86,7 @@ final class Store {
         return id;
     }
     /** An address and an account stay in the list, the password goes away. */
-    Syno forget(String id) throws JSONException { synchronized (LOCK) { JSONObject o = find(id); if (o != null) { o.remove("pass"); o.remove("device"); o.remove("qb"); put(o, false); } bits.remove(id); return live.remove(id); } }
+    Syno forget(String id) throws JSONException { synchronized (LOCK) { JSONObject o = find(id); if (o != null) { o.remove("pass"); o.remove("device"); o.remove("qb"); put(o, false); } Qbit q = bits.remove(id); if (q != null) q.wipe(); return live.remove(id); } }
 
     Syno syno(String id) throws IOException { synchronized (LOCK) {
         Syno s = live.get(id); if (s != null) return s;
@@ -116,6 +117,13 @@ final class Store {
         SecretKey k = (SecretKey) ks.getKey(ALIAS, null);
         if (k != null) return k;
         KeyGenerator g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        if (Build.VERSION.SDK_INT >= 28) try { // hardware StrongBox when available on the device
+            KeyGenParameterSpec.Builder sb = new KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE);
+            KeyGenParameterSpec.Builder.class.getMethod("setIsStrongBoxBacked", boolean.class).invoke(sb, Boolean.TRUE);
+            g.init(sb.build());
+            return g.generateKey();
+        } catch (Exception e) { /* no StrongBox: fall back to TEE */ }
         g.init(new KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
         return g.generateKey();

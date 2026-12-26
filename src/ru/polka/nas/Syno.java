@@ -25,7 +25,9 @@ public class Syno {
     public interface Source { InputStream open() throws IOException; }
 
     public final String base;
-    private final String user, pass;
+    private final String user;
+    private final char[] pass;
+    private volatile boolean wiped;
     private volatile String device;
     private final String pin;
     private volatile String seenFp;
@@ -40,7 +42,7 @@ public class Syno {
     private long infoAt;
 
     public Syno(String base, String user, String pass, String device, String pin) throws IOException {
-        this.base = base; this.route = base; this.user = user; this.pass = pass; this.device = device; this.pin = pin;
+        this.base = base; this.route = base; this.user = user; this.pass = pass == null ? null : pass.toCharArray(); this.device = device; this.pin = pin;
         String q = base.matches("(?i)https://[a-z0-9-]+\\.quickconnect\\.(to|cn)") ? Quick.id(base) : null; only = q != null; if (only) { qc = q; tld = base.substring(base.length() - 2); }
         try {
             TrustManagerFactory f = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
@@ -181,6 +183,7 @@ public class Syno {
     /** Why the home address was of no use the last time. */
     public IOException homeFault() { return homeBad; }
     public boolean atHome() { return home != null && route.equals(home); }
+    String homeUrl() { return home; }
     /** Looks whether the home address answers and is the same NAS. Nothing secret is sent before that is known. */
     public void checkHome() throws IOException {
         strayed = 0; String h = home; if (h == null) { route = rest(); if (route.equals(quick) && !only) strayed = System.currentTimeMillis(); return; }
@@ -319,14 +322,15 @@ public class Syno {
     }
 
     /** Logs in and returns the device token, if DSM issued one (it replaces the 2FA code next time). */
-    public synchronized String login(String otp) throws IOException { boolean own = safe.get() == null && (base.startsWith("https:") || route.startsWith("https:")); if (own) safe.set(true); try { for (int i = 0; ; i++) { String at = way(); try { return login(at, otp); } catch (ApiError e) { throw e; } catch (IOException e) { if (i > 1 || !left(e, at)) throw e; } } } finally { if (own) safe.remove(); } } // a new sign-in at home over http must not carry the password in the open
+    public synchronized String login(String otp) throws IOException { if (wiped || pass == null) throw new ApiError(400, "SYNO.API.Auth"); boolean own = safe.get() == null && (base.startsWith("https:") || route.startsWith("https:")); if (own) safe.set(true); try { for (int i = 0; ; i++) { String at = way(); try { return login(at, otp); } catch (ApiError e) { throw e; } catch (IOException e) { if (i > 1 || !left(e, at)) throw e; } } } finally { if (own) safe.remove(); } } // a new sign-in at home over http must not carry the password in the open
     private String login(String at, String otp) throws IOException {
+        if (wiped || pass == null) throw new ApiError(400, "SYNO.API.Auth");
         String cgi = cgi("SYNO.API.Auth");
         int max = info.optJSONObject("SYNO.API.Auth").optInt("maxVersion", 3);
         sess.remove(hostOf(at));
         Map<String, String> p = new LinkedHashMap<String, String>();
         p.put("api", "SYNO.API.Auth"); p.put("version", String.valueOf(Math.min(max, 6))); p.put("method", "login");
-        p.put("account", user); p.put("passwd", pass); p.put("format", "sid");
+        p.put("account", user); p.put("passwd", new String(pass)); p.put("format", "sid");
         p.put("enable_syno_token", "yes");
         p.put("device_name", "Polka Android");
         if (otp != null && otp.length() > 0) { p.put("otp_code", otp); p.put("enable_device_token", "yes"); }
@@ -349,6 +353,13 @@ public class Syno {
             p.put("api", "SYNO.API.Auth"); p.put("version", "1"); p.put("method", "logout"); p.put("_sid", e.getValue().sid);
             post(at, cgi("SYNO.API.Auth"), "SYNO.API.Auth", body(p)); break;
         } catch (Exception x) { /* session dies on its own */ }
+        sess.clear();
+    }
+    /** Clears in-memory credentials once the user signs out or removes this NAS. */
+    public synchronized void wipe() {
+        wiped = true;
+        if (pass != null) Arrays.fill(pass, '\0');
+        device = null;
         sess.clear();
     }
 

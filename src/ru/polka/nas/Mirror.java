@@ -48,6 +48,34 @@ final class Mirror {
     }
     private void forget(String key) { List<String> d = new ArrayList<String>(); for (Iterator<String> i = seen.keys(); i.hasNext(); ) { String k = i.next(); if (k.equals(key) || k.startsWith(key + "/")) d.add(k); } for (String k : d) seen.remove(k); }
     static void wipe(File f) { File[] l = f.listFiles(); if (l != null) for (File x : l) wipe(x); f.delete(); }
+    /** Moves legacy files from external app storage into private internal storage without overwriting newer copies. */
+    static void migrate(File from, File to) {
+        if (from == null || !from.isDirectory() || from.equals(to)) return;
+        File[] l = from.listFiles(); if (l == null || l.length == 0) { from.delete(); return; }
+        to.mkdirs();
+        for (File f : l) {
+            File dst = new File(to, f.getName());
+            if (!dst.exists() && f.renameTo(dst)) continue;
+            if (copy(f, dst)) wipe(f);
+        }
+        File[] left = from.listFiles(); if (left == null || left.length == 0) from.delete();
+    }
+    private static boolean copy(File src, File dst) {
+        if (src.isDirectory()) {
+            dst.mkdirs(); File[] l = src.listFiles(); boolean ok = true;
+            if (l != null) for (File f : l) if (!copy(f, new File(dst, f.getName()))) ok = false;
+            return ok;
+        }
+        if (dst.exists()) return true;
+        File t = new File(dst.getPath() + ".mig");
+        try {
+            InputStream i = new FileInputStream(src);
+            try { OutputStream o = new FileOutputStream(t); try { byte[] b = new byte[65536]; int n; while ((n = i.read(b)) > 0) o.write(b, 0, n); } finally { o.close(); } } finally { i.close(); }
+            t.setLastModified(src.lastModified());
+            if (t.renameTo(dst)) return true;
+        } catch (IOException e) { }
+        t.delete(); return false;
+    }
     private void load() {
         seen = new JSONObject(); if (!index.isFile()) return;
         try { InputStream i = new FileInputStream(index); try { ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[16384]; int n; while ((n = i.read(b)) > 0) o.write(b, 0, n); seen = new JSONObject(new String(o.toByteArray(), "UTF-8")); } finally { i.close(); } }

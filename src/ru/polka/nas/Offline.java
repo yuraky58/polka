@@ -14,8 +14,13 @@ public class Offline extends JobService {
     static volatile boolean stop;
     static volatile String current = ""; static volatile int got;
 
+    private static volatile boolean moved;
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("offline", MODE_PRIVATE); }
-    static File root(Context c) { File f = c.getExternalFilesDir("offline"); return f != null ? f : new File(c.getFilesDir(), "offline"); }
+    static File root(Context c) {
+        File to = new File(c.getFilesDir(), "offline");
+        if (!moved) synchronized (Offline.class) { if (!moved) { Mirror.migrate(c.getExternalFilesDir("offline"), to); moved = true; } }
+        return to;
+    }
     static synchronized JSONArray list(Context c) { try { return new JSONArray(prefs(c).getString("list", "[]")); } catch (JSONException e) { return new JSONArray(); } }
     private static synchronized void set(Context c, String id, JSONObject o) throws JSONException { // o == null removes
         JSONArray a = list(c), b = new JSONArray(); boolean had = false;
