@@ -5,7 +5,7 @@ const nasPic = (n, st) => { const e = h('span', { className: 'npic' + (n > 2 ? '
 const bareUrl = u => String(u || '').replace(/^https?:\/\//, ''), hostOf = u => bareUrl(u).replace(/:\d+$/, '').toLowerCase();
 /* An address as people type it becomes { u, o, qc, bare }, or null. */
 function readUrl(t) {
-  let u = String(t || '').trim().replace(/\/+$/, ''); const qc = quickId(u); if (!u) return null; if (qc) u = 'https://' + qc + '.quickconnect.' + (/\.cn/i.test(u) ? 'cn' : 'to');
+  let u = String(t || '').trim().replace(/\/+$/, ''); const qc = quickId(u); if (!u || /\s/.test(u)) return null; if (qc) u = 'https://' + qc + '.quickconnect.' + (/\.cn/i.test(u) ? 'cn' : 'to');
   if (!/^https?:\/\//i.test(u)) u = (/:5000$/.test(u) ? 'http://' : 'https://') + u; let o; try { o = new URL(u); } catch (e) { return null; }
   const bare = !o.port && !/:\d+$/.test(u) && o.protocol === 'https:' && /[a-z]/i.test(o.hostname);
   if (qc) u = o.protocol + '//' + o.hostname; else if (!o.port && !/:\d+$/.test(u)) u = o.protocol + '//' + o.hostname + (o.protocol === 'https:' ? ':5001' : ':5000'); else u = o.protocol + '//' + o.hostname + ':' + (o.port || (o.protocol === 'https:' ? 443 : 80));

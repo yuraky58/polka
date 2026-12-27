@@ -50,6 +50,9 @@ final class Store {
         JSONObject o = find(id); if (o == null) return; o.remove("home"); o.remove("homePin"); o.remove("homeSure");
         if (url != null) { o.put("home", url); if (pin != null) o.put("homePin", pin); } put(o, false);
     } }
+    /** Another main address for the same NAS and account: everything that hangs on its id stays. */
+    void main(String id, String url, String pin, Syno s) throws Exception { synchronized (LOCK) { JSONObject o = find(id); if (o == null) return; o.put("url", url); o.remove("pin"); if (pin != null) o.put("pin", pin); o.remove("qc"); if (s.quickId() != null) o.put("qc", s.quickId()); if (o.has("home") && s.homePin() != null) o.put("homePin", s.homePin());
+        String dev = s.device(); if (o.has("pass") && dev != null) o.put("device", seal(dev)); put(o, false); live.put(id, s); Qbit q = bits.get(id); if (q != null) q.nas = s; } }
     void quick(String id, String qc) throws JSONException { synchronized (LOCK) { JSONObject o = find(id); if (o == null) return; o.remove("qc"); if (qc != null) o.put("qc", qc); put(o, false); } }
     /** qBittorrent of this NAS; its password is sealed like the one of DSM. */
     private static final Map<String, Qbit> bits = new ConcurrentHashMap<String, Qbit>();

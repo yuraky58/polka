@@ -34,14 +34,14 @@ def handle(s,q,n,m):
             return s.ok({"total":3,"cameras":[dict(id=i+1,**(dict(name=x,enabled=i!=2,status=0) if C["age"]=="old" else dict(newName=x,status=3 if i==2 else 1)),ip="192.168.1.9%d"%i,vendor="Hikvision",model="DS-2CD") for i,x in enumerate(NAMES)]})
         if m=="GetCapabilityByCamId": return s.ok(dict(ptzPan=2 if cam==1 else 0,ptzTilt=2 if cam==1 else 0,ptzZoom=2 if cam==1 else 0,ptzPresetNumber=9 if cam==1 else 0))
         if m=="GetSnapshot":
-            C["shots"]+=1
+            C["shots"]+=1; time.sleep(C.get("snail",0))
             if cam==3: return s.er(400)
             return s.out(pic(cam,C["shots"],320 if q.get("profileType")=="2" else 640),"image/jpeg")
         if m=="GetLiveViewPath":
             C["key"]+=1; k="k%030d"%C["key"]; C["keys"].append(k); i=int(q["idList"]); U="http://%s/webapi/entry.cgi?api=SYNO.SurveillanceStation.VideoStreaming&version=1&method=Stream&format=mjpeg&cameraId=%d&StmKey=\"%s\""%(C["host"],i,k)
             return s.ok([dict(id=i,mjpegHttpPath=U if C["stream"] else "",rtspPath="rtsp://syno:key1@10.13.13.9:554/Sms=%d.unicast"%(i,))])
     if n=="VideoStreaming" and m=="Stream":
-        assert q["StmKey"].strip('"') in C["keys"],q; h=s.h; h.send_response(200); h.send_header("Content-Type","multipart/x-mixed-replace;boundary=myboundary"); h.send_header("Connection","close"); h.end_headers(); C["open"]+=1; h.close_connection=True
+        assert q["StmKey"].strip('"') in C["keys"],q; h=s.h; C["asked"]=C.get("asked",0)+1; (time.sleep(5) if C.get("hang")==1 else None); h.send_response(200); h.send_header("Content-Type","multipart/x-mixed-replace;boundary=myboundary"); h.send_header("Connection","close"); h.end_headers(); C["open"]+=1; h.close_connection=True; (h.wfile.flush(),time.sleep(5)) if C.get("hang")==2 else None
         try:
             for i in range(C.get("frames",400)): b=pic(cam,i); h.wfile.write(b"--myboundary\r\nContent-Type: image/jpeg\r\n"+(b"Content-Length: %d\r\n"%len(b) if C["length"] else b"")+b"\r\n"+b+b"\r\n"); h.wfile.flush(); C["n"]+=1; time.sleep(.06)
         except OSError: pass
@@ -62,6 +62,9 @@ def handle(s,q,n,m):
         if m=="CountByCategory":
             if not C["count"]: return s.er(103)
             assert q["reason"].strip('"')=="2,3,4,7",q; return s.ok({"total":SEEN[int(q["cameraIds"].strip('"'))]})
+        if m=="GetThumbnail":
+            e=json.loads(q["eventInfo"])[0]; assert set(e)=={"cameraId","archId","mountId","rec_group","targetTime"} and q["version"]=="5",q; C["thumbs"]=C.get("thumbs",0)+1
+            return s.h.out(json.dumps({"success":True,"data":[{"thumbnail":__import__("base64").b64encode(pic(e["cameraId"],e["targetTime"]%50,320)).decode() if e["cameraId"]<3 else ""}]}).encode())
         if m=="Download": return s.out(b"MP4DATA"*3000,"video/mp4",{"Content-Disposition":"attachment"})
         if m=="Stream":
             b=bytes(i%251 for i in range(700000)); r=(s.h.headers.get("Range") or "bytes=0-")[6:].split("-"); a=int(r[0]); z=int(r[1]) if r[1] else len(b)-1; h=s.h
@@ -138,3 +141,38 @@ def rtsp(port):
     def loop():
         while True: threading.Thread(target=one,args=(v.accept()[0],),daemon=True).start()
     threading.Thread(target=loop,daemon=True).start()
+
+# ---- the way of the web client: a WebSocket on the port of DSM
+W=dict(code=0,shape="3",cut=0,seen={},beats=0,codec="AAC",split=True)
+def wire(s,q):
+    """shape: how AAC arrives. 3: the tail of the wrapping in front; 4: the first four bytes at the end of the heading."""
+    import base64
+    H=s.headers; W["seen"]=dict(q,cookie=H.get("Cookie") or "",tls=hasattr(s.connection,"cipher")); s.close_connection=True
+    if W["code"] or H.get("Upgrade","").lower()!="websocket": s.send_response(W["code"] or 400); s.send_header("Content-Length","0"); return s.end_headers()
+    s.send_response(101); s.send_header("Upgrade","websocket"); s.send_header("Connection","Upgrade"); s.send_header("Sec-WebSocket-Accept",base64.b64encode(hashlib.sha1((H["Sec-WebSocket-Key"]+"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()); s.end_headers(); s.wfile.flush(); k=s.connection
+    def fr(b,op=2,fin=True): n=len(b); k.sendall(bytes([(128 if fin else 0)|op])+(bytes([n]) if n<126 else b"\x7e"+struct.pack(">H",n) if n<65536 else b"\x7f"+struct.pack(">Q",n))+b)
+    def msg(h,b): fr(struct.pack(">I",len(h))+h+b)
+    def ear():
+        try:
+            while True:
+                a=s.rfile.read(2)
+                if len(a)<2: return
+                assert a[1]&128,"unmasked"; m=s.rfile.read(4); d=bytes(x^m[i&3] for i,x in enumerate(s.rfile.read(a[1]&127)))
+                if a[0]==0x81 and d==b"keepAlive" or a[0]==0x8a and d==b"hi": W["beats"]+=1
+        except (OSError,ValueError): pass
+    threading.Thread(target=ear,daemon=True).start()
+    try:
+        if W["codec"]=="none": msg(b"vdoCodec=H265&adoCodec=",b"sps"); time.sleep(1); return
+        aac=W["codec"]=="AAC"; x=b"1|16000|\x14\x08" if aac else b"1|8000|"; msg(b"vdoCodec=H265&adoCodec=%s&adoExtra=%d"%({"AAC":b"MPEG4-GENERIC"}.get(W["codec"],W["codec"].encode()),len(x)),b"\0\0\0\1sps"+x); fr(b"hi",9); t=time.time(); i=0; big=b"\x26"*70000
+        fr(struct.pack(">I",11)+b"mediaType=1"+big[:40000],2,False); fr(big[40000:],0); msg(b"mediaType=1",b"\x40\x01VPS1"); msg(b"mediaType=1",b"\x42\x01SPS1"); msg(b"mediaType=1",big[:500]); msg(b"mediaType=1",b"\x02\x01"+b"\x05"*300) # a picture in two parts
+        while time.time()-t<(W["cut"] if W["cut"]>0 else 60000)/1000:
+            if aac:
+                a=R["aus"][i%len(R["aus"])]; z=len(a)+7
+                if W["shape"]=="3": msg(b"mediaType=2&msec=5",bytes([z>>3&255,(z&7)<<5|31,0xFC])+a)
+                else: msg(b"mediaType=2&msec=5&x="+a[:4],a[4:])
+                if W["cut"]<0 and i+1==len(R["aus"]): break
+                if W["cut"]>=0: time.sleep(.05)
+            else: msg(b"mediaType=2",bytes([i%200+20])*160); msg(b"mediaType=1",big[:9000]); time.sleep(max(0,t+i*.02-time.time()))
+            i+=1
+        fr(b"\x03\xe8",8)
+    except OSError: pass

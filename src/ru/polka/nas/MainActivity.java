@@ -59,6 +59,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
             public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { dead = true; ready = false; peek.close(); long t = SystemClock.elapsedRealtime(); boolean again = goneAt == 0 || t - goneAt > 10000; goneAt = t; root.removeView(web); if (again) recreate(); else finish(); return true; }
         });
         root = new android.widget.FrameLayout(this); root.addView(web);
+        Cams.eyes = new Cams.Eyes() { public Cams.Eye make() { return new Sight(); } };
         peek = new Peek(root, new Peek.Say() { public void say(String j) { emit("peek", j); } });
         setContentView(root);
         look(!dark());
@@ -318,6 +319,11 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 s.home(url, pin);
                 try { s.checkHome(); } catch (IOException e) { s.home(old, oldPin); throw e; }
                 store.home(id, url, pin); route(); return state().put("sure", s.proved());
+            }
+            case "main": { // another main address: kept only if the same NAS answers there. Folders that are kept in step hang on this entry, another NAS in its place could cost files.
+                String id = store.currentId(), url = a.getString("url"), pin = a.isNull("pin") ? null : a.getString("pin"); Syno was = need(); JSONObject me = store.find(id); JSONArray l = store.list(); for (int i = 0; i < l.length(); i++) { JSONObject x = l.getJSONObject(i); if (!x.optString("id").equals(id) && x.optString("url").equals(url) && x.optString("user").equals(me.optString("user"))) throw new IOException("MAINDUP"); }
+                Syno s = was.twin(url, pin); s.login(a.optString("otp", "")); boolean ok = false; try { if (!Syno.same(was, s)) throw new IOException("MAINOTHER"); ok = true; } catch (IOException e) { if ("MAINOTHER".equals(e.getMessage())) throw e; if (!a.optBoolean("force")) throw new IOException("MAINBLIND"); ok = true; } finally { if (!ok) s.logout(); }
+                s.adopt(was); store.main(id, url, pin, s); Transfers.signed(this, id); DocsProvider.changed(this); route(); return state();
             }
             case "quick": { // a QuickConnect ID as a reserve: kept only if the NAS is found through it
                 String id = store.currentId(), q = a.isNull("id") ? null : Quick.id(a.getString("id")), was = store.find(id).optString("qc", null); Syno s = need(); if (!a.isNull("id") && q == null) throw new IOException("QUICK noid");
@@ -712,7 +718,8 @@ public class MainActivity extends Activity implements Transfers.Listener {
             String p = u.getPath();
             if (p.equals("/thumb") || p.equals("/photo")) return res("image/jpeg", thumb(u, p.equals("/photo")));
             if (p.equals("/cam")) return fresh(Cams.shot(need(), Integer.parseInt(u.getQueryParameter("id")), "small".equals(u.getQueryParameter("s")) ? 2 : 1));
-            if (p.equals("/live")) return fresh(Cams.Live.next(need(), Integer.parseInt(u.getQueryParameter("id"))));
+            if (p.equals("/recpic")) return fresh(Cams.past(need(), Integer.parseInt(u.getQueryParameter("id")), Long.parseLong(u.getQueryParameter("t")), Integer.parseInt(u.getQueryParameter("a")), Integer.parseInt(u.getQueryParameter("m"))));
+            if (p.equals("/live")) return fresh(Cams.Live.next(need(), Integer.parseInt(u.getQueryParameter("id")), u.getQueryParameter("q") == null ? 0 : Integer.parseInt(u.getQueryParameter("q"))));
             if (p.equals("/pdf")) return res("image/jpeg", new FileInputStream(Pics.pdf(getApplicationContext(), need(), new File(getCacheDir(), "thumbs"), u.getQueryParameter("p"), u.getQueryParameter("t"), Long.parseLong(u.getQueryParameter("n")), "large".equals(u.getQueryParameter("s")))));
             if (p.equals("/phone")) return res("image/jpeg", new ByteArrayInputStream(Pics.phone(getApplicationContext(), Long.parseLong(u.getQueryParameter("id")), "1".equals(u.getQueryParameter("v")), "xl".equals(u.getQueryParameter("s")) ? 1920 : 384)));
             if (p.equals("/note")) { // a picture inside a note

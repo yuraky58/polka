@@ -31,6 +31,8 @@ public class Syno {
     private volatile String seenFp;
     private final SSLSocketFactory ssl;
     private final HostnameVerifier verifier, homeVerifier;
+    /** The certificate that was last accepted at home. */
+    private volatile String homeFp;
     /** The same NAS by its home address; null when not set. route is the address in use now: base or home. */
     private volatile String home, homePin, route;
     /** QuickConnect: the ID (null when not used), whether there is no other address at all, and what was found for it. */
@@ -67,7 +69,7 @@ public class Syno {
             public boolean verify(String ip, SSLSession s) {
                 try {
                     X509Certificate c = (X509Certificate) s.getPeerCertificates()[0]; String fp = fingerprint(c);
-                    if (fp.equals(Syno.this.pin) || fp.equals(homePin) || issuedFor(c, host)) return true;
+                    if (fp.equals(Syno.this.pin) || fp.equals(homePin) || issuedFor(c, host)) { homeFp = fp; return true; }
                     seenFp = fp;
                 } catch (Exception e) { }
                 return false;
@@ -238,6 +240,17 @@ public class Syno {
         return c;
     }
 
+    /** An open connection to the NAS, with the certificate already checked, and the lines that let us in. */
+    static final class Line { Socket s; String host, secrets; }
+    /** A bare connection to the address in use, for what is not a request with an answer. The certificate is checked before anything is said. safe: only encrypted. */
+    Line line(boolean safe) throws IOException {
+        String at = way(), sid = have(at); if (sid == null) { at = way(); sid = have(at); } if (sid == null) throw new ApiError(150, "SYNO.API.Auth"); URL u = new URL(at); boolean tls = u.getProtocol().equals("https"); if (safe && !tls) throw new IOException("CAM away"); int port = u.getPort() > 0 ? u.getPort() : u.getDefaultPort();
+        Socket s = new Socket(); boolean ok = false; try { s.connect(new InetSocketAddress(u.getHost(), port), at.equals(home) ? 3000 : 12000); s.setSoTimeout(12000);
+            if (tls) { SSLSocket t = (SSLSocket) ssl.createSocket(s, u.getHost(), port, true); s = t; try { t.startHandshake(); if (!(at.equals(home) || homeHost(at) ? homeVerifier : verifier).verify(u.getHost(), t.getSession())) throw new SSLPeerUnverifiedException("host"); } catch (IOException e) { throw map(e); } }
+            Line l = new Line(); l.s = s; l.host = u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : ""); l.secrets = "Cookie: " + (relay && at.equals(quick) ? "type=tunnel; " : "") + "id=" + sid + "\r\n"; ok = true; return l;
+        } finally { if (!ok) try { s.close(); } catch (IOException e) { } }
+    }
+
     /** Short requests under way. When the phone changes networks, the ones left on the old network would wait for a minute. */
     private final Set<HttpURLConnection> busy = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<HttpURLConnection, Boolean>()));
     void track(HttpURLConnection c) { busy.add(c); }
@@ -342,6 +355,15 @@ public class Syno {
         synchronized (signed) { signed.add(System.currentTimeMillis()); while (signed.size() > 60) signed.remove(0); } Sink k = sink; if (k != null) k.signed(System.currentTimeMillis());
         return device;
     }
+
+    /** The same account at another main address and nothing else, so that what answers is surely that address and not a reserve one. */
+    Syno twin(String url, String pin) throws IOException { return new Syno(url, user, pass, device, pin); }
+    /** Takes over the other ways to the NAS. What was trusted at home stays trusted: the name the certificate was checked against has changed. */
+    void adopt(Syno was) { if (was.home != null) { home(was.home, was.homePin != null ? was.homePin : was.homeFp); proved = was.proved; } String q = was.qc; if (q != null) { quick(q); if (!only) tld = was.tld; } }
+    String device() { return device; } String homePin() { return homePin; } String quickId() { return only ? null : qc; }
+    /** What tells one NAS from another: its serial number and the moment it was started. Loaders give the same number to many, but hardly two of them were started in the same minutes. */
+    private Object[] who() throws IOException, JSONException { long a = System.currentTimeMillis(); JSONObject o = call("SYNO.DSM.Info", 2, "getinfo", new LinkedHashMap<String, String>()); String n = o.optString("serial") + "|" + o.optString("model"); long up = o.optLong("uptime", -1); if (n.length() < 3 || up < 0) throw new IOException("MAINBLIND"); return new Object[] { n, (a + System.currentTimeMillis()) / 2000 - up }; }
+    static boolean same(Syno a, Syno b) throws IOException, JSONException { Object[] x = a.who(), y = b.who(); return x[0].equals(y[0]) && Math.abs((Long) x[1] - (Long) y[1]) < 300; }
 
     /** When this app itself signed in: such entries of the log are no news. */
     static final List<Long> signed = new ArrayList<Long>(); interface Sink { void signed(long at); } static volatile Sink sink;
@@ -531,7 +553,9 @@ public class Syno {
     }
 
     /** A path that the NAS itself has given, opened at the address in use. */
-    HttpURLConnection path(String path) throws IOException { HttpURLConnection c = conn(path); try { okHttp(c); return c; } catch (IOException e) { c.disconnect(); throw map(e); } }
+    HttpURLConnection path(String path) throws IOException { return path(path, 60000); }
+    /** wait: how long the NAS may think before it begins to answer, and be silent later. */
+    HttpURLConnection path(String path, int wait) throws IOException { HttpURLConnection c = conn(path); try { c.setReadTimeout(wait); okHttp(c); return c; } catch (IOException e) { c.disconnect(); throw map(e); } }
     /** For answers where data is a list and not an object. */
     JSONArray list(String api, int ver, String method, Map<String, String> p) throws IOException { JSONArray l = call(api, ver, method, p).optJSONArray("list"); return l == null ? new JSONArray() : l; }
 

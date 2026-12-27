@@ -78,10 +78,20 @@ final class Cams {
             if (at == 0 && more == null) { more = new HashMap<Integer, JSONObject>(); try { JSONObject e = s.data(REC, 5, "List", ask, false); JSONArray q = e.optJSONArray("events"); if (q == null) q = e.optJSONArray("recordings"); for (int n = 0; q != null && n < q.length(); n++) { JSONObject y = q.optJSONObject(n); if (y != null) more.put(y.optInt("id", y.optInt("eventId", -1)), y); if (y != null && n == 0) shape += "; v5 " + shape(y); } } catch (Syno.ApiError e) { shape += "; v5 " + e.code; } } // the version before still told the time
             if (at == 0 && more.containsKey(id)) { JSONObject y = more.get(id); at = began(y, z); end = stamp(y, "stopTime", "stop_time", "endTime"); if (y.has("reason") && !x.has("reason")) x.put("reason", y.get("reason")); }
             String f = x.optString("filePath"), why = x.has("reason") ? "," + NOTICED + "," : ""; int dot = f.lastIndexOf('.');
-            r.add(new JSONObject().put("id", id).put("at", at).put("len", at > 0 && end > at ? end - at : 0).put("size", size(x)).put("mount", x.optInt("mountId", 0)).put("saw", why.contains("," + x.optString("reason") + ",")).put("old", dot > 0 && f.substring(dot).equalsIgnoreCase(".avi"))); }
+            r.add(new JSONObject().put("id", id).put("at", at).put("len", at > 0 && end > at ? end - at : 0).put("size", size(x)).put("mount", x.optInt("mountId", 0)).put("arch", x.optInt("archId", 0)).put("saw", why.contains("," + x.optString("reason") + ",")).put("old", dot > 0 && f.substring(dot).equalsIgnoreCase(".avi"))); }
         Collections.sort(r, new Comparator<JSONObject>() { public int compare(JSONObject a, JSONObject b) { long x = a.optLong("at"), y = b.optLong("at"); return x != y ? x < y ? 1 : -1 : b.optInt("id") - a.optInt("id"); } });
         return new JSONObject().put("list", new JSONArray(r)).put("total", Math.max(d.optInt("total", 0), r.size())).put("shape", shape);
     }
+    private static final int KEEP = 60; private static final Map<String, byte[]> seen = new LinkedHashMap<String, byte[]>(80, .75f, true) { @Override protected boolean removeEldestEntry(Map.Entry<String, byte[]> e) { return size() > KEEP; } }; private static final java.util.concurrent.Semaphore few = new java.util.concurrent.Semaphore(3);
+    /** A small picture of what a camera recorded at a moment. The request is not in the guide; it is the one other open clients use. Kept only in the memory of the app. */
+    static byte[] past(Syno s, int cam, long at, int arch, int mount) throws IOException, JSONException {
+        String k = System.identityHashCode(s) + ":" + cam + ":" + at + ":" + arch + ":" + mount; synchronized (seen) { byte[] b = seen.get(k); if (b != null) return b; }
+        few.acquireUninterruptibly(); try { synchronized (seen) { byte[] b = seen.get(k); if (b != null) return b; }
+            Map<String, String> p = new LinkedHashMap<String, String>(); p.put("dsId", "0"); p.put("blFallbackByLoadEvt", "true"); p.put("eventInfo", new JSONArray().put(new JSONObject().put("cameraId", cam).put("archId", arch).put("mountId", mount).put("rec_group", 0).put("targetTime", at)).toString());
+            JSONObject d = s.call(REC, 5, "GetThumbnail", p); JSONArray l = d.optJSONArray("list"); JSONObject o = l == null ? d : l.optJSONObject(0); String t = o == null ? "" : o.optString("thumbnail"); byte[] b = unb64(t.substring(t.indexOf(',') + 1)); if (!jpeg(b) || b.length > 2 << 20) throw new IOException("CAM blind");
+            synchronized (seen) { seen.put(k, b); } return b; } finally { few.release(); }
+    }
+    static byte[] unb64(String t) { ByteArrayOutputStream o = new ByteArrayOutputStream(t.length() * 3 / 4 + 3); int v = 0, n = 0; for (int i = 0; i < t.length(); i++) { char c = t.charAt(i); int x = c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52 : c == '+' || c == '-' ? 62 : c == '/' || c == '_' ? 63 : -1; if (x < 0) continue; v = v << 6 | x; n += 6; if (n >= 8) { n -= 8; o.write(v >> n); } } return o.toByteArray(); }
     static Map<String, String> play(JSONObject rec) throws JSONException { Map<String, String> p = new LinkedHashMap<String, String>(); p.put("recordingId", String.valueOf(rec.getInt("id"))); p.put("mountId", String.valueOf(rec.optInt("mount"))); return p; }
     /** A picture as it is now, or a recording whole. */
     static void save(Syno s, JSONObject what, OutputStream out, Syno.Progress pr) throws IOException {
@@ -97,9 +107,11 @@ final class Cams {
     // ---- pictures
 
     /** size: 0 the best, 1 middle, 2 small. */
-    static byte[] shot(Syno s, int cam, int size) throws IOException {
+    static byte[] shot(Syno s, int cam, int size) throws IOException { return shot(s, cam, size, null); }
+    /** times: how long the NAS took to make the picture and how long the picture was on its way. */
+    private static byte[] shot(Syno s, int cam, int size, long[] times) throws IOException {
         Map<String, String> p = new LinkedHashMap<String, String>(); p.put("id", String.valueOf(cam)); p.put("cameraId", String.valueOf(cam)); p.put("profileType", String.valueOf(size));
-        HttpURLConnection c = s.open(CAM, 9, "GetSnapshot", p); try { byte[] b = whole(c.getInputStream()); if (!jpeg(b)) throw new IOException("CAM blind"); return b; } finally { c.disconnect(); }
+        long t = System.currentTimeMillis(); HttpURLConnection c = s.open(CAM, 9, "GetSnapshot", p); try { InputStream in = c.getInputStream(); long u = System.currentTimeMillis(); byte[] b = whole(in); long z = System.currentTimeMillis(); if (times != null) { times[0] = u - t; times[1] = z - u; } if (!jpeg(b)) throw new IOException("CAM blind"); return b; } finally { c.disconnect(); }
     }
     static boolean jpeg(byte[] b) { return b.length > 100 && (b[0] & 255) == 0xFF && (b[1] & 255) == 0xD8; }
     private static byte[] whole(InputStream in) throws IOException { ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[32768]; int n; try { while ((n = in.read(b)) > 0) { o.write(b, 0, n); if (o.size() > BIG) throw new IOException("BIG"); } } finally { in.close(); } return o.toByteArray(); }
@@ -115,14 +127,25 @@ final class Cams {
     private static final Pattern RTSP = Pattern.compile("rtsp://(?:([^/@\\s]+)@)?[^/@\\s]+?(?::(\\d{1,5}))?(/[A-Za-z0-9_.=&?/%-]*)");
     /** The stream with sound. It is not encrypted, so it is given out only for a private address, that is at home or over a VPN. */
     static String loud(Syno s, int cam) throws IOException, JSONException {
-        String u = paths(s, cam).optString("rtspPath"), host = s.host(); // the address that has just answered with the right certificate
-        InetAddress at = InetAddress.getByName(host); if (s.relayed() || !at.isSiteLocalAddress() && !(shared(at) && tunnel())) throw new IOException("CAM away"); return rtsp(u, host);
+        String u = paths(s, cam).optString("rtspPath"); if (!near(s)) throw new IOException("CAM away"); return rtsp(u, s.host());
     }
+    /** Whether the way to the NAS stays at home or inside a VPN. s.host(): the address that has just answered with the right certificate. */
+    static boolean near(Syno s) throws IOException { if (s.relayed()) return false; InetAddress at = InetAddress.getByName(s.host()); return at.isSiteLocalAddress() || shared(at) && tunnel(); }
     /** 100.64.0.0/10: Tailscale gives out such addresses, but so do mobile operators... */
     static boolean shared(InetAddress a) { byte[] b = a.getAddress(); return b.length == 4 && b[0] == 100 && (b[1] & 0xC0) == 64; }
     /** ...so the phone itself must have one inside a VPN, which encrypts everything. */
     private static boolean tunnel() { try { for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) if (n.isUp() && n.getName().matches("(tun|wg|tailscale)\\d*")) for (InetAddress a : Collections.list(n.getInetAddresses())) if (shared(a)) return true; } catch (IOException e) { } catch (RuntimeException e) { } return false; }
     static String rtsp(String u, String host) throws IOException { Matcher m = RTSP.matcher(u); if (!m.matches() || m.group(1) != null && !m.group(1).matches("[A-Za-z0-9._~%-]+:[A-Za-z0-9._~%-]+")) throw new IOException("CAM mute"); return "rtsp://" + (m.group(1) == null ? "" : m.group(1) + "@") + host + ":" + (m.group(2) == null ? "554" : m.group(2)) + m.group(3); }
+
+    /** What decodes video: the phone (Sight.java), or nothing. */
+    interface Eye { void open(String codec) throws IOException; byte[] see(byte[] b, boolean want) throws IOException; int width(); int height(); void close(); }
+    interface Eyes { Eye make(); } static volatile Eyes eyes;
+    /** A frame of the decoder in the order JPEG wants, every step-th point of it. small: the video keeps clear of the ends of the scale, a picture does not. */
+    static byte[] nv21(java.nio.ByteBuffer y, int yr, java.nio.ByteBuffer u, java.nio.ByteBuffer v, int cr, int cp, int left, int top, int w, int h, int step, boolean small) {
+        byte[] o = new byte[w * h * 3 / 2], row = new byte[w * step], L = new byte[256], C = new byte[256]; for (int i = 0; i < 256; i++) { L[i] = (byte) (small ? Math.max(0, Math.min(255, ((i - 16) * 255 + 109) / 219)) : i); C[i] = (byte) (small ? Math.max(0, Math.min(255, 128 + Math.round((i - 128) * 255f / 224))) : i); } int k = 0;
+        for (int r = 0; r < h; r++) { y.position((top + r * step) * yr + left); y.get(row, 0, (w - 1) * step + 1); for (int x = 0; x < w; x++) o[k++] = L[row[x * step] & 255]; }
+        for (int r = 0; r < h / 2; r++) { int at = (top / 2 + r * step) * cr + left / 2 * cp; for (int x = 0; x < w / 2; x++, at += step * cp) { o[k++] = C[v.get(at) & 255]; o[k++] = C[u.get(at) & 255]; } } return o;
+    }
 
     /** Cuts a stream of pictures (multipart/x-mixed-replace) into pictures. */
     static final class Cut {
@@ -142,29 +165,59 @@ final class Cams {
     /** One camera as it is now. Runs while the page keeps asking for pictures and ends by itself a few seconds after it has stopped: nothing has to be switched off, whatever happens to the page. */
     static final class Live {
         private static Live now; static long IDLE = 5000;
-        final Syno s; final int cam; private volatile long asked = System.currentTimeMillis(); private byte[] frame; private long no, given, got, since = System.currentTimeMillis(); private String how = "wait", bad = ""; private boolean over; private volatile HttpURLConnection c;
-        private Live(Syno s, int cam) { this.s = s; this.cam = cam; Thread t = new Thread("live") { public void run() { try { go(); } catch (RuntimeException e) { fail(new IOException("CAM blind")); } finally { halt(); } } }; t.setDaemon(true); t.start(); }
-        static byte[] next(Syno s, int cam) throws IOException { Live l; synchronized (Live.class) { if (now == null || now.s != s || now.cam != cam || now.done()) { if (now != null) now.halt(); now = new Live(s, cam); } l = now; } return l.next(); }
+        final Syno s; final int cam; private volatile long asked = System.currentTimeMillis(); private byte[] frame; private volatile int q, pace; private volatile int turn; private boolean asks; private long no, given, got, since = System.currentTimeMillis(); private String how = "wait", bad = ""; private boolean over; private volatile HttpURLConnection c;
+        private Live(Syno s, int cam, int q) { this.s = s; this.cam = cam; this.q = q; Thread t = new Thread("live") { public void run() { try { go(); } catch (RuntimeException e) { fail(new IOException("CAM blind")); } finally { halt(); } } }; t.setDaemon(true); t.start(); }
+        static byte[] next(Syno s, int cam) throws IOException { return next(s, cam, 0); }
+        /** q, chosen by the user and changed while it runs: 0 by itself, 1 sparing, 2 middle, 3 the original of the camera. */
+        static byte[] next(Syno s, int cam, int q) throws IOException { Live l; synchronized (Live.class) { if (now == null || now.s != s || now.cam != cam || now.done()) { if (now != null) now.halt(); now = new Live(s, cam, q); } l = now; } l.pick(q); return l.next(); }
+        private void pick(int to) { synchronized (this) { if (q == to) return; q = to; turn++; asks = false; flowed = 0; pace = 0; why = film = ""; wide = high = 0; ticks = 0; from = System.currentTimeMillis(); } final HttpURLConnection x = c; final Wire y = w; if (x != null || y != null) new Thread() { public void run() { if (x != null) x.disconnect(); if (y != null) y.close(); } }.start(); }
         static synchronized JSONObject state(int cam) throws JSONException { return now == null || now.cam != cam ? new JSONObject().put("how", "none") : now.say(); }
         static synchronized void end() { if (now != null) now.halt(); now = null; }
+        private volatile Wire w; private String codec = "", film = ""; private int wide, high; private long made, sent, came = System.currentTimeMillis(), gap, ticks; private double speed;
         private synchronized boolean done() { return over; } private boolean wanted() { return !done() && System.currentTimeMillis() - asked < IDLE; }
         private synchronized byte[] next() throws IOException {
             asked = System.currentTimeMillis(); long end = asked + 9000, left; while (no == given && !over && (left = end - System.currentTimeMillis()) > 0) { asked = System.currentTimeMillis(); try { wait(Math.min(left, 1000)); } catch (InterruptedException e) { throw new InterruptedIOException(); } }
             if (no == given) throw new SocketTimeoutException(); given = no; return frame;
         }
-        private synchronized JSONObject say() throws JSONException { long t = Math.max(1000, System.currentTimeMillis() - since), r = got * 1000 / t; if (t > 6000) { since = System.currentTimeMillis() - 3000; got = r * 3; } return new JSONObject().put("how", how).put("rate", r).put("bad", bad); }
-        private void take(byte[] b, String by) { synchronized (this) { frame = b; no++; got += b.length; how = by; bad = ""; notifyAll(); } }
-        private void halt() { synchronized (this) { over = true; notifyAll(); } final HttpURLConnection x = c; c = null; if (x != null) new Thread() { public void run() { x.disconnect(); } }.start(); }
+        private synchronized JSONObject say() throws JSONException { long t = Math.max(1000, System.currentTimeMillis() - since), r = got * 1000 / t; if (t > 6000) { since = System.currentTimeMillis() - 3000; got = r * 3; } long now_ = System.currentTimeMillis(); double f = ticks * 1000.0 / Math.max(1000, now_ - from); if (now_ - from > 6000) { from = now_ - 3000; ticks = Math.round(f * 3); } long g = gap; gap = 0; return new JSONObject().put("fps", Math.round(f * 10) / 10.0).put("codec", how.equals("video") ? codec : "").put("w", wide).put("h", high).put("make", made).put("send", sent).put("speed", Math.round(speed)).put("age", now_ - came).put("gap", g).put("film", film).put("how", how).put("rate", r).put("bad", bad).put("why", why).put("q", q); }
+        private long from = System.currentTimeMillis();
+        private void beat() { long t = System.currentTimeMillis(); gap = Math.max(gap, t - came); came = t; ticks++; }
+        private void take(byte[] b, String by) { synchronized (this) { frame = b; no++; if (!by.equals("video")) { got += b.length; beat(); } how = by; bad = ""; notifyAll(); } }
+        private void halt() { synchronized (this) { over = true; notifyAll(); } final HttpURLConnection x = c; final Wire y = w; c = null; if (x != null || y != null) new Thread() { public void run() { if (x != null) x.disconnect(); if (y != null) y.close(); } }.start(); }
         private void fail(IOException e) { synchronized (this) { bad = Errors.of(e); } }
-        private void rest(long ms) { long end = System.currentTimeMillis() + ms; while (wanted() && System.currentTimeMillis() < end) try { Thread.sleep(Math.min(100, ms)); } catch (InterruptedException e) { return; } }
-        /** The stream first. Where there is none, one picture after another. Through a relay a stream would be too much, so there only the pictures. */
+        private void rest(long ms) { long end = System.currentTimeMillis() + ms; int my = turn; while (wanted() && my == turn && System.currentTimeMillis() < end) try { Thread.sleep(Math.min(100, ms)); } catch (InterruptedException e) { return; } }
+        /** One picture after another at once, so that something is seen in a second. Beside it the stream is asked for, and as soon as it flows the pictures rest. Through a relay a stream would be too much. */
         private void go() {
-            int none = s.relayed() ? 9 : 0; final long[] seen = { 0 };
-            while (wanted()) try {
-                if (none < 2) { final long had = seen[0]; none++; HttpURLConnection k = s.path(only(paths(s, cam).optString("mjpegHttpPath"))); c = k; if (!wanted()) return; k.setReadTimeout(8000);
-                    Cut.read(k.getInputStream(), new Cut.Sink() { public boolean frame(byte[] b) { seen[0]++; take(b, "stream"); return wanted(); } }); if (seen[0] > had) { none = 0; rest(500); } }
-                else { long t = System.currentTimeMillis(); byte[] b = shot(s, cam, s.relayed() ? 2 : 1); take(b, "shots"); long spent = System.currentTimeMillis() - t; rest(Math.max(100, (s.relayed() ? 2500 : 700) - spent)); }
-            } catch (IOException e) { fail(e); drop(); if (seen[0] > 0) { seen[0] = 0; none = 0; } rest(none < 2 ? 300 : 2000); } catch (JSONException e) { none = 9; } finally { drop(); }
+            final String k = System.identityHashCode(s) + ":" + cam; int slow = 0, quick = 0;
+            while (wanted()) { Long at = mute.get(k); final int my; boolean ask; synchronized (this) { my = turn; ask = !asks; asks = true; } final boolean jpegs = q == 0 && !s.relayed() && (at == null || System.currentTimeMillis() - at > MUTE);
+                if (ask) { Thread t = new Thread("stream of a camera") { public void run() { video(my); if (jpegs && my == turn) flow(k, my); } }; t.setDaemon(true); t.start(); }
+                if (flows()) { rest(300); continue; }
+                try { int size = q == 1 ? 2 : q == 2 ? 1 : q == 3 ? 0 : s.relayed() ? 2 : pace == 0 ? 1 : 2; long t = System.currentTimeMillis(); long[] m = new long[2]; byte[] b = shot(s, cam, size, m); synchronized (this) { made = m[0]; sent = m[1]; if (b.length > 20000) speed = b.length * 1000.0 / Math.max(5, m[1]); } boolean same = my == turn; if (same && !flows()) take(b, "shots"); long spent = System.currentTimeMillis() - t; if (!same) continue;
+                    if (q == 0 && !s.relayed()) { if (spent > SLOW) { quick = 0; if (++slow > 1) pace = 1; } else if (spent < SLOW / 4) { slow = 0; if (++quick > 9) { pace = 0; quick = 0; } } } // two slow ones in a row: smaller pictures; ten quick ones: back again
+                    rest(Math.max(100, (s.relayed() && q != 3 ? q == 0 ? 2500 : 1200 : 700) - spent)); }
+                catch (IOException e) { if (!flows()) { fail(e); rest(2000); } } }
+        }
+        /** The video itself, as the web page of Surveillance Station takes it: in the size the user has chosen, and it needs no work from the NAS. Ends if nothing comes of it; the pictures go on meanwhile. */
+        private void video(final int my) {
+            Eyes e = eyes; if (e == null) { film = "none"; return; } int none = 0; final int[] seen = { 0 };
+            while (wanted() && my == turn && none < 2) { final Eye eye = e.make(); final int had = seen[0]; final long t = System.currentTimeMillis(); final boolean[] open = { false }; none++;
+                try { w = new Wire(s.line(false), cam, q == 1 ? 2 : q == 2 ? 1 : q == 3 ? 0 : s.relayed() ? 2 : 1); if (!wanted() || my != turn) return;
+                    w.watch(new Wire.Film() { public boolean frame(String kind, byte[] b) throws IOException {
+                        if (!wanted() || my != turn) return false; if (b != null) { if (!open[0]) { eye.open(kind); open[0] = true; } boolean ask; synchronized (Live.this) { ask = no == given; got += b.length; }
+                            byte[] j = eye.see(b, ask); if (eye.width() > 0) { flowed = System.currentTimeMillis(); if (seen[0]++ == had) synchronized (Live.this) { codec = kind; gap = 0; ticks = 0; from = came = System.currentTimeMillis(); } synchronized (Live.this) { wide = eye.width(); high = eye.height(); beat(); film = ""; } if (j != null) take(j, "video"); } }
+                        if (seen[0] == had && System.currentTimeMillis() - t > SILENT) throw new IOException("CAM still"); return true; } }); }
+                catch (IOException x) { if (my != turn) return; film = Errors.of(x).replaceAll("cert:.*", "cert"); if (film.equals("cam:still")) none = 2; } catch (RuntimeException x) { film = "cam:decoder"; } finally { eye.close(); Wire y = w; w = null; if (y != null) y.close(); }
+                if (seen[0] > had) none = 0; if (none < 2) rest(500); }
+            synchronized (this) { if (my == turn) { wide = high = 0; codec = ""; } }
+        }
+        /** Cameras whose stream the NAS promises and never begins, a heavy one that it cannot turn into pictures in time, say. For a while they are not asked again. */
+        private static final Map<String, Long> mute = new java.util.concurrent.ConcurrentHashMap<String, Long>(); static long MUTE = 600000; static int SILENT = 8000, SLOW = 2500; private volatile long flowed; private volatile String why = "";
+        private boolean flows() { return System.currentTimeMillis() - flowed < 3000; }
+        private void flow(String key, final int my) {
+            int none = 0; final long[] seen = { 0 };
+            while (wanted() && my == turn && none < 2) try { final long had = seen[0]; none++; HttpURLConnection k = s.path(only(paths(s, cam).optString("mjpegHttpPath")), SILENT); c = k; if (!wanted() || my != turn) return;
+                    Cut.read(k.getInputStream(), new Cut.Sink() { public boolean frame(byte[] b) { if (my != turn) return false; seen[0]++; flowed = System.currentTimeMillis(); why = ""; take(b, "stream"); return wanted() && my == turn; } }); if (seen[0] > had) { none = 0; rest(500); } }
+            catch (IOException e) { if (my != turn) return; why = Errors.of(e); boolean silent = why.equals("timeout"); if (seen[0] > 0) { seen[0] = 0; none = 0; } else if (silent) { mute.put(key, System.currentTimeMillis()); return; } drop(); rest(300); } catch (JSONException e) { return; } finally { drop(); }
         }
         private void drop() { HttpURLConnection x = c; c = null; if (x != null) x.disconnect(); }
     }

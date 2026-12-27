@@ -47,6 +47,8 @@ class H(BaseHTTPRequestHandler):
         s.go(q)
     def who(s): return "phone" if (s.headers.get("Host") or "").startswith("127.") else "router" # through the outside address a router stands in between
     def go(s,q):
+        if s.path.startswith("/ss_webstream_task/"):
+            import mock_cam; return mock_cam.wire(s,q)
         if TIED["notls"] and s.who()=="phone" and s.server.server_address[1]==5904: s.close_connection=True; s.connection.close(); return
         if s.path.startswith("/webman/pingpong.cgi"):
             import hashlib
@@ -71,6 +73,9 @@ class H(BaseHTTPRequestHandler):
             if w!=s.who(): return s.er(150)
         elif q.get("_sid")!=SID["ok"] or not SID["ok"]: return s.er(119)
         if SID.get("moved")==q["_sid"]: return s.er(150)
+        if a=="SYNO.DSM.Info" and m=="getinfo":
+            if SERIAL.get("deny"): return s.er(105)
+            p=s.server.server_address[1]; return s.ok({"model":"SA6400","serial":SERIAL.get(p,"20A0"),"uptime":SERIAL.get(("up",p),500000),"version_string":"DSM 7.2"})
         if a.split(".")[1]!="FileStation": return extra(s,q,a,m)
         A=a.split(".")[-1]
         def J(k): return json.loads(q[k])
@@ -243,6 +248,7 @@ def extras(s,q,n,m):
     if n=="DownloadStation.RSS.Feed": return s.ok({"feeds":[dict(title="Debian 14",size="4 GB",time=int(now),download_uri="magnet:?xt=urn:btih:abc")]})
     s.er(103)
 LG=[0]; FILESIN=[]
+SERIAL={}; EXTRA=EXTRA+["SYNO.DSM.Info"]
 X4=["SYNO."+x for x in "NoteStation.Notebook NoteStation.Tag NoteStation.FTS NoteStation.Note Docker.Container.Resource Docker.Container.Log Core.System.Process DownloadStation.Task DownloadStation.RSS.Site DownloadStation.RSS.Feed".split()]
 EXTRA+=X4+["SYNO.FileStation.MD5"]; JSONF|={x for x in X4 if "Note" in x or "Docker" in x}
 def settings(s,q,n,m):
@@ -352,6 +358,7 @@ def extra(s,q,a,m):
         if n=="Thumbnail":
             assert J("type")=="unit" and J("cache_key"); J("size"); q2=dict(q,path=json.dumps(q["id"]*3)); q2.update(api="SYNO.FileStation.Thumb",method="get"); return s.go(q2)
     if NON_ADMIN[0]: return s.er(105)
+    if n=="Core.ExternalDevice.UPS" and PLUG.get("ups") and m=="set": PLUG["set"]=q; PLUG["ups"].update({k:json.loads(q[k]) for k in ("delay_time","shutdown_device") if k in q}); return s.ok()
     if n=="Core.ExternalDevice.UPS" and PLUG.get("ups"): return s.ok(dict(PLUG["ups"],snmp_community="SECRET"))
     if n=="Core.System":
         if m=="info": return s.ok(dict(model="SA6400",firmware_ver=FWV[0],up_time="1132:14:09",cpu_vendor="Intel",cpu_family="Core i3",cpu_series="8100",ram_size=32768,sys_temp=46,serial="TEST-0001",time="2026-12-21 23:50:00"))
