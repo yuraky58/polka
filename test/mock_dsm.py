@@ -383,12 +383,16 @@ def extra(s,q,a,m):
         if m=="get_queue": return s.ok({"queue":[{"pkg":i} for i in PEND],"paused_pkgs":[]})
         if m=="check": return s.ok({"volume_list":[{"mount_point":"/volume1","size_free":"8000000000000"},{"mount_point":"/volume2","size_free":"900000000000"}],"volume_path":"/volume1"})
         if m=="delete": PLOG.append((m,J("path"))); return s.ok()
+        if m=="upgrade" and "task_id" in q:
+            i=J("task_id")[len(pre):]; assert i in [x["id"] for x in CAT["other"]] and J("check_codesign") is False and J("extra_values")=="{}",q; PLOG.append((m,i,J("installrunpackage")))
+            if CAT["deny"]==i: return s.er(4532)
+            PK[i][1]=cat[i]["version"]; return s.ok({"packageName":cat[i]["dname"],"worker_message":[]})
         if m=="upgrade":
-            i=J("name"); assert J("blqinst") is True and J("volume_path")=="/volume1" and J("is_syno") is (i not in [x["id"] for x in CAT["other"]]),q; PLOG.append((m,i,J("installrunpackage")))
+            i=J("name"); assert J("blqinst") is True and J("volume_path")=="/volume1" and J("is_syno") is True and i not in [x["id"] for x in CAT["other"]],q; PLOG.append((m,i,J("installrunpackage")))
             if CAT["deny"]==i: return s.er(4532)
             PT[pre+i]=[0,"up"]; return s.ok({"progress":1e-05,"taskid":pre+i})
         if m=="install" and "url" in q: i=J("name"); x=cat[i]; assert J("url")==x["link"] and J("checksum")==x["md5"] and J("filesize")==x["size"] and J("blqinst") is False; PT[pre+i]=[0,"dl"]; PLOG.append(("download",i)); return s.ok({"progress":1e-05,"taskid":pre+i})
-        if m=="install": i=J("path").split(pre)[1]; assert J("check_codesign") is True and J("extra_values")=="{}"; PLOG.append((m,i,J("volume_path"))); PK[i]=[cat[i]["dname"],cat[i]["version"],"running"]; return s.ok({"packageName":cat[i]["dname"],"worker_message":[]})
+        if m=="install": i=J("path").split(pre)[1]; assert J("check_codesign") is (i not in [x["id"] for x in CAT["other"]]) and J("extra_values")=="{}"; PLOG.append((m,i,J("volume_path"))); PK[i]=[cat[i]["dname"],cat[i]["version"],"running"]; return s.ok({"packageName":cat[i]["dname"],"worker_message":[]})
         if m=="status":
             k=J("task_id"); 
             if k not in PT: return s.ok(dict(finished=True,installing=False,success=False,taskid=k)) if CAT.get("false") else s.er(4500)
