@@ -1,130 +1,131 @@
-<p align="center"><b>Русский</b> &nbsp;|&nbsp; <a href="README.en.md">English</a></p>
+<p align="center"><b>English</b> &nbsp;|&nbsp; <a href="README.ru.md">Русский</a></p>
 
-<img src="docs/1-cover.jpg" alt="Polka: файлы, фото и сам NAS в одном приложении для Android" width="100%">
+<img src="docs/en/1-cover.jpg" alt="Polka: files, photos and the NAS itself in one Android app" width="100%">
 
 <h1 align="center">Polka</h1>
 
-<p align="center">Файлы, фото, заметки и управление NAS в одном приложении.<br>
-Для Synology и XPEnology. Android 10 и новее, Google-сервисы не нужны, около 1,4 МБ, без рекламы. Интерфейс на русском и английском.</p>
+<p align="center">Files, photos, notes and NAS management in one app.<br>
+For Synology and XPEnology. Android 10 or newer, no Google services needed, about 1.4 MB, no ads. Available in English and Russian.</p>
 
-<p align="center"><a href="../../releases/latest"><b>Скачать APK</b></a> &nbsp;|&nbsp; <a href="PRIVACY.md">Конфиденциальность</a> &nbsp;|&nbsp; <a href="../../issues">Сообщить об ошибке</a></p>
+<p align="center"><a href="../../releases/latest"><b>Download APK</b></a> &nbsp;|&nbsp; <a href="PRIVACY.en.md">Privacy</a> &nbsp;|&nbsp; <a href="../../issues">Report a problem</a></p>
 
-> Неофициальное приложение, не связано с Synology Inc. На картинках вымышленные данные.
+> Unofficial app, not affiliated with Synology Inc. The data in the pictures is made up.
 
-> **У вас загрузчик Arx?** В версиях 8.5–8.8 раздел ARC путал его с Arc и советовал чужой образ. Не следуйте этим советам, обновитесь до 8.8.1.
+> **Do you use the Arx loader?** In versions 8.5–8.8 the ARC section mistook it for Arc and suggested the wrong image. Do not follow that advice, update to 8.8.1 or newer.
 
-## Файлы
+## Files
 
-Видео, музыка, фото и PDF открываются рядом со списком, без скачивания. Фильм целиком продолжится в VLC с того же места. Есть архивы, корзина, ссылки, правка файлов с сохранением на NAS, папки без сети и синхронизация.
+Videos, music, photos and PDFs open next to the list, without downloading. A full film continues in VLC from the same place. There are archives, the recycle bin, share links, editing files with saving back to the NAS, offline folders and sync.
 
-<img src="docs/2-files.jpg" alt="Список файлов и предпросмотр видео рядом" width="100%">
+<img src="docs/en/2-files.jpg" alt="File list with a video preview next to it" width="100%">
 
-## Фото
+## Photos
 
-Снимки уходят на NAS сразу после съёмки. Лента, альбомы, люди, воспоминания, карта и поиск дубликатов.
+Pictures go to the NAS right after you take them. Timeline, albums, people, memories, a map and a duplicate finder.
 
-<img src="docs/3-photos.jpg" alt="Лента фото и карта поездок" width="100%">
+<img src="docs/en/3-photos.jpg" alt="Photo timeline and a map of trips" width="100%">
 
-## Любой экран
+## Any screen
 
-Телефон, планшет, раскладушка, альбомный режим. На широком экране слева список, справа предпросмотр. Кнопки нижней панели и вкладки NAS переставляются перетаскиванием: долгое нажатие на любую из них.
+Phone, tablet, foldable, landscape. A wide screen has the list on the left and the preview on the right. Drag the buttons of the bottom bar and the NAS tab wherever you like: press and hold any of them.
 
-<img src="docs/4-screens.jpg" alt="Телефон, раскладушка и телефон на боку" width="100%">
+<img src="docs/en/4-screens.jpg" alt="Phone, foldable and a phone in landscape" width="100%">
 
-## Виджеты
+## Widgets
 
-От 1×1 до большого: место, диски, копии и ход загрузки. Чем больше виджет, тем больше он показывает.
+From 1×1 to large: space, disks, backups and upload progress. The bigger the widget, the more it shows.
 
-<img src="docs/5-widgets.jpg" alt="Виджеты разных размеров" width="100%">
+<img src="docs/en/5-widgets.jpg" alt="Widgets of different sizes" width="100%">
 
-## Темы
+## Themes
 
-Пять тем, каждая светлая и тёмная.
+Five themes, each light and dark.
 
-<img src="docs/6-themes.jpg" alt="Темы оформления" width="100%">
+<img src="docs/en/6-themes.jpg" alt="Themes" width="100%">
 
-## Управление NAS
+## NAS management
 
-Диски, контейнеры, виртуальные машины, процессы, резервные копии, терминал SSH (по паролю или ключу) и настройки DSM без браузера. Центр пакетов: обновить, установить и удалить. Планировщик задач: создать, изменить и запустить скрипт. Загрузки через Download Station или qBittorrent, на выбор.
+Disks, containers, virtual machines, processes, backups, an SSH terminal (password or key) and DSM settings without a browser. Package Center: update, install and remove. Task Scheduler: create, edit and run scripts. Downloads through Download Station or qBittorrent, whichever you use.
 
-<img src="docs/7-control.jpg" alt="Диски, контейнеры и резервные копии" width="100%">
+<img src="docs/en/7-control.jpg" alt="Disks, containers and backups" width="100%">
 
-## Камеры
+## Cameras
 
-Карточка появляется сама, если на NAS работает Surveillance Station. Прямой эфир, снимок, записи по дням, поворот камеры и уведомления о движении. Порядок камер можно менять, неработающие сами уходят вниз. Полоса времени: палец ведёт по суткам, запись играет с выбранного места. Качество эфира выбирается на ходу, а под картинкой видно размер, частоту кадров и скорость. По https звук и видео идут зашифрованными и вне дома. О движении Polka узнаёт не сразу, а при проверке раз в 15 минут или раз в минуту.
+The card appears by itself if Surveillance Station runs on the NAS. Live view, snapshots, recordings by day, camera control and motion notifications. You can change the order of cameras, and those that do not work move to the bottom by themselves. Timeline: drag along the day, and the recording plays from the chosen moment. Live quality can be changed on the go, and the size, frame rate and speed are shown under the picture. Over https, sound and video are encrypted away from home too. Polka does not learn about motion instantly, it checks every 15 minutes or every minute.
 
-## Загрузчик ARC
+## ARC loader
 
-Показывает версию загрузчика и сборки DSM, которые он поддерживает. С пакетом ARC Control ещё обновление и пересборка, аддоны, снимки настроек, вентиляторы и здоровье системы.
+Shows the loader version and the DSM builds it supports. With the ARC Control package it can also update and rebuild the loader, manage add-ons, settings snapshots and fans, and show system health.
 
-<img src="docs/8-arc.jpg" alt="Загрузчик ARC, аддоны и вентиляторы" width="100%">
+<img src="docs/en/8-arc.jpg" alt="ARC loader, add-ons and fans" width="100%">
 
-## Несколько NAS
+## Several NAS
 
-Все NAS в одном списке, лампочки показывают, кто на связи. Дома связь идёт напрямую, вне дома по домену, а если он молчит, через QuickConnect. Все три адреса задаются в одном окне.
+All your NAS in one list, the lights show which ones are online. At home the connection is direct, away from home it goes through your domain, and if that does not answer, through QuickConnect. All three addresses are set in one place.
 
-<img src="docs/9-login.jpg" alt="Список NAS и форма входа" width="100%">
+<img src="docs/en/9-login.jpg" alt="NAS list and the sign-in form" width="100%">
 
-## Установка
+## Installation
 
-Скачайте APK из [Releases](../../releases/latest) и откройте на телефоне. Нужен свежий Android System WebView, примерно 111 или новее. О новых версиях Polka сообщит сама, если вы это разрешите: «Настройки», строка с номером версии внизу.
+Download the APK from [Releases](../../releases/latest) and open it on the phone. You need a recent Android System WebView, about version 111 or newer. The app follows the phone language, and you can change it with the globe button on the sign-in screen or in Settings. Polka can tell you about new versions if you allow it: Settings, the line with the version number at the bottom.
 
 <details>
-<summary>Проверить подпись</summary>
+<summary>Verify the signature</summary>
 
-Отпечаток подписи официальной сборки, SHA-256:
+SHA-256 fingerprint of the official build’s signing certificate:
 
 ```
 EB:10:03:19:7C:2D:7A:FD:65:4C:EF:E5:78:D1:3C:52:52:67:BA:EF:28:09:A0:A6:21:C3:F3:A8:D5:B3:D6:D4
 ```
 
-Проверить: `apksigner verify --print-certs Polka-8.31.1.apk`
+To check: `apksigner verify --print-certs Polka-8.31.1.apk`
 
 </details>
 
-## Что стоит знать заранее
+## Good to know beforehand
 
-- Проверяют несколько человек на своих NAS и телефонах, поэтому видели не каждую модель и версию DSM.
-- Камеры: видео и звук проверены на живой камере H.265. Поворот и уведомления о движении пока только на имитации. Отзывы очень нужны.
-- Управление через ARC Control на живой системе не проверялось. Обновление загрузчика на свой риск, сначала сделайте снимок настроек.
-- У Photos и системной части DSM нет официального описания запросов. После крупного обновления DSM что-то может перестать работать.
+- Tested by a few people on their own NAS and phones, so not every model and DSM version has been seen.
+- Cameras: video and sound were tested on a real H.265 camera. Camera control and motion notifications were tested only on a simulation so far. Feedback is very welcome.
+- Management through ARC Control was not fully tested on a live system. Update the loader at your own risk and take a settings snapshot first.
+- Photos and the system part of DSM have no official description of their requests. Something may stop working after a major DSM update.
+- The English translation is new. If a phrase sounds odd, please open an issue.
 
-Если что-то сломалось, откройте Issue и приложите отчёт: «Настройки», «Диагностика», «Скопировать отчёт». Имён файлов, адресов и серийных номеров в нём нет.
+If something breaks, open an issue and attach the report: Settings, Diagnostics, Copy report. It has no file names, addresses or serial numbers. The report itself is partly in Russian, that is fine.
 
-Какие данные куда уходят: [PRIVACY.md](PRIVACY.md).
+What data goes where: [PRIVACY.en.md](PRIVACY.en.md).
 
 <details>
-<summary>Сборка из исходников и устройство</summary>
+<summary>Building from source and how it works</summary>
 
-### Сборка
+### Building
 
-Android Studio не нужна. Список пакетов Ubuntu 24.04 записан в начале `build.sh`.
+Android Studio is not needed. The list of Ubuntu 24.04 packages is at the top of `build.sh`.
 
 ```
 ./build.sh
 ```
 
-Без своего ключа сборка подпишется временным и не встанет поверх официальной. Свой ключ задаётся переменными `POLKA_KEY` и `POLKA_KEY_PASS`.
+Without your own key the build is signed with a temporary one and will not install over the official one. Set your own key with the `POLKA_KEY` and `POLKA_KEY_PASS` variables.
 
-### Устройство
+### How it works
 
-- `src/` нативная часть на Java: сеть, выбор файлов, очередь передач, хранение пароля
-- `assets/` интерфейс на HTML, CSS и JS в WebView, сам в сеть не ходит
-- `assets/lang/` словари других языков, правила в `docs/LANGUAGES.md`
-- `stubs/` заглушки новых вызовов Android для сборки
-- `.github/workflows/check.yml` сборка и тесты на каждое изменение, без ключа подписи
-- `test/` проверки на имитации DSM: `python3 test/run_net.py`, затем `sh test/all.sh`. Первая поднимает локальный sshd и временного пользователя, запускайте её в одноразовой среде
+- `src/` the native part in Java: network, file picking, the transfer queue, password storage
+- `assets/` the interface in HTML, CSS and JS inside a WebView, it never goes to the network itself
+- `assets/lang/` dictionaries of other languages, the rules are in `docs/LANGUAGES.md` (in Russian)
+- `stubs/` stubs of newer Android calls for the build
+- `.github/workflows/check.yml` build and tests for every change, without the signing key
+- `test/` tests against a simulated DSM: `python3 test/run_net.py`, then `sh test/all.sh`. The first one starts a local sshd and a temporary user, so run it in a disposable environment
 
 </details>
 
-## Спасибо
+## Thanks
 
-Тестировали, присылали отчёты и идеи: malahov, marunevich87 и AdvocateKH из Telegram, [sergeapollonov](https://github.com/sergeapollonov) на GitHub.
+For testing, reports and ideas: malahov, marunevich87 and AdvocateKH from Telegram, [sergeapollonov](https://github.com/sergeapollonov) on GitHub.
 
-## Лицензия
+## License
 
-Polka: свободная программа под [GPL 3.0](LICENSE). Её можно использовать, менять и распространять, в том числе за деньги, но переделанную версию нужно распространять под той же лицензией и с исходным кодом. Гарантий нет. Версии до 8.27 включительно вышли под MIT и остаются под ней, подробности в [NOTICE](NOTICE.md).
+Polka is free software under the [GPL 3.0](LICENSE). You may use, change and distribute it, also for money, but a changed version that you distribute has to stay under the same license, with its source code. There is no warranty. Versions up to 8.27 were released under MIT and stay under it, see [NOTICE](NOTICE.md).
 
-Чужое в составе: xterm.js (MIT), qrcode-generator (MIT), Highlight.js (BSD-3), JSch в сборке mwiede (BSD), шрифты Onest, Manrope, Montserrat, Golos Text и JetBrains Mono (SIL OFL). Их тексты лежат в `assets/`. Контуры стран взяты из Natural Earth, общественное достояние. Подробная карта: данные участников OpenStreetMap.
+Third-party parts: xterm.js (MIT), qrcode-generator (MIT), Highlight.js (BSD-3), JSch in the mwiede build (BSD), the Onest, Manrope, Montserrat, Golos Text and JetBrains Mono fonts (SIL OFL). Their license texts are in `assets/`. Country outlines come from Natural Earth, public domain. Detailed map: data by OpenStreetMap contributors.
 
-Synology, DSM и QuickConnect принадлежат Synology Inc., остальные названия их владельцам.
+Synology, DSM and QuickConnect belong to Synology Inc., other names belong to their owners.
