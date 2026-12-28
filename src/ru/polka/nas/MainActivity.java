@@ -20,7 +20,7 @@ import org.json.*;
 
 public class MainActivity extends Activity implements Transfers.Listener {
     private static final String ORIGIN = "https://polka.local/";
-    private static final int FILES = 1, FOLDER = 2, SHOT = 3, PAGES = 4, TREE = 5; private static final int FREED = 77; private static JSONObject clip;
+    private static final int FILES = 1, FOLDER = 2, SHOT = 3, PAGES = 4, TREE = 5, AGAIN = 6; private static final int FREED = 77; private static JSONObject clip;
     /** Files chosen on the phone, by id: the UI never sees or sends raw URIs. */
     private static final Map<Integer, JSONObject> picked = new ConcurrentHashMap<Integer, JSONObject>();
     private static int nextPick = 1;
@@ -576,13 +576,13 @@ public class MainActivity extends Activity implements Transfers.Listener {
         } });
     }
     @Override protected void onStart() {
-        super.onStart(); Status.front = true; guard(); Stream.back(); MusicService.look(); Backup.schedule(this); Watcher.keep(this); Backup.auto(getApplicationContext()); secure();
+        super.onStart(); Status.front = true; guard(); Stream.back(); Backup.schedule(this); Watcher.keep(this); Backup.auto(getApplicationContext()); secure();
         if (!app().getBoolean("lock", false) || asking || (unlocked && SystemClock.elapsedRealtime() - leftAt < 60000)) return;
         unlocked = false; web.setVisibility(View.INVISIBLE); peek.cover(true); scene.cover(true); askNow = true; if (cover != null) return;
         android.widget.Button b = new android.widget.Button(this); b.setText("Открыть Polka"); b.setAllCaps(false); b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { unlock(); } });
         cover = b; root.addView(b, new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
     }
-    @Override protected void onStop() { super.onStop(); guards.incrementAndGet(); peek.pause(); Status.front = false; MusicService.look(); if (unlocked) leftAt = SystemClock.elapsedRealtime(); }
+    @Override protected void onStop() { super.onStop(); guards.incrementAndGet(); peek.pause(); Status.front = false; if (unlocked) leftAt = SystemClock.elapsedRealtime(); }
 
     // ---- choosing files on the phone
 
@@ -599,7 +599,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
         final Intent i; final int code;
         if (kind.equals("folder")) { i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE); code = FOLDER; } else if (kind.equals("tree")) { i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION); code = TREE; }
         else {
-            code = kind.equals("pages") ? PAGES : FILES;
+            code = kind.equals("pages") ? PAGES : kind.equals("again") ? AGAIN : FILES;
             if ((kind.equals("photos") || kind.equals("pages")) && Build.VERSION.SDK_INT >= 33)
                 i = new Intent("android.provider.action.PICK_IMAGES").putExtra("android.provider.extra.PICK_IMAGES_MAX", 100);
             else if (kind.equals("other")) {
@@ -630,8 +630,9 @@ public class MainActivity extends Activity implements Transfers.Listener {
         pool.execute(new Runnable() { public void run() {
             List<Integer> ids = new ArrayList<Integer>();
             try {
+                if (code == AGAIN) { int n = 0, of = 0; for (Uri u : uris(d)) { of++; ids.clear(); add(u, ids); if (ids.isEmpty()) continue; JSONObject s = picked.remove(ids.get(0)); if (Transfers.found(MainActivity.this, s.getString("uri"), s.getString("name"), s.getLong("size"), s.getLong("mtime"))) n++; } emit("again", new JSONObject().put("n", n).put("of", of).toString()); return; }
                 if (code == FOLDER) {
-                    Uri tree = d.getData(); String root = DocumentsContract.getTreeDocumentId(tree);
+                    Uri tree = d.getData(); try { getContentResolver().takePersistableUriPermission(tree, 1); } catch (RuntimeException e) { } String root = DocumentsContract.getTreeDocumentId(tree);
                     walk(tree, root, title(DocumentsContract.buildDocumentUriUsingTree(tree, root)), ids);
                 } else for (Uri u : uris(d)) add(u, ids);
             } catch (Exception e) { emit("pickfail", JSONObject.quote(Errors.of(e))); }

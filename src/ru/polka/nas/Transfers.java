@@ -11,7 +11,7 @@ import org.json.*;
 /** Upload and download queue. Lives as long as the process; TransferService keeps the process alive while work remains. */
 final class Transfers {
     static final class T {
-        int id; String kind, name, path, uri, state = "wait", error = ""; long size, done, mtime, unit; String space, key, dup, note, nas, edit, cgi; JSONObject cam; boolean clash; boolean dir, overwrite; volatile long ended; int batch; volatile boolean pause; String dst, stamp; File work; Slices.At at = new Slices.At();
+        int id; /** The address the file was lent under, while uri names our own copy of it. */ String from; String kind, name, path, uri, state = "wait", error = ""; long size, done, mtime, unit; String space, key, dup, note, nas, edit, cgi; JSONObject cam; boolean clash; boolean dir, overwrite; volatile long ended; int batch; volatile boolean pause; String dst, stamp; File work; Slices.At at = new Slices.At();
         volatile boolean cancel; File result; Syno api;
         JSONObject json() throws JSONException {
             return new JSONObject().put("id", id).put("kind", kind).put("space", space).put("name", name).put("path", path)
@@ -31,7 +31,7 @@ final class Transfers {
 
     /** Files put in the queue before it ran empty belong together: the notification counts them as one job. */
     private static int batch;
-    static synchronized void add(Context c, T t) { load(c); if (active() == 0) batch++; t.batch = batch; t.id = next++; if (t.nas == null) t.nas = new Store(c).currentId(); keepUri(c, t); list.add(t); save(c); run(c.getApplicationContext(), t); }
+    static synchronized void add(Context c, T t) { load(c); if (active() == 0) batch++; t.batch = batch; t.id = next++; if (t.nas == null) t.nas = new Store(c).currentId(); list.add(t); keepUri(c, t); save(c); run(c.getApplicationContext(), t); }
     /** All running ones, the next in line and the latest finished: thousands of files must not be sent to the UI four times a second. */
     static synchronized JSONObject json() throws JSONException {
         JSONArray a = new JSONArray(); int held = 0, wait = 0, over = 0, n = 0, drop = 0;
@@ -64,7 +64,7 @@ final class Transfers {
         } return i;
     }
     static synchronized void cancel(int id) {
-        for (T t : list) if ((id < 0 || t.id == id) && !over(t)) { t.cancel = true; if (!t.state.equals("run")) { t.state = "cancel"; t.ended = System.currentTimeMillis(); drop(t); } }
+        for (T t : list) if ((id < 0 || t.id == id) && !over(t)) { t.cancel = true; if (!t.state.equals("run")) { t.state = "cancel"; t.ended = System.currentTimeMillis(); drop(t); if (app != null) release(app, t); } }
         save(null); ping(true);
     }
     /** A running one stops at the next bytes and keeps what it has; id -1 means all. */
@@ -79,7 +79,7 @@ final class Transfers {
     static synchronized void retry(Context c, int id) {
         for (T t : list) if (t.id == id && !busy(t)) { if (active() == 0) batch++; t.batch = batch; t.cancel = t.pause = false; t.state = "wait"; t.error = ""; save(c); run(c.getApplicationContext(), t); return; }
     }
-    static synchronized void clear() { for (Iterator<T> i = list.iterator(); i.hasNext(); ) { T t = i.next(); if (over(t)) { if (t.state.equals("err")) drop(t); i.remove(); } } save(null); ping(true); }
+    static synchronized void clear() { for (Iterator<T> i = list.iterator(); i.hasNext(); ) { T t = i.next(); if (over(t)) { if (t.state.equals("err")) { drop(t); t.state = "cancel"; if (app != null) release(app, t); } i.remove(); } } save(null); ping(true); }
 
     static void ping(boolean now) {
         long t = SystemClock.elapsedRealtime();
@@ -122,7 +122,17 @@ final class Transfers {
 
     private static boolean up(final Context c, final T t) throws IOException {
         final Uri u = Uri.parse(t.uri);
-        Syno.Source src = new Syno.Source() { public InputStream open() throws IOException {
+        Syno.Source src = source(c, u);
+        if (t.size >= 0) try { return put(c, t, src); }
+            catch (Syno.SizeError e) { /* provider lied about the size: measure it below */ }
+        final File tmp = spool(c, src, progress(t));
+        try {
+            t.size = tmp.length();
+            return put(c, t, new Syno.Source() { public InputStream open() throws IOException { return new FileInputStream(tmp); } });
+        } finally { tmp.delete(); }
+    }
+    private static Syno.Source source(final Context c, final Uri u) {
+        return new Syno.Source() { public InputStream open() throws IOException {
             try {
                 InputStream i = null; // without this Android removes the place where the picture was taken
                 if ("media".equals(u.getAuthority()) && u.getPath().startsWith("/external/") && c.checkSelfPermission("android.permission.ACCESS_MEDIA_LOCATION") == 0) try { i = c.getContentResolver().openInputStream(u.buildUpon().appendQueryParameter("requireOriginal", "1").build()); } catch (RuntimeException e) { } catch (IOException e) { }
@@ -131,13 +141,6 @@ final class Transfers {
                 return i;
             } catch (SecurityException e) { throw new FileNotFoundException(e.getMessage()); }
         } };
-        if (t.size >= 0) try { return put(c, t, src); }
-            catch (Syno.SizeError e) { /* provider lied about the size: measure it below */ }
-        final File tmp = spool(c, src, progress(t));
-        try {
-            t.size = tmp.length();
-            return put(c, t, new Syno.Source() { public InputStream open() throws IOException { return new FileInputStream(tmp); } });
-        } finally { tmp.delete(); }
     }
     private static boolean put(final Context c, T t, Syno.Source src) throws IOException {
         if (t.space == null && t.size >= Slices.MIN) {
@@ -201,9 +204,34 @@ final class Transfers {
         final String u = t.dst; final File w = t.work; t.dst = t.stamp = null; t.work = null; t.at.tmp = null; t.at.part = null; t.at.off = 0; t.done = 0; if (app == null || u == null && w == null) return;
         new Thread() { public void run() { if (u != null) try { app.getContentResolver().delete(Uri.parse(u), null, null); } catch (RuntimeException e) { } if (w != null) { w.delete(); w.getParentFile().delete(); } } }.start();
     }
-    /** Files chosen in the system picker stay readable after a restart of the app. Not every file manager allows it, then the person is asked to choose again. */
-    private static void keepUri(Context c, T t) { if (t.uri != null && t.uri.startsWith("content://") && !t.uri.startsWith("content://media/")) try { c.getContentResolver().takePersistableUriPermission(Uri.parse(t.uri), 1); } catch (RuntimeException e) { } }
-    private static void release(Context c, T t) { if (t.uri == null || !t.uri.startsWith("content://") || t.uri.startsWith("content://media/")) return; for (T o : list) if (o != t && t.uri.equals(o.uri) && !over(o)) return; try { c.getContentResolver().releasePersistableUriPermission(Uri.parse(t.uri), 1); } catch (RuntimeException e) { } }
+    private static File kept(Context c) { return new File(c.getFilesDir(), "outbox"); }
+    private static final ExecutorService keeper = Executors.newSingleThreadExecutor();
+    /** Files chosen in the system picker stay readable after a restart of the app. Other apps lend a file only as long as Polka runs, so Polka makes a copy of its own while the upload goes on. */
+    private static void keepUri(final Context a, final T t) {
+        final Context c = a.getApplicationContext(); if (t.uri == null || t.edit != null || t.from != null || lasts(c, t.uri)) return; final String u = t.uri;
+        keeper.execute(new Runnable() { public void run() {
+            final Keep.Stop done = new Keep.Stop() { public boolean now() { return over(t, t.state) || t.cancel || !u.equals(t.uri); } }; if (done.now()) return; File f; try { f = Keep.copy(kept(c), source(c, Uri.parse(u)), t.size, done); } catch (IOException e) { return; } catch (RuntimeException e) { return; }
+            if (f == null) return; synchronized (Transfers.class) { if (done.now() || !list.contains(t)) f.delete(); else { t.from = u; t.uri = Uri.fromFile(f).toString(); save(c); } }
+        } });
+    }
+    /** Whether the file can still be read after a restart. */
+    private static boolean lasts(Context c, String u) {
+        if (!u.startsWith("content://") || u.startsWith("content://ru.polka.nas.open/")) return true;
+        if (u.startsWith("content://media/external")) { boolean v = u.contains("/video/"); return (v || u.contains("/images/")) && c.checkSelfPermission(Build.VERSION.SDK_INT < 33 ? "android.permission.READ_EXTERNAL_STORAGE" : v ? "android.permission.READ_MEDIA_VIDEO" : "android.permission.READ_MEDIA_IMAGES") == 0; }
+        try { c.getContentResolver().takePersistableUriPermission(Uri.parse(u), 1); return true; } catch (RuntimeException e) { } return tree(c, u) != null;
+    }
+    /** A folder chosen as a whole that this file lies in. */
+    private static UriPermission tree(Context c, String u) { if (u.contains("/tree/")) for (UriPermission p : c.getContentResolver().getPersistedUriPermissions()) if (p.isReadPermission() && u.startsWith(p.getUri() + "/")) return p; return null; }
+    private static void release(Context c, T t) {
+        if (t.from != null) { new File(String.valueOf(Uri.parse(t.uri).getPath())).delete(); t.uri = t.from; t.from = null; return; } if (t.uri == null || !t.uri.startsWith("content://") || t.uri.startsWith("content://media/external")) return;
+        UriPermission p = tree(c, t.uri); String u = p == null ? t.uri : p.getUri().toString(); if (p != null && p.isWritePermission()) return; // a folder kept in step
+        for (T o : list) if (o != t && o.uri != null && (p == null ? u.equals(o.uri) : o.uri.startsWith(u + "/")) && !over(o, o.state)) return; try { c.getContentResolver().releasePersistableUriPermission(Uri.parse(u), 1); } catch (RuntimeException e) { }
+    }
+    /** The person has pointed at a file again that could not be read any more. True if one was waiting for it. */
+    static synchronized boolean found(Context c, String uri, String name, long size, long mtime) {
+        List<T> l = new ArrayList<T>(); for (T t : list) if (t.uri != null && t.state.equals("err") && t.error.equals("gone")) l.add(t); int n = l.size(); String[] a = new String[n]; long[] s = new long[n], m = new long[n]; for (int i = 0; i < n; i++) { a[i] = l.get(i).name; s[i] = l.get(i).size; m[i] = l.get(i).mtime; }
+        int i = Keep.match(a, s, m, name, size, mtime); if (i < 0) return false; T t = l.get(i); if (t.from != null) release(c, t); if (t.size < 0 || t.mtime > 0 && mtime > 0 && t.mtime / 1000 != mtime / 1000) { drop(t); t.size = size; t.mtime = mtime; } t.uri = uri; again(c, t); keepUri(c, t); save(c); return true;
+    }
     /** Writes the list down a second later, once for many changes. */
     static synchronized void save(Context c) {
         if (c != null) app = c.getApplicationContext(); if (app == null || due) return; due = true; if (disk == null) { HandlerThread h = new HandlerThread("queue"); h.start(); disk = new Handler(h.getLooper()); }
@@ -214,15 +242,15 @@ final class Transfers {
         } }, 1000);
     }
     private static boolean keeps(T t) { return (t.kind.equals("up") || t.kind.equals("down")) && t.edit == null && t.note == null && t.cgi == null && t.cam == null && t.nas != null && (!over(t) || t.state.equals("err")); }
-    static JSONObject pack(T t) throws JSONException { return new JSONObject().put("kind", t.kind).put("name", t.name).put("path", t.path).put("uri", t.uri).put("size", t.size).put("done", t.done).put("mtime", t.mtime).put("unit", t.unit).put("space", t.space).put("key", t.key).put("dup", t.dup).put("nas", t.nas).put("dir", t.dir).put("over", t.overwrite).put("state", t.state.equals("run") ? "wait" : t.state).put("error", t.error).put("dst", t.dst).put("stamp", t.stamp).put("tmp", t.at.tmp).put("part", t.at.part).put("off", t.at.off); }
+    static JSONObject pack(T t) throws JSONException { return new JSONObject().put("kind", t.kind).put("name", t.name).put("path", t.path).put("uri", t.uri).put("from", t.from).put("size", t.size).put("done", t.done).put("mtime", t.mtime).put("unit", t.unit).put("space", t.space).put("key", t.key).put("dup", t.dup).put("nas", t.nas).put("dir", t.dir).put("over", t.overwrite).put("state", t.state.equals("run") ? "wait" : t.state).put("error", t.error).put("dst", t.dst).put("stamp", t.stamp).put("tmp", t.at.tmp).put("part", t.at.part).put("off", t.at.off); }
     static T unpack(JSONObject o) throws JSONException {
-        T t = new T(); t.kind = o.getString("kind"); t.name = o.getString("name"); t.path = o.optString("path"); t.uri = o.optString("uri", null); t.size = o.getLong("size"); t.done = o.optLong("done"); t.mtime = o.optLong("mtime"); t.unit = o.optLong("unit"); t.space = o.optString("space", null); t.key = o.optString("key", null); t.dup = o.optString("dup", null); t.nas = o.getString("nas"); t.dir = o.optBoolean("dir"); t.overwrite = o.optBoolean("over"); t.state = o.getString("state"); t.error = o.optString("error"); t.pause = t.state.equals("hold"); t.dst = o.optString("dst", null); t.stamp = o.optString("stamp", null); t.at.tmp = o.optString("tmp", null); t.at.part = o.optString("part", null); t.at.off = o.optLong("off"); return t;
+        T t = new T(); t.kind = o.getString("kind"); t.name = o.getString("name"); t.path = o.optString("path"); t.uri = o.optString("uri", null); t.from = o.optString("from", null); t.size = o.getLong("size"); t.done = o.optLong("done"); t.mtime = o.optLong("mtime"); t.unit = o.optLong("unit"); t.space = o.optString("space", null); t.key = o.optString("key", null); t.dup = o.optString("dup", null); t.nas = o.getString("nas"); t.dir = o.optBoolean("dir"); t.overwrite = o.optBoolean("over"); t.state = o.getString("state"); t.error = o.optString("error"); t.pause = t.state.equals("hold"); t.dst = o.optString("dst", null); t.stamp = o.optString("stamp", null); t.at.tmp = o.optString("tmp", null); t.at.part = o.optString("part", null); t.at.off = o.optLong("off"); return t;
     }
     /** After a restart of the app: puts the list back and goes on. */
     static synchronized void load(Context c) {
         if (loaded) return; loaded = true; app = c.getApplicationContext(); SharedPreferences p = prefs(c); Throttle.perSecond = p.getLong("limit", 0); Throttle.awayOnly = p.getBoolean("away", true); File f = file(app); if (!f.exists()) return;
         try { byte[] b = new byte[(int) f.length()]; DataInputStream i = new DataInputStream(new FileInputStream(f)); try { i.readFully(b); } finally { i.close(); }
-            JSONArray a = new JSONArray(new String(b, "UTF-8")); batch++; List<T> go = new ArrayList<T>(); for (int k = 0; k < a.length(); k++) try { T t = unpack(a.getJSONObject(k)); t.id = next++; t.batch = batch; list.add(t); if (t.state.equals("wait")) go.add(t); } catch (JSONException e) { } for (T t : go) run(app, t);
+            JSONArray a = new JSONArray(new String(b, "UTF-8")); batch++; List<T> go = new ArrayList<T>(); for (int k = 0; k < a.length(); k++) try { T t = unpack(a.getJSONObject(k)); t.id = next++; t.batch = batch; list.add(t); if (t.state.equals("wait")) go.add(t); } catch (JSONException e) { } Set<String> used = new HashSet<String>(); for (T t : list) if (t.from != null) used.add(new File(t.uri).getName()); Keep.sweep(kept(app), used); for (T t : list) if (t.uri != null && t.from == null && !over(t)) keepUri(app, t); for (T t : go) run(app, t);
         } catch (Exception e) { f.delete(); }
     }
     static JSONObject limit(Context c, JSONObject a) throws JSONException { if (a.has("kb")) { Throttle.perSecond = Math.max(0, a.getLong("kb")) * 1024; Throttle.awayOnly = a.optBoolean("away", true); prefs(c).edit().putLong("limit", Throttle.perSecond).putBoolean("away", Throttle.awayOnly).apply(); } String id = new Store(c).currentId(); Boolean k = id == null ? null : Slices.known.get(id); if (k == null && id != null && prefs(c).contains("pieces:" + id)) k = true;

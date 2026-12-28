@@ -41,5 +41,5 @@ public class Watcher extends Service {
     @Override public IBinder onBind(Intent i) { return null; }
 
     /** After a restart of the phone or an update of the app. */
-    public static final class Boot extends BroadcastReceiver { @Override public void onReceive(Context c, Intent i) { String a = i.getAction(); if (Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) { Backup.schedule(c); Fresh.schedule(c); keep(c); } } }
+    public static final class Boot extends BroadcastReceiver { @Override public void onReceive(Context c, Intent i) { String a = i.getAction(); if (Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) { Backup.schedule(c); Fresh.schedule(c); keep(c); if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) Transfers.load(c); /* an upload cut short by the update goes on */ } } }
 }

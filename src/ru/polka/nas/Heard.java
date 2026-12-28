@@ -27,18 +27,18 @@ final class Heard implements AudioManager.OnAudioFocusChangeListener {
     /** The sound that comes with the picture on the screen: one connection for both, so they do not drift apart. Returns when there is no such sound any more. */
     private void along() throws IOException {
         final Rtsp.Sink to = new Rtsp.Sink() { public boolean sound(Rtsp.Kind k, byte[] b, int off, int len) { if (System.currentTimeMillis() - asked > IDLE) close(); if (over || off_) return false; live = k; return take(k, b, off, len); } }; long none = System.currentTimeMillis(); int had = 0;
-        while (!over) { boolean on = Cams.Live.listen(cam, to); if (on && frames > had) { had = frames; none = System.currentTimeMillis(); if (note.length() == 0 && live != null) note = "\u0432\u043c\u0435\u0441\u0442\u0435 \u0441 \u0432\u0438\u0434\u0435\u043e, " + live.name + " " + live.rate; } if (System.currentTimeMillis() - none > (on || Cams.Live.shows(cam) ? 5000 : 200)) { off_ = true; return; } if (System.currentTimeMillis() - asked > IDLE) { close(); return; } try { Thread.sleep(100); } catch (InterruptedException e) { return; } }
+        while (!over) { boolean on; try { on = Cams.Live.listen(cam, to); } catch (IOException e) { if (had == 0) throw e; off_ = lost = true; return; } /* this size of the picture has no sound, the one before had */ if (on && frames > had) { had = frames; none = System.currentTimeMillis(); if (note.length() == 0 && live != null) tell(); } if (System.currentTimeMillis() - none > (on || Cams.Live.shows(cam) ? had > 0 ? 12000 : 5000 : 200)) { off_ = true; return; } if (System.currentTimeMillis() - asked > IDLE) { close(); return; } try { Thread.sleep(100); } catch (InterruptedException e) { return; } }
     }
-    private volatile boolean off_; private volatile Rtsp.Kind live;
+    private boolean lost; private volatile boolean off_; private volatile Rtsp.Kind live;
     private void hear(Syno s) throws IOException, JSONException {
         // First the way through the port of DSM, encrypted wherever DSM is; the plain stream of the guide only at home or in a VPN, if the first is closed.
-        along(); if (over) return; note = "";
-        IOException first; try { far(s); return; } catch (IOException e) { String x = Errors.of(e); if (over || frames > 0 || x.startsWith("cam:codec") || x.equals("cam:silent")) throw e; first = e; tried = "wss " + x.replaceAll("cert:.*", "cert"); w = null; }
+        along(); if (over) return; note = ""; frames = 0; // what came with the picture says nothing about the ways that follow
+        IOException first; try { try { far(s, 2); } catch (IOException e) { if (!lost || over || frames > 0) throw e; w = null; far(s, 0); } return; } catch (IOException e) { String x = Errors.of(e); if (over || frames > 0 || x.startsWith("cam:codec") || x.equals("cam:silent")) throw e; first = e; tried = "wss " + x.replaceAll("cert:.*", "cert"); w = null; }
         try { near(s); } catch (IOException e) { if (over) return; String m = String.valueOf(e.getMessage()); if (frames > 0) throw e; tried += ", rtsp " + Errors.of(e); tell(); if (m.equals("CAM away")) throw first; throw e; }
     }
-    private void far(Syno s) throws IOException {
+    private void far(Syno s, int size) throws IOException {
         int empty = 0; boolean own = true; while (!over) { final int had = frames; IOException bad = null; long t = System.currentTimeMillis();
-            try { w = new Wire(s.line(!Cams.near(s), own), cam, 2); if (over) { w.close(); return; } w.play(new Rtsp.Sink() { public boolean sound(Rtsp.Kind k, byte[] b, int off, int len) { boolean go = take(k, b, off, len); if (note.length() == 0) tell(); return go; } }); } catch (IOException e) { bad = e; } finally { if (w != null) w.close(); }
+            try { w = new Wire(s.line(!Cams.near(s), own), cam, size); if (over) { w.close(); return; } w.play(new Rtsp.Sink() { public boolean sound(Rtsp.Kind k, byte[] b, int off, int len) { boolean go = take(k, b, off, len); if (note.length() == 0) tell(); return go; } }); } catch (IOException e) { bad = e; } finally { if (w != null) w.close(); }
             if (over) return; if (frames == 0 && own) { own = false; continue; } if (frames == had) { if (frames == 0 && bad != null && !String.valueOf(bad.getMessage()).equals("CAM drop") || ++empty > 3) throw bad == null ? new IOException("CAM drop") : bad; } else empty = 0;
             breaks++; broke = (w == null ? "wss" : w.about()) + ", \u043e\u0431\u0440\u044b\u0432\u043e\u0432 " + breaks + ", \u043f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0439 \u0447\u0435\u0440\u0435\u0437 " + (System.currentTimeMillis() - t) / 1000 + " \u0441"; tell(); try { Thread.sleep(400L * (empty + 1)); } catch (InterruptedException x) { return; } }
     }
@@ -68,7 +68,7 @@ final class Heard implements AudioManager.OnAudioFocusChangeListener {
         if (wrote == 0) { byte[] z = new byte[rate * LEAD / 1000 * 2 * ch]; t.write(z, 0, z.length); wrote = z.length / 2 / ch; } // a stock of silence, as the picture has one of frames
         out = t; if (over) return t; t.write(p, 0, p.length); wrote += p.length / 2 / ch; st = "on"; return t;
     }
-    private volatile String broke = ""; private void tell() { Rtsp x = r; Wire y = w; note = (broke.length() > 0 ? broke : y != null ? y.about() : x == null ? "" : x.about()) + (tried.length() > 0 ? ", " + tried : "") + (gaps > 0 ? ", \u0437\u0430\u043c\u0438\u043d\u043e\u043a " + gaps : ""); }
+    private volatile String broke = ""; private void tell() { Rtsp x = r; Wire y = w; note = (!off_ && live != null ? "\u0432\u043c\u0435\u0441\u0442\u0435 \u0441 \u0432\u0438\u0434\u0435\u043e, " + live.name + " " + live.rate : broke.length() > 0 ? broke : y != null ? y.about() : x == null ? "" : x.about()) + (tried.length() > 0 ? ", " + tried : "") + (gaps > 0 ? ", \u0437\u0430\u043c\u0438\u043d\u043e\u043a " + gaps : ""); }
     private static boolean same(Rtsp.Kind a, Rtsp.Kind b) { return a == b || a.name.equals(b.name) && a.rate == b.rate && a.ch == b.ch && Arrays.equals(a.setup, b.setup); }
     @SuppressWarnings("deprecation") static AudioTrack track(int rate, int ch, int ms) throws IOException {
         int c = ch > 1 ? AudioFormat.CHANNEL_OUT_STEREO : AudioFormat.CHANNEL_OUT_MONO, z = AudioTrack.getMinBufferSize(rate, c, AudioFormat.ENCODING_PCM_16BIT); if (z <= 0) throw new IOException("CAM codec " + rate);

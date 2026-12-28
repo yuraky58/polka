@@ -1,8 +1,9 @@
 """Page tests of 7.3: pause, speed, virtual machines, VLC, version of an old Arc."""
 src=open('test/run_new.py',encoding='utf-8').read(); exec(compile(src[:src.index('def go(pg')],'run_new.py','exec'))
-real9=handle; LIM={"kb":0,"away":True}; st["vlc"]=True
+real9=handle; PICK=[]; LIM={"kb":0,"away":True}; st["vlc"]=True
 def handle(page,m,a):
     if m in("pause","resume"): st["calls"].append((m,a)); return None
+    if m=="pick": PICK.append(a["kind"]); return None
     if m=="limit": LIM.update(a); return LIM
     return real9(page,m,a)
 def go(pg,ck,W,T,B,D,back,ev,shot,errs):
@@ -14,6 +15,11 @@ def go(pg,ck,W,T,B,D,back,ev,shot,errs):
     for t in tr[:2]: t["state"]="hold"
     ev("transfers",dict(list=tr,active=0,held=3,total=4)); pg.get_by_label("Продолжить все").wait_for(); ck(pg.locator("[data-t=transfers] em").count()==0,"no counter on the bar when all is paused"); pg.get_by_label("Продолжить все").click(); ck(last()==("resume",{"id":-1}),"go on with all"); pg.get_by_label("Отменить все").click(); ck("Осталось: 3 файла" in txt(".sh"),"cancelling counts the paused too"); back()
     ck("без ограничения" in txt("#list .chip"),"speed is on the page"); pg.locator("#list .chip").click(); pg.locator(".sh .opt").nth(4).click(); until(pg,lambda:LIM["kb"]==5120,1500); ck(LIM=={"kb":5120,"away":True},"limit is set"); shot("q2"); pg.locator(".sh input").click(); until(pg,lambda:not LIM["away"],1500); ck(LIM["away"] is False,"at home too"); back(); ck("Не быстрее 5 МБ/с" in txt("#list .chip"),"and shown: "+txt("#list .chip"))
+    # files that Android has closed again
+    g=[dict(id=10+i,kind="up",name="%02d. Песня.flac"%i,path="/music",size=3e7,done=1e6 if i==1 else 0,state="err",error="gone") for i in range(1,11)]+[dict(id=30,kind="down",name="e.zip",path="/x",size=9,done=0,state="err",error="gone")]
+    ev("transfers",dict(list=g,active=0,held=0,total=11)); until(pg,lambda:pg.locator("#list .warn").count()==1,2000); ck("10 файлов ждут вас" in txt("#list .warn"),"one place for all lost files: "+txt("#list .warn").replace("\n"," ")); shot("q_gone"); ck("Нет доступа" in row("01. Песня").inner_text() and "Нет доступа" not in row("e.zip").inner_text(),"each says it briefly")
+    n=len(PICK); pg.locator("#list .warn .btn").click(); pg.get_by_label("Повторить: 03. Песня.flac").click(); ck(until(pg,lambda:PICK[n:]==["again","again"],1500) or PICK[n:]==["again","again"],"both ways ask for the files: %s"%PICK[n:]); ev("again",dict(n=8,of=10)); ck("Продолжаем: 8 файлов. Остальные не подошли" in txt("#toast"),"says what came of it"); ev("again",dict(n=0,of=1)); ck("другие файлы" in txt("#toast"),"other files are not taken")
+    ev("transfers",dict(list=g[:1],active=0,held=0,total=1)); W(200); ck("1 файл ждёт вас" in txt("#list .warn"),"one file"); ev("transfers",dict(list=[],active=0,held=0,total=0)); W(200); ck(pg.locator("#list .warn").count()==0,"nothing lost, nothing said")
     # virtual machines
     E("vmPage()"); pg.locator(".spage .row",has_text="Debian").wait_for(); ck("Работает, ядер: 4, память 8,0 ГБ" in txt(".spage .row >> nth=1"),"machines: "+txt(".spage .row >> nth=1").replace("\n"," ")); shot("q3")
     pg.locator(".spage .row",has_text="Debian").click(); pg.locator(".sh .opt",has_text="Запустить").click(); until(pg,lambda:M.ACTS[-1:]==[("poweron","g2")],2000); ck(M.ACTS[-1]==("poweron","g2"),"machine started")

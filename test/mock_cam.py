@@ -168,6 +168,11 @@ def wire(s,q):
         except (OSError,ValueError): pass
     threading.Thread(target=ear,daemon=True).start()
     try:
+        if W.get("slow"): time.sleep(W["slow"]/1000)
+        if q.get("profile")==W.get("dumb"):
+            msg(b"vdoCodec=H265&adoCodec=",b"\0\0\0\1sps")
+            for i in range(4000): msg(b"mediaType=1&msec=%d"%(i*50),b"\0\0\0\1\x26"+b"\0"*3000); time.sleep(.05)
+            return
         if W["codec"]=="none": msg(b"vdoCodec=H265&adoCodec=",b"sps"); time.sleep(1); return
         aac=W["codec"]=="AAC"; x=b"1|16000|\x14\x08" if aac else b"1|8000|"; msg(b"vdoCodec=H265&adoCodec=%s&adoExtra=%d"%({"AAC":b"MPEG4-GENERIC"}.get(W["codec"],W["codec"].encode()),len(x)),b"\0\0\0\1sps"+x); fr(b"hi",9); t=time.time(); i=0; big=b"\x26"*70000; N4=b"\0\0\0\1"
         fr(struct.pack(">I",15)+b"mediaType=1"+N4+big[:40000],2,False); fr(big[40000:],0); msg(b"mediaType=1",N4+b"\x40\x01VPS1"); msg(b"mediaType=1",N4+b"\x42\x01SPS1"); msg(b"mediaType=1",N4+big[:500]); msg(b"mediaType=1",N4+b"\x02\x01"+b"\x05"*300) # a picture in two parts

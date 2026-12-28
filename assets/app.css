@@ -357,3 +357,5 @@ body:has(.shade:not(.bye)) #link{bottom:auto;top:calc(12px + var(--st))}body:has
 .boxes.meds{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .selh{margin:0;height:56px;padding:0 18px;display:flex;align-items:center;color:var(--soft);font-size:14px;flex:none;box-sizing:border-box}.tile img{-webkit-user-drag:none}
 .mqh{display:flex;align-items:center;justify-content:space-between;padding-right:14px}
+.cor{display:flex;align-items:center;min-height:56px;position:relative;border-radius:14px}.cor>span{flex:1;min-width:0;overflow-wrap:anywhere}.cor small{display:block;color:var(--soft);font-size:13.5px}.cor.held{z-index:1;margin:0 -12px;padding:0 12px;background:var(--ground);box-shadow:var(--lift)}
+.grab{width:52px;height:52px;margin-right:-10px;display:grid;place-items:center;color:var(--soft);touch-action:none;cursor:grab;flex:none}.cord{margin-bottom:12px;user-select:none;-webkit-user-select:none}

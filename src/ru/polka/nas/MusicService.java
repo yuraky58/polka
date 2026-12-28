@@ -14,7 +14,7 @@ import org.json.*;
 /** Plays music from the NAS while other apps are in use; the lock screen and headphones control it through a media session. Everything here runs on the main thread. */
 public class MusicService extends Service implements MediaPlayer.OnPreparedListener, MediaPlayer.OnCompletionListener, MediaPlayer.OnErrorListener, AudioManager.OnAudioFocusChangeListener {
     static final class Track { Syno api; String path, name, title, artist; }
-    static final List<Track> list = new ArrayList<Track>(); static int at; static boolean shuffle, repeat; private static final List<Track> plain = new ArrayList<Track>(); /** The island was swiped away. */ private static boolean hid;
+    static final List<Track> list = new ArrayList<Track>(); static int at; static boolean shuffle, repeat; private static final List<Track> plain = new ArrayList<Track>();
     static MusicService me; private static volatile String json = "null"; private static final Handler main = new Handler(Looper.getMainLooper());
 
     private MediaPlayer mp; private MediaSession ms; private WifiManager.WifiLock wifi; private AudioManager am; private boolean ready, want, ducked, resume; private int misses, turn, seek; private Bitmap art;
@@ -22,13 +22,13 @@ public class MusicService extends Service implements MediaPlayer.OnPreparedListe
 
     static String json() { return json; }
     static void start(Context c, List<Track> l, int from, boolean mix) {
-        list.clear(); list.addAll(l); at = from; hid = false; plain.clear(); shuffle = mix; if (mix) at = Mix.on(list, at, plain, new Random());
+        list.clear(); list.addAll(l); at = from; plain.clear(); shuffle = mix; if (mix) at = Mix.on(list, at, plain, new Random());
         if (me != null) { me.load(true); return; }
         try { Context.class.getMethod("startForegroundService", Intent.class).invoke(c, new Intent(c, MusicService.class)); } catch (Exception e) { }
     }
     static void command(String m, int v) {
         MusicService s = me; if (s == null) return;
-        if (m.equals("toggle")) { if (s.want) s.pause(); else s.play(); } else if (m.equals("next")) s.step(1, true); else if (m.equals("prev")) s.back(); else if (m.equals("seek")) s.seek(v); else if (m.equals("stop")) s.stopSelf(); else if (m.equals("repeat")) { repeat = v > 0; s.tell(); } else if (m.equals("shuffle")) { if (v > 0 == shuffle) return; shuffle = v > 0; at = shuffle ? Mix.on(list, at, plain, new Random()) : Mix.off(list, at, plain); s.tell(); } else if (m.equals("hide")) { hid = true; s.island(); } else if (m.equals("at") && v >= 0 && v < list.size()) { at = v; s.load(true); }
+        if (m.equals("toggle")) { if (s.want) s.pause(); else s.play(); } else if (m.equals("next")) s.step(1, true); else if (m.equals("prev")) s.back(); else if (m.equals("seek")) s.seek(v); else if (m.equals("stop")) s.stopSelf(); else if (m.equals("repeat")) { repeat = v > 0; s.tell(); } else if (m.equals("shuffle")) { if (v > 0 == shuffle) return; shuffle = v > 0; at = shuffle ? Mix.on(list, at, plain, new Random()) : Mix.off(list, at, plain); s.tell(); } else if (m.equals("at") && v >= 0 && v < list.size()) { at = v; s.load(true); }
     }
     @Override public void onCreate() {
         super.onCreate(); me = this; am = (AudioManager) getSystemService(AUDIO_SERVICE); wifi = ((WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE)).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "polka:music"); wifi.setReferenceCounted(false);
@@ -106,7 +106,8 @@ public class MusicService extends Service implements MediaPlayer.OnPreparedListe
             .setState(want ? ready ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_BUFFERING : PlaybackState.STATE_PAUSED, pos, want && ready ? 1 : 0).build());
         MediaMetadata.Builder m = new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title).putString(MediaMetadata.METADATA_KEY_ARTIST, t.artist == null ? "" : t.artist).putLong(MediaMetadata.METADATA_KEY_DURATION, dur); m.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art != null ? art : blank()); ms.setMetadata(m.build());
         try { json = new JSONObject().put("title", title).put("artist", t.artist == null ? "" : t.artist).put("path", t.path).put("n", list.size()).put("i", at).put("pos", pos).put("dur", dur).put("time", System.currentTimeMillis()).put("on", want).put("ready", ready).put("shuffle", shuffle).put("repeat", repeat).put("art", art == null ? 0 : turn).toString(); } catch (JSONException e) { }
-        ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(4, note()); island(); if (Transfers.ui != null) Transfers.ui.music(null);
+        ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(4, note()); // one card is enough: the system itself puts the player by the camera
+        if (Transfers.ui != null) Transfers.ui.music(null);
     }
     private PendingIntent act(String a, int n) { return PendingIntent.getService(this, 20 + n, new Intent(this, MusicService.class).setAction(a), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE); }
     private Notification note() {
@@ -116,22 +117,6 @@ public class MusicService extends Service implements MediaPlayer.OnPreparedListe
             .addAction(android.R.drawable.ic_media_previous, "Назад", act("prev", 1)).addAction(want ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play, want ? "Пауза" : "Играть", act("toggle", 2)).addAction(android.R.drawable.ic_media_next, "Дальше", act("next", 3))
             .setStyle(new Notification.MediaStyle().setMediaSession(ms.getSessionToken()).setShowActionsInCompactView(0, 1, 2)); b.setLargeIcon(art != null ? art : blank()); return b.build();
     }
-    private static String clock(int ms) { int s = Math.max(0, ms / 1000); return s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60; }
-    private final Runnable beat = new Runnable() { public void run() { island(); } };
-    static void look() { if (me != null) me.island(); }
-    /** From Android 16 on: a second, live card, because the system takes only such ones to the island by the camera, and never a player. It is there while something plays and Polka itself is not on the screen. */
-    private void island() {
-        main.removeCallbacks(beat); NotificationManager m = (NotificationManager) getSystemService(NOTIFICATION_SERVICE); Track t = at < list.size() ? list.get(at) : null;
-        if (hid || !want || !ready || mp == null || t == null || Status.front || Status.live(this) != 1) { m.cancel(7); return; }
-        try { int pos = mp.getCurrentPosition(), dur = Math.max(1, mp.getDuration()); String title = t.title != null ? t.title : t.name.replaceFirst("\\.[^.]{1,5}$", "");
-            Notification.Builder b = TransferService.builder(this, "music", "Музыка", 2).setSmallIcon(R.drawable.ic_music).setColor(0xFF2F6BFF).setLargeIcon(art != null ? art : blank()).setContentTitle(title).setContentText((t.artist == null || t.artist.length() == 0 ? "" : t.artist + ", ") + clock(pos) + " из " + clock(dur)).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setGroup("island").setVisibility(Notification.VISIBILITY_PUBLIC)
-                .setContentIntent(PendingIntent.getActivity(this, 5, new Intent(this, MainActivity.class).putExtra("goto", "{\"k\":\"music\"}"), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).setDeleteIntent(act("hide", 5))
-                .addAction(android.R.drawable.ic_media_previous, "Назад", act("prev", 1)).addAction(android.R.drawable.ic_media_pause, "Пауза", act("toggle", 2)).addAction(android.R.drawable.ic_media_next, "Дальше", act("next", 3));
-            b.getExtras().putBoolean("android.requestPromotedOngoing", true); Notification.Builder.class.getMethod("setShortCriticalText", String.class).invoke(b, title.length() > 14 ? title.substring(0, 13).trim() + "…" : title);
-            Class<?> S = Class.forName("android.app.Notification$ProgressStyle"), G = Class.forName("android.app.Notification$ProgressStyle$Segment"); Object p = S.getConstructor().newInstance(), g = G.getConstructor(int.class).newInstance(1000); G.getMethod("setColor", int.class).invoke(g, 0xFF2F6BFF); S.getMethod("addProgressSegment", G).invoke(p, g); S.getMethod("setStyledByProgress", boolean.class).invoke(p, true); S.getMethod("setProgress", int.class).invoke(p, (int) (pos * 1000L / dur)); b.setStyle((Notification.Style) p);
-            m.notify(7, b.build()); main.postDelayed(beat, 5000);
-        } catch (Exception e) { m.cancel(7); /* the player in the shade is enough */ }
-    }
-    @Override public void onDestroy() { main.removeCallbacks(beat); ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(7); turn++; want = false; drop(); am.abandonAudioFocus(this); if (wifi.isHeld()) wifi.release(); unregisterReceiver(noisy); ms.release(); stopForeground(true); me = null; json = "null"; list.clear(); if (Transfers.ui != null) Transfers.ui.music(null); super.onDestroy(); }
+    @Override public void onDestroy() { turn++; want = false; drop(); am.abandonAudioFocus(this); if (wifi.isHeld()) wifi.release(); unregisterReceiver(noisy); ms.release(); stopForeground(true); me = null; json = "null"; list.clear(); if (Transfers.ui != null) Transfers.ui.music(null); super.onDestroy(); }
     @Override public IBinder onBind(Intent i) { return null; }
 }
