@@ -1,0 +1,41 @@
+[Русский](PRIVACY.md) | **English**
+
+# Privacy
+
+Polka collects no statistics, shows no ads and has no server of its own. The developer receives nothing about you.
+
+## What the app connects to
+
+| Where | When | What is sent |
+|---|---|---|
+| Your NAS | always | user name, password, your files and requests to DSM |
+| `global.quickconnect.to` and Synology servers | only if you sign in through QuickConnect | your QuickConnect ID, and the traffic itself when it goes through the relay |
+| Your qBittorrent | only if you connected it | its user name, password and your commands |
+| `github.com`, `api.github.com`, `raw.githubusercontent.com` | when you open the ARC section, and when checking for its updates is on | an ordinary page request, with no data about the NAS |
+| `api.github.com` | once a day, only if you agreed to hear about new versions of Polka, and when you tap Check | an ordinary request for the latest version, with no data about you or the NAS |
+| `tile.openstreetmap.org` | only if you agreed to the detailed map | the numbers of the map tiles you look at |
+
+Like any website, these addresses can see your IP.
+
+## What is stored on the phone
+
+- The numbers of cameras you asked not to report motion for. Camera pictures are not kept on the phone until you tap Snapshot or Download yourself.
+- The NAS address, the user name and, if you chose Remember, the password. The password is encrypted with a key from the Android Keystore, and so is the qBittorrent password.
+- The SSH key, if you created one. Its private part stays in the Android Keystore and never leaves the phone, only the public part is written to the NAS. When you sign out of the NAS, the key is deleted from the phone.
+- A cache of thumbnails, lists and notes, and the folders marked as available offline.
+- The last 200 notifications about the NAS, including the addresses of sign-ins. You can clear them on the Notifications page.
+- The load history of the NAS processor, network and disks.
+
+This data does not get into Android backups. It is erased when you uninstall the app.
+
+## Permissions
+
+Photos and videos are needed for backup and the timeline, contacts for copying them to the NAS, notifications for transfer progress. Each one is requested when you turn on the feature, and everything else works without it.
+
+## Without encryption
+
+Over an `http://` address the password and files are sent as plain text. The app warns about this before you sign in.
+
+## Diagnostics report
+
+It is made only when you tap the button and is never sent anywhere by itself. It has no file names, addresses or serial numbers.

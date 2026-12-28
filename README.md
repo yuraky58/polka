@@ -1,11 +1,11 @@
+<p align="center"><b>Русский</b> &nbsp;|&nbsp; <a href="README.en.md">English</a></p>
+
 <img src="docs/1-cover.jpg" alt="Polka: файлы, фото и сам NAS в одном приложении для Android" width="100%">
 
 <h1 align="center">Polka</h1>
 
 <p align="center">Файлы, фото, заметки и управление NAS в одном приложении.<br>
 Для Synology и XPEnology. Android 10 и новее, Google-сервисы не нужны, около 1,4 МБ, без рекламы. Интерфейс на русском и английском.</p>
-
-<p align="center"><b>In English:</b> files, photos, notes and NAS management in one Android app for Synology and XPEnology. No Google services, no ads, open source. The app speaks English when the phone does, or choose it with the globe button on the sign-in screen.</p>
 
 <p align="center"><a href="../../releases/latest"><b>Скачать APK</b></a> &nbsp;|&nbsp; <a href="PRIVACY.md">Конфиденциальность</a> &nbsp;|&nbsp; <a href="../../issues">Сообщить об ошибке</a></p>
 
@@ -27,7 +27,7 @@
 
 ## Любой экран
 
-Телефон, планшет, раскладушка, альбомный режим. На широком экране слева список, справа предпросмотр.
+Телефон, планшет, раскладушка, альбомный режим. На широком экране слева список, справа предпросмотр. Нижняя панель настраивается: долгое нажатие на неё.
 
 <img src="docs/4-screens.jpg" alt="Телефон, раскладушка и телефон на боку" width="100%">
 
@@ -45,7 +45,7 @@
 
 ## Управление NAS
 
-Диски, контейнеры, процессы, резервные копии, терминал SSH (по паролю или ключу) и настройки DSM без браузера. Центр пакетов: обновить, установить и удалить. Загрузки через Download Station или qBittorrent, на выбор.
+Диски, контейнеры, виртуальные машины, процессы, резервные копии, терминал SSH (по паролю или ключу) и настройки DSM без браузера. Центр пакетов: обновить, установить и удалить. Загрузки через Download Station или qBittorrent, на выбор.
 
 <img src="docs/7-control.jpg" alt="Диски, контейнеры и резервные копии" width="100%">
 
