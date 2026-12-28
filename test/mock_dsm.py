@@ -183,7 +183,9 @@ PK={"SynologyPhotos":["Synology Photos","1.8.2","running"],"FileStation":["File 
 DC={"adguard":["adguard/adguardhome:latest","running"],"jellyfin":["jellyfin/jellyfin:latest","running"],"test-db":["postgres:16","exited"]}
 CERTIN={}
 BAN={"deny":{},"allow":{}}; CONF={"Core.SmartBlock":dict(enabled=False,untrust_try=5,untrust_minute=1,untrust_lock=30,trust_try=10,trust_minute=1,trust_lock=30),"Core.Security.AutoBlock":dict(enable=False,attempts=10,within_mins=5,expire_day=0),"WebDAV.Common":dict(enable_anonymous=False,enable_customized_max_connections=False,enable_depth_infinity=False,enable_http=True,enable_https=False,http_port=5005,https_port=5006,max_connections=32),"Core.Terminal":dict(enable_ssh=False,enable_telnet=False,ssh_port=22,forbid_console=False,ssh_cipher=["a","b"]),"Core.Web.DSM":dict(http_port=5000,https_port=5001,enable_https=True,enable_https_redirect=False,enable_hsts=False,fqdn=None,server_header="nginx"),
-"Core.User.PasswordPolicy":dict(enable_reset_passwd_by_email=False,password_must_change=False,strong_password=dict(exclude_username=True,history_num=0,included_numeric_char=True,included_special_char=False,min_length=8,min_length_enable=True,mixed_case=True)),"Core.User.PasswordExpiry":dict(password_expire_enable=False,mail_notification_days=""),"Core.SNMP":dict(enable_snmp=False,rocommunity="",stuck=False)}
+"Core.User.PasswordPolicy":dict(enable_reset_passwd_by_email=False,password_must_change=False,strong_password=dict(exclude_username=True,history_num=0,included_numeric_char=True,included_special_char=False,min_length=8,min_length_enable=True,mixed_case=True)),"Core.User.PasswordExpiry":dict(password_expire_enable=False,mail_notification_days=""),"Core.SNMP":dict(enable_snmp=False,rocommunity="",stuck=False),
+"Core.FileServ.SMB":dict(enable_samba=True,workgroup="WORKGROUP",smb_min_protocol=1,smb_max_protocol=3,smb_encrypt_transport=1,enable_server_signing=1,disable_shadow_copy=False,disable_strict_allocate=False,enable_access_based_share_enum=False,enable_aio_read=True,enable_delete_vetofiles=False,enable_dirsort=False,enable_durable_handles=False,enable_enhance_log=False,enable_fruit_locking=False,enable_kerberos=False,enable_local_master_browser=False,vetofile="",enable_brand_new=False),
+"Core.Network":dict(arp_ignore=True,dns_manual=True,dns_primary="192.168.1.1",dns_secondary="",enable_ip_conflict_detect=True,enable_windomain=False,gateway="192.168.1.1",gateway_info=dict(ifname="ovs_eth0",ip="192.168.1.140",mask="255.255.255.0",status="connected",type="ovseth",use_dhcp=False),ipv4_first=False,multi_gateway=False,server_name="SA6400",v6gateway="")}
 SH=[dict(name=n,desc=d,vol_path="/volume1",is_usb_share=False,hidden=False,hide_unreadable=False,encryption=0,enable_recycle_bin=True,recycle_bin_admin_only=True,quota_value=0,share_quota_used=52430) for n,d in [("Документы",""),("photo","Общие фото"),("backup","Копии")]]
 US=[dict(name=n,description=d,email="",expired=e,cannot_chg_passwd=False,passwd_never_expire=True) for n,d,e in [("admin","System default user","now"),("otp","","normal"),("anna","Планшет","normal")]]
 GR={"administrators":["admin","otp"],"users":["admin","otp","anna"],"семья":["anna"]}; PERM={}; TASKS=[dict(id=3,name="Очистка корзины",action="Очистить корзины",enable=True,can_run=True,can_delete=True,can_edit=True,next_trigger_time="2026-12-23 03:00",owner="root",real_owner="root")]
@@ -319,7 +321,11 @@ def settings(s,q,n,m):
     if n=="Core.AppPortal.ReverseProxy":
         if m=="list": return s.ok({"entries":PX})
         if m=="create": PX.append(dict(J("entry"),UUID="u1")); return s.ok()
-        PX.clear(); return s.ok()
+        if m=="update":
+            e=J("entry"); i=[k for k,x in enumerate(PX) if x["UUID"]==e.get("UUID")]
+            if not i: return s.er(4154)
+            PX[i[0]]=e; return s.ok()
+        PX[:]=[x for x in PX if x["UUID"] not in J("uuids")]; return s.ok()
     s.er(103)
 def extra(s,q,a,m):
     if a=="SYNO.Core.ExternalDevice.Storage.USB" and "usb" in PLUG: PLUG["n"]=PLUG.get("n",0)+1; assert json.loads(q["additional"])==["all"]; return s.ok({"devices":PLUG["usb"]})
@@ -502,9 +508,22 @@ IMGS=[dict(id="sha:old",repository="jellyfin/jellyfin",tags=["latest"],upgradabl
 PLUG={}
 EXTRA+=["SYNO.Core.ExternalDevice.Storage.USB"]; X6=["SYNO.Docker.Image","SYNO.Docker.Project","SYNO.Foto.Browse.Folder","SYNO.FotoTeam.Browse.Folder"]
 EXTRA+=X6
-VM=[dict(guest_id="g1",guest_name="Windows 11",status="running",vcpu_num=4,vram_size=8192,autorun=1,description="Для банка"),dict(guest_id="g2",guest_name="Debian",status="shutdown",vcpu_num=2,vram_size=2048,autorun=0,description="")]
-X7=["SYNO.Virtualization.API.Guest","SYNO.Virtualization.API.Guest.Action"]; EXTRA+=X7; old7=extra; VMON=[True]
+VM=[dict(guest_id="g1",guest_name="Windows 11",status="running",vcpu_num=4,vram_size=8192,autorun=2,description="Для банка",storage_name="NAS - Storage 1",vdisks=[dict(vdisk_size=65536)],vnics=[dict(mac="02:11:32:aa:bb:cc",network_name="Default VM Network")]),dict(guest_id="g2",guest_name="Debian",status="shutdown",vcpu_num=2,vram_size=2048,autorun=0,description="")]
+X7=["SYNO.Virtualization.API.Guest","SYNO.Virtualization.API.Guest.Action"]; EXTRA+=X7+["SYNO.Virtualization.Guest","SYNO.Core.AppPriv.App","SYNO.Core.AppPriv.Rule"]; old7=extra; VMON=[True]; VMIN=[True]
+APPS=[dict(app_id="SYNO.FTP",name="FTP",grant_type=["local","ldap","domain"],isInternal=True,service_type="service",supportIP=True),dict(app_id="SYNO.SDS.App.FileStation3.Instance",name="File Station",grant_type=["local"],supportIP=False),dict(app_id="SYNO.Desktop",name="DSM",grant_type=["local"],supportIP=True),dict(app_id="SYNO.SDS.DirectoryOnly",name="Directory only",grant_type=["ldap"],supportIP=True)]
+RULES=[dict(entity_type="everyone",entity_name="everyone",app_id="SYNO.FTP",allow_ip=["0.0.0.0"],deny_ip=[]),dict(entity_type="group",entity_name="administrators",app_id="SYNO.Desktop",allow_ip=["0.0.0.0"],deny_ip=[])]
+def priv(s,q,a,m):
+    st=lambda k:json.loads(q[k]) if q[k][:1] in "\"[{" else q[k]
+    if a.endswith("App"): return s.ok({"applications":APPS,"offset":0,"total":len(APPS)})
+    if m=="list": return s.ok({"rules":[r for r in RULES if r["app_id"]==st("app_id")]}) if "app_id" in q else s.er(3400)
+    same=lambda x,y:all(x[k]==y[k] for k in("entity_type","entity_name","app_id"))
+    for n in st("rules"):
+        RULES[:]=[r for r in RULES if not same(r,n)]
+        if m=="set": assert isinstance(n["allow_ip"],list) and isinstance(n["deny_ip"],list); RULES.append(n)
+    return s.ok()
 def extra(s,q,a,m):
+    if a.startswith("SYNO.Core.AppPriv"): return priv(s,q,a,m)
+    if a=="SYNO.Virtualization.Guest": return s.ok({"guests":[dict(guest_id="g1",name="Windows 11",host_ip="192.168.1.10",ip="192.168.1.77, fe80::1",vnics=[{"mac":"02:11:32:aa:bb:cc"}]),dict(guest_id="g2",name="Debian",ip="")]}) if VMON[0] and VMIN[0] else s.er(103)
     if a not in X7: return old7(s,q,a,m)
     if not VMON[0]: return s.er(102)
     if a.endswith("Guest"): return s.ok({"guests":VM})

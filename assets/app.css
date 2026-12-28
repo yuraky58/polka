@@ -338,7 +338,7 @@ button.cinf{display:flex;align-items:center;justify-content:space-between;gap:6p
 .desk .files .dirr .nm{white-space:nowrap;display:block}
 .said{align-items:center}.said .nm{font-size:15px;line-height:1.35;margin-bottom:2px}.said>svg{flex:none;color:var(--soft);margin-right:10px}.sh .seg{margin:4px 0 10px}
 .row.long.said .nm,.row.long.said .mt{white-space:normal;overflow-wrap:anywhere}
-.said.new{background:var(--tint)}
+.said{transition:background-color .6s}.said.new{background:var(--tint)}
 .card2.pads{margin:0 14px 12px;width:auto}
 .cpr b{font-size:13px!important}.wideb .cpr{margin:0 -1px}.long8{font-size:10.6px!important;letter-spacing:-.035em!important}
 /* the notices give way to a sheet: at the bottom they would cover what it offers */
