@@ -1,0 +1,28 @@
+"""Page tests of 8.23: what takes the space, a ring and a list."""
+src=open('test/run_six.py',encoding='utf-8').read(); exec(compile(src[:src.index('\ndef go(pg')+1],'run_six.py','exec'))
+T_=1e12
+TREE={"/A":{"ActiveBackupforBusiness":{"Серверы":{"x.img":24*T_},"Компьютеры":{"y.img":12*T_},"Виртуальные машины":{"z.img":5*T_}},"NasBackup":{"Копия 1":{"a":2.1*T_},"Копия 2":{"b":1.5*T_}},"Видео":{"Фильмы":{"f%d.mkv"%i:.06*T_ for i in range(14)},"c.mp4":.2*T_},"Фото":{"p.jpg":.8*T_},"docker":{"d":.3*T_},"homes":{"h":.02*T_},"web":{"w":.01*T_},"music":{"m":.005*T_},"Пустая":{},"readme.txt":2000.0}}
+def grow(p,d):
+    for k,v in d.items():
+        M.add(p+"/"+k,isinstance(v,dict),0 if isinstance(v,dict) else v)
+        if isinstance(v,dict): grow(p+"/"+k,v)
+def go(pg,ck,W,T,B,D,back,ev,shot,errs):
+    M.add("/A",True); grow("/A",TREE["/A"]); login(pg); W(700); E=pg.evaluate; u=lambda f,ms=6000: until(pg,f,ms); top=lambda:pg.locator(".spage").last; mid=lambda:top().locator(".smid").inner_text().replace("\n"," ").replace("\xa0"," "); nm=lambda:top().locator(".srow:not(.sub) .nm").all_inner_texts(); sub=lambda:top().locator(".srow.sub .nm").all_inner_texts(); row=lambda n:top().locator(".srow",has_text=n).first; idle=lambda:u(lambda:top().locator(".lead").is_hidden())
+    E("spacePage('/A')"); ck(u(lambda:"осталось" in top().inner_text(),1500),"says that it counts"); idle(); W(200)
+    ck(nm()[:4]==["ActiveBackupforBusiness","NasBackup","Видео","Фото"],"the largest first: %s"%nm()); ck(top().locator(".seg").count()<=7 and top().locator(".seg").count()==4,"small ones go together: %d parts"%top().locator(".seg").count()); ck("занято" in mid() and mid().startswith("43"),"all of it in the middle: "+mid()); ck("Пустая" in nm() and "0 %" in row("Пустая").inner_text().replace("\xa0"," ") and "< 1 %" in row("homes").inner_text().replace("\xa0"," "),"an empty one and a tiny one say so"); shot("sp_0")
+    box=lambda s:pg.eval_on_selector_all(s,"e=>e.map(x=>{const r=x.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]})"); l=E("[...document.querySelectorAll('.seg')].map(e=>e.getTotalLength())"); ck(l[0]>l[1]*6 and min(l)>6,"the parts follow the size, the smallest is still seen: %s"%[round(x) for x in l])
+    row("ActiveBackup").click(); ck(u(lambda:sub()==["Серверы","Компьютеры","Виртуальные машины"]),"opens in its place: %s"%sub()); idle(); W(250); ck(top().locator(".sub:not(.srow)").count()==3 and top().locator(".seg.dim").count()==3,"the outer ring shows what is in it, the others fade"); ck("ActiveBackupforBusiness" in mid().replace("\u200b","") and "%" in mid(),"the middle: "+mid()); ck(row("ActiveBackup").get_attribute("aria-expanded")=="true","told to the screen reader"); shot("sp_1")
+    o=top().locator(".sub:not(.srow)").evaluate_all("e=>e.map(x=>x.getTotalLength())"); ck(1.7<o[0]/o[1]<2.3,"their share too: %s"%[round(x) for x in o])
+    row("NasBackup").click(); ck(u(lambda:sub()==["Копия 1","Копия 2"]),"another one: the first closes"); idle(); top().locator(".smid").click(); W(200); ck(sub()==[] and "занято" in mid(),"the middle closes it")
+    a=pg.locator(".spie .hit").nth(1).evaluate("e=>{const p=e.getPointAtLength(e.getTotalLength()/2),m=e.getScreenCTM();return [p.x*m.a+m.e,p.y*m.d+m.f]}"); pg.mouse.click(*a); ck(u(lambda:sub()==["Копия 1","Копия 2"]),"a part of the ring opens its row"); W(300)
+    top().locator(".sub:not(.srow)"); a=pg.locator(".spie .hit").nth(4).evaluate("e=>{const p=e.getPointAtLength(e.getTotalLength()/2),m=e.getScreenCTM();return [p.x*m.a+m.e,p.y*m.d+m.f]}"); pg.mouse.click(*a); W(500); idle(); ck(top().locator(".top h1").inner_text()=="NasBackup" and u(lambda:sub()==["a"]),"a part of the outer ring goes deeper: %s"%sub()); back(); W(200); ck(top().locator(".top h1").inner_text()=="A" and sub()==["Копия 1","Копия 2"],"back to the same place")
+    row("Видео").click(); u(lambda:"Фильмы" in sub()); idle(); W(200); row("Фильмы").click(); W(500); idle(); ck(top().locator(".top h1").inner_text()=="Видео" and u(lambda:len(sub())==10),"a folder in it: the ring goes one level down, ten of its files"); ck(top().locator(".smore .chip",has_text="Ещё 4").count()==1,"and the rest behind a button"); shot("sp_2"); top().locator(".srow",has_text="c.mp4").click(); W(300); ck(pg.locator(".sh .opt",has_text="Удалить").count()==1,"a file has its actions"); back(); back(); W(200)
+    row("Пустая").click(); ck(u(lambda:"В папке пусто" in top().inner_text()),"nothing in it: said"); real=len(nm()); top().locator('[aria-label="Обновить"]').click(); W(200); ck("осталось" in top().inner_text() or u(lambda:len(nm())==real),"counts anew"); idle()
+    for k,t in (("flow","dark"),("flow","light"),("ice","dark"),("ice","light"),("home","dark"),("home","light"),("panel","dark"),("panel","light"),("dusk","dark"),("dusk","light")):
+        E(f"mem.set('skin','{k}');mem.set('theme','{t}');theme()"); 
+        if "Копия 1" not in sub() and row("ActiveBackup").get_attribute("aria-expanded")!="true": row("ActiveBackup").click(); W(300); E("document.querySelectorAll('.spage .scroll').forEach(e=>e.scrollTop=0)")
+        W(250); shot(f"sp_{k}_{t}"); c=E("[...document.querySelectorAll('.seg')].map(e=>getComputedStyle(e).stroke)"); ck(len(set(c))==len(c),f"{k} {t}: every part has its own colour")
+    for w,hh in((320,640),(360,792),(792,360),(860,945),(1280,800)):
+        pg.set_viewport_size(dict(width=w,height=hh)); W(300); shot("sp_w%d"%w); r=E("[...document.querySelectorAll('.spage *')].filter(e=>!e.closest('svg')&&e.getBoundingClientRect().right>innerWidth+1).length"); ck(r==0,f"fits {w}")
+    bad=[e for e in errs if "404" not in e]; ck(bad==[],f"no script errors {bad[:3]}")
+main(go)
