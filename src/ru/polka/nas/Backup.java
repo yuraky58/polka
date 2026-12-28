@@ -121,7 +121,7 @@ final class Backup {
     /** The conditions the person chose, for runs that they did not start by hand. */
     private static boolean fits(Context c) {
         SharedPreferences p = prefs(c);
-        if (p.getBoolean("wifi", true) && ((ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE)).isActiveNetworkMetered()) return false;
+        if (p.getBoolean("wifi", true) && Links.metered(c)) return false;
         return !p.getBoolean("charge", false) || ((BatteryManager) c.getSystemService(Context.BATTERY_SERVICE)).isCharging();
     }
     private static long newest(Context c) {

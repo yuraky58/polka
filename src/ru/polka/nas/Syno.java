@@ -105,14 +105,23 @@ public class Syno {
         synchronized (seeking) {
             if (quick != null) return; if (System.currentTimeMillis() - quickBad < 20000) throw new ConnectException("QuickConnect");
             try {
-                Quick.Found f = new Quick(qc, tld).find(new Quick.Probe() { public boolean is(String url, boolean r, String ezid) throws IOException {
+                Quick.Found f = look();
+                relay = f.relay; quick = f.url; quickAt = System.currentTimeMillis();
+            } catch (IOException e) { quickBad = System.currentTimeMillis(); throw e; }
+        }
+    }
+    /** Asks the directory of Synology and tries what it names; changes nothing. */
+    private Quick.Found look() throws IOException {
+        return new Quick(qc, tld).find(new Quick.Probe() { public boolean is(String url, boolean r, String ezid) throws IOException {
                     HttpURLConnection c = conn(url, "/webman/pingpong.cgi?action=cors&quickconnect=true", false); if (r) c.setRequestProperty("Cookie", "type=tunnel");
                     try { c.setConnectTimeout(r ? 6000 : 2500); c.setReadTimeout(r ? 12000 : 3500); okHttp(c); JSONObject o = new JSONObject(new String(all(c.getInputStream()), "UTF-8")); return o.optBoolean("success") && ezid.equalsIgnoreCase(o.optString("ezid")); }
                     catch (JSONException e) { return false; } catch (IOException e) { throw map(e); } finally { c.disconnect(); }
                 } }, pin != null);
-                relay = f.relay; quick = f.url; quickAt = System.currentTimeMillis();
-            } catch (IOException e) { quickBad = System.currentTimeMillis(); throw e; }
-        }
+    }
+    /** Going through a server of Synology, though a straight way may have opened since: right after a change of network the NAS is often not in reach yet. The way in use stays until a better one has answered. */
+    public boolean better() throws IOException {
+        String old = quick; if (qc == null || !relayed() || old == null) return false; Quick.Found f = look(); if (f.relay) return false;
+        synchronized (seeking) { if (!old.equals(quick)) return !relayed(); quick = f.url; relay = false; quickAt = System.currentTimeMillis(); if (route.equals(old)) route = quick; } return true;
     }
     /** The address for the next request. With nothing but an ID it has to be found first. */
     private String way() throws IOException {
@@ -170,6 +179,9 @@ public class Syno {
     private final ThreadLocal<Boolean> safe = new ThreadLocal<Boolean>();
 
     public void home(String url, String pin) { nets++; barred = 0; tls = null; tlsBad = 0; proved = false; route = rest(); home = url; homePin = pin; }
+    /** Whether what is said now is encrypted on its way. */
+    boolean secure() { return route.startsWith("https:"); }
+    boolean hasHome() { return home != null; }
     /** The host in use now, for connections other than the web API. */
     public String host() throws IOException { return new URL(way()).getHost(); }
     /** All addresses the NAS may answer at besides the web API, the one in use first. */
@@ -241,13 +253,23 @@ public class Syno {
     }
 
     /** An open connection to the NAS, with the certificate already checked, and the lines that let us in. */
-    static final class Line { Socket s; String host, secrets; }
+    static final class Line { Socket s; boolean tls; String host, secrets, query = ""; }
     /** A bare connection to the address in use, for what is not a request with an answer. The certificate is checked before anything is said. safe: only encrypted. */
-    Line line(boolean safe) throws IOException {
-        String at = way(), sid = have(at); if (sid == null) { at = way(); sid = have(at); } if (sid == null) throw new ApiError(150, "SYNO.API.Auth"); URL u = new URL(at); boolean tls = u.getProtocol().equals("https"); if (safe && !tls) throw new IOException("CAM away"); int port = u.getPort() > 0 ? u.getPort() : u.getDefaultPort();
-        Socket s = new Socket(); boolean ok = false; try { s.connect(new InetSocketAddress(u.getHost(), port), at.equals(home) ? 3000 : 12000); s.setSoTimeout(12000);
+    Line line(boolean safe) throws IOException { return line(safe, false); }
+    /** Sessions of Surveillance Station, one for each host: { sid, when, address }. Its streams may refuse the ordinary session of DSM. */
+    private final Map<String, Object[]> side = new HashMap<String, Object[]>();
+    private synchronized Object[] side() throws IOException {
+        String at = way(); have(at); if (at.startsWith("http:") && base.startsWith("https:")) { String t = tls; if (t == null) t = homeTls(); if (t == null) throw new IOException("CAM side"); at = t; } // the password never goes in the open
+        Object[] x = side.get(hostOf(at)); if (x != null && x[2].equals(at) && System.currentTimeMillis() - (Long) x[1] < 600000) return x; if (x != null) end(x);
+        Map<String, String> p = new LinkedHashMap<String, String>(); p.put("api", "SYNO.API.Auth"); p.put("version", String.valueOf(Math.min(info.optJSONObject("SYNO.API.Auth").optInt("maxVersion", 3), 6))); p.put("method", "login"); p.put("account", user); p.put("passwd", pass); p.put("session", "SurveillanceStation"); p.put("format", "sid"); p.put("device_name", "Polka Android"); if (device != null) p.put("device_id", device);
+        String sid = post(at, cgi("SYNO.API.Auth"), "SYNO.API.Auth", body(p)).optString("sid"); if (!sid.matches("[A-Za-z0-9._~-]+")) throw new IOException("CAM side"); note(); x = new Object[] { sid, System.currentTimeMillis(), at }; side.put(hostOf(at), x); return x;
+    }
+    private void end(Object[] x) { try { Map<String, String> p = new LinkedHashMap<String, String>(); p.put("api", "SYNO.API.Auth"); p.put("version", "1"); p.put("method", "logout"); p.put("session", "SurveillanceStation"); p.put("_sid", (String) x[0]); post((String) x[2], cgi("SYNO.API.Auth"), "SYNO.API.Auth", body(p)); } catch (Exception e) { /* it dies on its own */ } }
+    Line line(boolean safe, boolean own) throws IOException {
+        String at, sid; if (own) { Object[] x = side(); sid = (String) x[0]; at = (String) x[2]; } else { at = way(); sid = have(at); if (sid == null) { at = way(); sid = have(at); } } if (sid == null) throw new ApiError(150, "SYNO.API.Auth"); String token = own ? null : token(at); URL u = new URL(at); boolean tls = u.getProtocol().equals("https"); if (safe && !tls) throw new IOException("CAM away"); if (!sid.matches("[A-Za-z0-9._~-]+") || token != null && !token.matches("[A-Za-z0-9._~-]+")) throw new IOException("CAM side"); /* they go into a heading that is written by hand */ int port = u.getPort() > 0 ? u.getPort() : u.getDefaultPort();
+        Socket s = new Socket(); boolean ok = false; try { s.connect(new InetSocketAddress(u.getHost(), port), at.equals(home) ? 3000 : 6000); s.setSoTimeout(12000);
             if (tls) { SSLSocket t = (SSLSocket) ssl.createSocket(s, u.getHost(), port, true); s = t; try { t.startHandshake(); if (!(at.equals(home) || homeHost(at) ? homeVerifier : verifier).verify(u.getHost(), t.getSession())) throw new SSLPeerUnverifiedException("host"); } catch (IOException e) { throw map(e); } }
-            Line l = new Line(); l.s = s; l.host = u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : ""); l.secrets = "Cookie: " + (relay && at.equals(quick) ? "type=tunnel; " : "") + "id=" + sid + "\r\n"; ok = true; return l;
+            Line l = new Line(); l.s = s; l.host = u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : ""); l.secrets = "Cookie: " + (relay && at.equals(quick) ? "type=tunnel; " : "") + "id=" + sid + "\r\n" + (token != null ? "X-SYNO-TOKEN: " + token + "\r\n" : ""); l.tls = tls; l.query = own ? "&_sid=" + sid : token != null ? "&SynoToken=" + token : ""; ok = true; return l;
         } finally { if (!ok) try { s.close(); } catch (IOException e) { } }
     }
 
@@ -352,9 +374,9 @@ public class Syno {
         sess.put(hostOf(at), new Sess(d.optString("sid", ""), t.length() > 0 ? t : null));
         String dev = d.optString("did", d.optString("device_id", ""));
         if (otp != null && otp.length() > 0 && dev.length() > 0) device = dev;
-        synchronized (signed) { signed.add(System.currentTimeMillis()); while (signed.size() > 60) signed.remove(0); } Sink k = sink; if (k != null) k.signed(System.currentTimeMillis());
-        return device;
+        note(); return device;
     }
+    private static void note() { synchronized (signed) { signed.add(System.currentTimeMillis()); while (signed.size() > 60) signed.remove(0); } Sink k = sink; if (k != null) k.signed(System.currentTimeMillis()); }
 
     /** The same account at another main address and nothing else, so that what answers is surely that address and not a reserve one. */
     Syno twin(String url, String pin) throws IOException { return new Syno(url, user, pass, device, pin); }
@@ -368,6 +390,7 @@ public class Syno {
     /** When this app itself signed in: such entries of the log are no news. */
     static final List<Long> signed = new ArrayList<Long>(); interface Sink { void signed(long at); } static volatile Sink sink;
     public void logout() {
+        List<Object[]> own; synchronized (this) { own = new ArrayList<Object[]>(side.values()); side.clear(); } for (Object[] x : own) end(x);
         List<Map.Entry<String, Sess>> l; synchronized (sess) { l = new ArrayList<Map.Entry<String, Sess>>(sess.entrySet()); }
         for (String at : new LinkedHashSet<String>(Arrays.asList(route, base, String.valueOf(quick)))) for (Map.Entry<String, Sess> e : l) if (e.getKey().equals(hostOf(at))) try {
             Map<String, String> p = new LinkedHashMap<String, String>();

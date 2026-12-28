@@ -32,7 +32,7 @@ public class Pairs extends JobService {
     static boolean sync(final Context c, String only, boolean sure) {
         if (!running.compareAndSet(false, true)) return true; stop = false; boolean fine = true; Store store = new Store(c); Transfers.ping(true);
         try { JSONArray a = list(c); for (int i = 0; i < a.length() && !stop; i++) { final String id = a.optJSONObject(i).optString("id"); JSONObject o = find(c, id); if (o == null || only != null && !only.equals(id) || only == null && !o.optBoolean("on", true)) continue;
-            if (only == null && (o.optString("error").startsWith("many") || o.optBoolean("wifi", true) && ((ConnectivityManager) c.getSystemService(CONNECTIVITY_SERVICE)).isActiveNetworkMetered())) continue; // it waits for the person to decide
+            if (only == null && (o.optString("error").startsWith("many") || o.optBoolean("wifi", true) && Links.metered(c))) continue; // it waits for the person to decide
             String err = ""; Pair.Report r = null; Date now = new Date(); String day = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(now); boolean both = o.optString("mode").equals("both");
             try { Syno s = store.syno(o.optString("nas")); try { s.checkHome(); } catch (IOException e) { }
                 Syno.Progress pr = new Syno.Progress() { long t; public void at(long d) throws IOException { long n = android.os.SystemClock.elapsedRealtime(); if (stop || n - t > 700 && find(c, id) == null) throw new Syno.Halt(); if (n - t > 700) t = n; } }; NasSide n = new NasSide(s, o.optString("path"), day, pr);

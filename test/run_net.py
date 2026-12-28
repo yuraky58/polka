@@ -23,7 +23,7 @@ class Mode(http.server.BaseHTTPRequestHandler):
             if s.path in('/down','/up'): M.ASLEEP[0]=s.path=='/down'
             b=json.dumps({'at':list(M.LOGINS)}).encode(); M.LOGINS.clear(); s.send_response(200); s.send_header('Content-Length',str(len(b))); s.end_headers(); s.wfile.write(b); return
         if s.path=='/moved': M.SID['moved']=M.SID['ok']
-        elif s.path=='/relay': M.QC['mode']='relay'
+        elif s.path in('/relay','/direct'): M.QC['mode']=s.path[1:]
         else: M.PING[0]='9999'
         s.send_response(200); s.send_header('Content-Length','0'); s.end_headers()
 threading.Thread(target=http.server.HTTPServer(('127.0.0.1',5909),Mode).serve_forever,daemon=True).start()

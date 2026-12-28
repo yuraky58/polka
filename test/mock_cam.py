@@ -80,7 +80,7 @@ R=dict(alone=0,nofilm=False,live=False,strict=False,cut=0,chan=0,rr=0,codec="PCM
 def rtsp(port):
     v=socket.socket(); v.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); v.bind(("127.0.0.1",port)); v.listen(5)
     def one(k):
-        film=False; f=k.makefile("rb"); md=lambda x:hashlib.md5(x.encode()).hexdigest()
+        film=snd=False; f=k.makefile("rb"); md=lambda x:hashlib.md5(x.encode()).hexdigest()
         try:
             while True:
                 l=f.readline().decode("latin1")
@@ -97,11 +97,15 @@ def rtsp(port):
                 if not ok: k.sendall(("RTSP/1.0 401 Unauthorized\r\n"+c+'WWW-Authenticate: Basic realm="RTSP"\r\nWWW-Authenticate: Digest realm="RTSP", nonce="abc"\r\n\r\n').encode()); continue
                 if w=="DESCRIBE":
                     d={"PCMU":"m=audio 0 RTP/AVP 0\r\na=control:trackID=2\r\n","PCMA":"m=audio 0 RTP/AVP 97\r\na=rtpmap:97 PCMA/16000\r\na=control:trackID=2\r\n","AAC":"m=audio 0 RTP/AVP 98\r\na=rtpmap:98 MPEG4-GENERIC/16000/1\r\na=fmtp:98 streamtype=5;profile-level-id=1;mode=AAC-hbr;sizelength=13;indexlength=3;indexdeltalength=3;config=1408\r\na=control:trackID=2\r\n","G726":"m=audio 0 RTP/AVP 99\r\na=rtpmap:99 G726-32/8000\r\na=control:trackID=2\r\n"}[R["codec"]]
-                    b="v=0\r\no=- 0 0 IN IP4 10.13.13.9\r\ns=x\r\na=control:*\r\nm=video 0 RTP/AVP 96\r\na=rtpmap:96 H265/90000\r\na=control:trackID=1\r\n"+(d if R["audio"] else "")
+                    b="v=0\r\no=- 0 0 IN IP4 10.13.13.9\r\ns=x\r\na=control:*\r\n"+R.get("vsdp","m=video 0 RTP/AVP 96\r\na=rtpmap:96 H265/90000\r\n")+"a=control:trackID=1\r\n"+(d if R["audio"] else "")
                     k.sendall(("RTSP/1.0 200 OK\r\n"+c+"Content-Base: rtsp://127.0.0.1:%d/Sms=1.unicast/\r\nContent-Type: application/sdp\r\nContent-Length: %d\r\n\r\n%s"%(port,len(b),b)).encode())
                 elif w=="OPTIONS": k.sendall(("RTSP/1.0 200 OK\r\n"+c+"Public: OPTIONS, DESCRIBE, SETUP, PLAY, GET_PARAMETER\r\nServer: Mock/1.0\r\n\r\n").encode())
                 elif w=="PLAY" and film and R["nofilm"]: k.sendall(("RTSP/1.0 454 Session Not Found\r\n"+c+"\r\n").encode())
-                elif w=="SETUP": film=film or not u.endswith("2"); ch=R["chan"] if u.endswith("2") else 2; k.sendall(("RTSP/1.0 200 OK\r\n"+c+"Transport: RTP/AVP/TCP;unicast;interleaved=%d-%d"%(ch,ch+1)+"\r\nSession: 77;timeout=6\r\n\r\n").encode())
+                elif w=="SETUP": film=film or not u.endswith("2"); snd=snd or u.endswith("2"); ch=R["chan"] if u.endswith("2") else 2; k.sendall(("RTSP/1.0 200 OK\r\n"+c+"Transport: RTP/AVP/TCP;unicast;interleaved=%d-%d"%(ch,ch+1)+"\r\nSession: 77;timeout=6\r\n\r\n").encode())
+                elif w=="PLAY" and film and not snd and R.get("film"):
+                    k.sendall(b"RTSP/1.0 200 OK\r\n"+c.encode()+b"\r\n")
+                    for p in R["film"]*20: k.sendall(b"$"+bytes([2])+struct.pack(">H",len(p))+p); time.sleep(.002)
+                    return
                 elif w=="PLAY":
                     assert h["session"]=="77"; P={"PCMU":0,"PCMA":97,"AAC":98}[R["codec"]]; pk=lambda ch,b:b"$"+bytes([ch])+struct.pack(">H",len(b))+b; o=b"RTSP/1.0 200 OK\r\n"+c.encode()+b"\r\n"
                     if R["live"]:
@@ -143,15 +147,17 @@ def rtsp(port):
     threading.Thread(target=loop,daemon=True).start()
 
 # ---- the way of the web client: a WebSocket on the port of DSM
-W=dict(code=0,shape="3",cut=0,seen={},beats=0,codec="AAC",split=True)
+W=dict(code=0,shape="3",cut=0,seen={},beats=0,codec="AAC",split=True,refuse="")
 def wire(s,q):
     """shape: how AAC arrives. 3: the tail of the wrapping in front; 4: the first four bytes at the end of the heading."""
     import base64
-    H=s.headers; W["seen"]=dict(q,cookie=H.get("Cookie") or "",tls=hasattr(s.connection,"cipher")); s.close_connection=True
+    W["opened"]=W.get("opened",0)+1; H=s.headers; W["seen"]=dict(q,cookie=H.get("Cookie") or "",tls=hasattr(s.connection,"cipher")); s.close_connection=True
+    if W["refuse"]=="all" or W["refuse"]=="dsm" and "_sid" not in q or W["refuse"]=="own" and "_sid" in q: W["code8"]=True
     if W["code"] or H.get("Upgrade","").lower()!="websocket": s.send_response(W["code"] or 400); s.send_header("Content-Length","0"); return s.end_headers()
     s.send_response(101); s.send_header("Upgrade","websocket"); s.send_header("Connection","Upgrade"); s.send_header("Sec-WebSocket-Accept",base64.b64encode(hashlib.sha1((H["Sec-WebSocket-Key"]+"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()); s.end_headers(); s.wfile.flush(); k=s.connection
     def fr(b,op=2,fin=True): n=len(b); k.sendall(bytes([(128 if fin else 0)|op])+(bytes([n]) if n<126 else b"\x7e"+struct.pack(">H",n) if n<65536 else b"\x7f"+struct.pack(">Q",n))+b)
-    def msg(h,b): fr(struct.pack(">I",len(h))+h+b)
+    def msg(h,b): fr(struct.pack(">I",len(h)+4)+h+b)
+    if W.pop("code8",0): msg(b"close=1&reason=12",b""); return
     def ear():
         try:
             while True:
@@ -163,16 +169,16 @@ def wire(s,q):
     threading.Thread(target=ear,daemon=True).start()
     try:
         if W["codec"]=="none": msg(b"vdoCodec=H265&adoCodec=",b"sps"); time.sleep(1); return
-        aac=W["codec"]=="AAC"; x=b"1|16000|\x14\x08" if aac else b"1|8000|"; msg(b"vdoCodec=H265&adoCodec=%s&adoExtra=%d"%({"AAC":b"MPEG4-GENERIC"}.get(W["codec"],W["codec"].encode()),len(x)),b"\0\0\0\1sps"+x); fr(b"hi",9); t=time.time(); i=0; big=b"\x26"*70000
-        fr(struct.pack(">I",11)+b"mediaType=1"+big[:40000],2,False); fr(big[40000:],0); msg(b"mediaType=1",b"\x40\x01VPS1"); msg(b"mediaType=1",b"\x42\x01SPS1"); msg(b"mediaType=1",big[:500]); msg(b"mediaType=1",b"\x02\x01"+b"\x05"*300) # a picture in two parts
+        aac=W["codec"]=="AAC"; x=b"1|16000|\x14\x08" if aac else b"1|8000|"; msg(b"vdoCodec=H265&adoCodec=%s&adoExtra=%d"%({"AAC":b"MPEG4-GENERIC"}.get(W["codec"],W["codec"].encode()),len(x)),b"\0\0\0\1sps"+x); fr(b"hi",9); t=time.time(); i=0; big=b"\x26"*70000; N4=b"\0\0\0\1"
+        fr(struct.pack(">I",15)+b"mediaType=1"+N4+big[:40000],2,False); fr(big[40000:],0); msg(b"mediaType=1",N4+b"\x40\x01VPS1"); msg(b"mediaType=1",N4+b"\x42\x01SPS1"); msg(b"mediaType=1",N4+big[:500]); msg(b"mediaType=1",N4+b"\x02\x01"+b"\x05"*300) # a picture in two parts
         while time.time()-t<(W["cut"] if W["cut"]>0 else 60000)/1000:
             if aac:
                 a=R["aus"][i%len(R["aus"])]; z=len(a)+7
-                if W["shape"]=="3": msg(b"mediaType=2&msec=5",bytes([z>>3&255,(z&7)<<5|31,0xFC])+a)
-                else: msg(b"mediaType=2&msec=5&x="+a[:4],a[4:])
+                if W["shape"]=="3": msg(b"mediaType=2&msec=5",bytes([255,0xF1,0x60,0x40|z>>11,z>>3&255,(z&7)<<5|31,0xFC])+a)
+                else: msg(b"mediaType=2&msec=5",a)
                 if W["cut"]<0 and i+1==len(R["aus"]): break
                 if W["cut"]>=0: time.sleep(.05)
-            else: msg(b"mediaType=2",bytes([i%200+20])*160); msg(b"mediaType=1",big[:9000]); time.sleep(max(0,t+i*.02-time.time()))
+            else: msg(b"mediaType=2",bytes([i%200+20])*160); msg(b"mediaType=1&msec=%d&key=1"%(i*20),big[:9000]); time.sleep(max(0,t+i*.02-time.time()))
             i+=1
         fr(b"\x03\xe8",8)
     except OSError: pass

@@ -11,20 +11,23 @@ final class Rtsp implements Closeable {
     /** What the camera sends: pcmu, pcma, l16 or aac (with its setup); rate and channels. */
     static final class Kind { String name = ""; int type = -1, rate = 8000, ch = 1, size = 13, index = 3; byte[] setup; }
     interface Sink { boolean sound(Kind k, byte[] b, int off, int len) throws IOException; }
-    private final Socket s = new Socket(); private final InputStream in; private final OutputStream out; private final String url, user, pass; private String realm, nonce, session; private boolean basic, qop; private int no; private String base, control, film; private final boolean both; private boolean param; private int hear = 0, limit = 60, last, src; private String server = "", end = ""; final Kind kind = new Kind();
+    private final Socket s = new Socket(); private final InputStream in; private final OutputStream out; private final String url, user, pass; private String realm, nonce, session; private boolean basic, qop; private int no; private String base, control, film; private final boolean both, only; final Reel reel = new Reel(); private Wire.Film show; private boolean param; private int hear = 0, limit = 60, last, src; private String server = "", end = ""; final Kind kind = new Kind();
     private Map<String, String> head = new HashMap<String, String>(); private String body = "";
 
     /** url: rtsp://user:key@host:port/path, as Cams.rtsp makes it. */
     Rtsp(String u) throws IOException { this(u, false); }
     /** both: takes the picture too and throws it away, for servers that do not give the sound alone. */
-    Rtsp(String u, boolean both) throws IOException { this.both = both;
+    Rtsp(String u, boolean both) throws IOException { this(u, both, false); }
+    /** only: takes the picture alone. */
+    Rtsp(String u, boolean both, boolean only) throws IOException { this.both = both; this.only = only;
         Matcher m = Pattern.compile("rtsp://(?:([^:@/]+):([^@/]+)@)?([^:/]+):(\\d+)(/.*)").matcher(u); if (!m.matches()) throw new IOException("CAM mute"); user = m.group(1); pass = m.group(2); url = "rtsp://" + m.group(3) + ":" + m.group(4) + m.group(5); boolean ok = false;
         try { try { s.connect(new InetSocketAddress(m.group(3), Integer.parseInt(m.group(4))), 5000); } catch (IOException e) { throw new IOException("CAM port"); }
             s.setSoTimeout(10000); s.setTcpNoDelay(true); in = new BufferedInputStream(s.getInputStream(), 32768); out = s.getOutputStream(); open(); ok = true; } finally { if (!ok) close(); }
     }
     private void open() throws IOException {
         int r = ask("OPTIONS", url, ""); param = String.valueOf(head.get("public")).toUpperCase(Locale.ROOT).contains("GET_PARAMETER"); if (head.containsKey("server")) server = head.get("server").replaceAll("[^A-Za-z0-9 ./_-]", ""); r = ask("DESCRIBE", url, "Accept: application/sdp\r\n"); if (r == 401) throw new IOException("CAM key"); if (r == 404) throw new IOException("CAM mute"); if (r != 200) throw new IOException("CAM rtsp" + r);
-        base = head.containsKey("content-base") ? head.get("content-base") : url; read(body, kind); if (kind.type < 0) throw new IOException("CAM silent"); if (!kind.name.matches("pcmu|pcma|l16|aac")) throw new IOException("CAM codec " + kind.name.replaceAll("[^A-Za-z0-9.-]", ""));
+        base = head.containsKey("content-base") ? head.get("content-base") : url; read(body, kind); if (only) { if (film == null || !reel.read(body)) throw new IOException("CAM codec " + reel.name); r = setup(film, 0); if (r != 200) throw new IOException("CAM rtsp" + r); Matcher v = Pattern.compile("(?i).*interleaved=(\\d{1,3}).*").matcher(String.valueOf(head.get("transport"))); if (v.matches()) hear = Integer.parseInt(v.group(1)); r = ask("PLAY", base, "Range: npt=0.000-\r\n"); if (r != 200) throw new IOException("CAM rtsp" + r); return; }
+        if (kind.type < 0) throw new IOException("CAM silent"); if (!kind.name.matches("pcmu|pcma|l16|aac")) throw new IOException("CAM codec " + kind.name.replaceAll("[^A-Za-z0-9.-]", ""));
         if (both && film != null) setup(film, 2); r = setup(control, 0); if (r != 200) throw new IOException("CAM rtsp" + r); Matcher t = Pattern.compile("(?i).*interleaved=(\\d{1,3}).*").matcher(String.valueOf(head.get("transport"))); if (t.matches()) hear = Integer.parseInt(t.group(1));
         r = ask("PLAY", base, "Range: npt=0.000-\r\n"); if (r != 200) throw new IOException("CAM rtsp" + r);
     }
@@ -33,7 +36,7 @@ final class Rtsp implements Closeable {
         if (r == 200 && head.containsKey("session")) { String[] p = head.get("session").split(";"); session = p[0].trim(); for (String x : p) if (x.trim().matches("(?i)timeout=\\d{1,5}")) limit = Integer.parseInt(x.trim().substring(8)); } return r;
     }
     /** For the report: what was heard and from what. */
-    String about() { return kind.name + " " + kind.rate + ", " + server + ", " + limit + " \u0441" + (end.length() > 0 ? ", " + end : ""); }
+    String about() { return (only ? reel.name : kind.name) + " " + kind.rate + ", " + server + ", " + limit + " \u0441" + (end.length() > 0 ? ", " + end : ""); }
     /** "I have received up to here": without it many servers hang up after a few seconds. */
     private void heard() throws IOException {
         byte[] b = new byte[4 + 32 + 16]; b[0] = '$'; b[1] = (byte) (hear + 1); b[3] = 48; b[4] = (byte) 0x81; b[5] = (byte) 201; b[7] = 7; put(b, 8, 0x506F6C6B); put(b, 12, src); put(b, 20, last); // a report about one source...
@@ -70,11 +73,30 @@ final class Rtsp implements Closeable {
         for (int i = 0; (l = line()).length() > 0; i++) { if (i > 100) throw new IOException("CAM drop"); int k = l.indexOf(':'); if (k > 0) { String n = l.substring(0, k).trim().toLowerCase(Locale.ROOT); if (!n.equals("www-authenticate") || !head.containsKey(n) || l.toLowerCase(Locale.ROOT).contains("digest")) head.put(n, l.substring(k + 1).trim()); } }
         String z = head.get("content-length"); if (z != null && z.matches("\\d{1,6}") && !z.equals("0")) { byte[] b = new byte[Integer.parseInt(z)]; full(b); body = new String(b, "UTF-8"); } return code;
     }
+    /** Puts frames of video together from the pieces they travel in (RFC 6184 for H.264, RFC 7798 for H.265). */
+    static final class Reel {
+        String name = ""; private int type = -1; private boolean hevc; private long time = -1; private ByteArrayOutputStream b = new ByteArrayOutputStream(); private byte[] first = new byte[0]; private final Wire.Gate gate = new Wire.Gate(); private int part; private static final byte[] MARK = { 0, 0, 0, 1 };
+        boolean read(String sdp) { boolean on = false; for (String l : sdp.split("\r?\n")) { l = l.trim(); if (l.startsWith("m=")) { if (on) break; on = l.startsWith("m=video"); if (on) { String[] p = l.split("\\s+"); try { type = Integer.parseInt(p[3]); } catch (RuntimeException e) { return false; } } continue; } if (!on) continue;
+                Matcher m = Pattern.compile("a=rtpmap:(\\d+)\\s+([^/\\s]+)/.*").matcher(l); if (m.matches() && Integer.parseInt(m.group(1)) == type) name = m.group(2).toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9.-]", "");
+                if (l.startsWith("a=fmtp:")) { ByteArrayOutputStream o = new ByteArrayOutputStream(); for (String f : l.substring(l.indexOf(' ') + 1).split(";")) { String[] p = f.trim().split("=", 2); if (p.length == 2 && p[0].matches("(?i)sprop-(parameter-sets|vps|sps|pps)")) for (String x : p[1].split(",")) { byte[] n = Cams.unb64(x); if (n.length > 3) { o.write(MARK, 0, 4); o.write(n, 0, n.length); } } } first = o.toByteArray(); } }
+            hevc = name.equals("H265"); return hevc || name.equals("H264"); }
+        private void nal(byte[] p, int at, int len) { if (len > 0 && b.size() < 8 << 20) { b.write(MARK, 0, 4); b.write(p, at, len); } }
+        private boolean flush(Wire.Film to) throws IOException { if (b.size() == 0) return true; byte[] f = b.toByteArray(); b.reset(); if (first.length > 0) { byte[] x = Arrays.copyOf(first, first.length + f.length); System.arraycopy(f, 0, x, first.length, f.length); f = x; } f = gate.pass(name, f); if (f != null) first = new byte[0]; return to.frame(name, f, time / 90); }
+        boolean add(byte[] p, Wire.Film to) throws IOException {
+            if (p.length < 13 || (p[0] >> 6 & 3) != 2 || (p[1] & 127) != type) return true; int at = 12 + (p[0] & 15) * 4, end = p.length; if ((p[0] & 32) != 0) end -= p[end - 1] & 255; if ((p[0] & 16) != 0) { if (at + 4 > end) return true; at += 4 + ((p[at + 2] & 255) << 8 | p[at + 3] & 255) * 4; } if (at + 2 >= end) return true;
+            long t = (p[4] & 255L) << 24 | (p[5] & 255) << 16 | (p[6] & 255) << 8 | p[7] & 255; if (t != time && !flush(to)) return false; time = t; int h = p[at] & 255, k = hevc ? h >> 1 & 63 : h & 31, z = hevc ? 2 : 1;
+            if (k == (hevc ? 48 : 24)) { for (int i = at + z; i + 2 < end; ) { int n = (p[i] & 255) << 8 | p[i + 1] & 255; i += 2; if (n == 0 || i + n > end) break; nal(p, i, n); i += n; } }
+            else if (k == (hevc ? 49 : 28)) { int f = p[at + z] & 255, i = at + z + 1; if (i > end) return true; if ((f & 128) != 0) { b.write(MARK, 0, 4); if (hevc) { b.write(h & 0x81 | (f & 63) << 1); b.write(p[at + 1]); } else b.write(h & 0xE0 | f & 31); part = 1; } if (part == 1 && b.size() < 8 << 20) b.write(p, i, end - i); if ((f & 64) != 0) part = 0; }
+            else if (k < (hevc ? 48 : 24)) nal(p, at, end - at);
+            return (p[1] & 128) == 0 || flush(to);
+        }
+    }
+    void watch(Wire.Film to) throws IOException { show = to; play(null); }
     /** Runs until the sink has had enough or the stream ends. */
     void play(Sink to) throws IOException {
         long beat = System.currentTimeMillis(), said = 0; heard();
         for (;;) { int c; try { c = in.read(); } catch (SocketTimeoutException e) { end = "\u043c\u043e\u043b\u0447\u0438\u0442 10 \u0441"; throw new IOException("CAM drop"); } catch (SocketException e) { end = "\u0440\u0430\u0437\u043e\u0440\u0432\u0430\u043d\u043e"; throw new IOException("CAM drop"); } if (c < 0) { end = "\u0437\u0430\u043a\u0440\u044b\u043b NAS"; throw new IOException("CAM drop"); }
-            if (c != '$') { if (c != '\r' && c != '\n') answer(c); continue; } int ch = in.read(); byte[] b = new byte[two()]; full(b); if (ch == hear && b.length >= 12) { int q = (b[2] & 255) << 8 | b[3] & 255; if (q < (last & 0xFFFF) && (last & 0xFFFF) - q > 30000) last += 0x10000; last = last & 0xFFFF0000 | q; src = (b[8] & 255) << 24 | (b[9] & 255) << 16 | (b[10] & 255) << 8 | b[11] & 255; } if (ch == hear && !rtp(kind, b, to)) return; long t = System.currentTimeMillis(); if (t - said > 2000) { said = t; heard(); }
+            if (c != '$') { if (c != '\r' && c != '\n') answer(c); continue; } int ch = in.read(); byte[] b = new byte[two()]; full(b); if (ch == hear && b.length >= 12) { int q = (b[2] & 255) << 8 | b[3] & 255; if (q < (last & 0xFFFF) && (last & 0xFFFF) - q > 30000) last += 0x10000; last = last & 0xFFFF0000 | q; src = (b[8] & 255) << 24 | (b[9] & 255) << 16 | (b[10] & 255) << 8 | b[11] & 255; } if (ch == hear && !(only ? reel.add(b, show) : rtp(kind, b, to))) return; long t = System.currentTimeMillis(); if (t - said > 2000) { said = t; heard(); }
             if (t - beat > Math.max(2000, Math.min(20000, limit * 1000L / 3))) { beat = t; send(param ? "GET_PARAMETER" : "OPTIONS", base, ""); } } // or the NAS would think that nobody listens any more
     }
     static boolean rtp(Kind k, byte[] b, Sink to) throws IOException {

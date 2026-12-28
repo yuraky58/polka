@@ -70,6 +70,7 @@ def handle(page,m,a):
     if m=="ssh":
         if not a["trust"] and not SSHK[0]: return {"need":"key","fp":"SHA256:mJ0QW8d2pXlYb7wV1tR3uK5zN9sA4cE6fG8hI0jL2oM"}
         SSHK[0]=True; return {}
+    if m=="reroute": return st.get("way")
     if m=="main":
         if st.get("main"): raise Exception(st["main"].pop(0)) if st["main"] else None
         for n in NAS:

@@ -24,7 +24,7 @@ final class Plus {
         if (m.equals("voice")) return Voice.last;
         if (m.equals("frame")) { Pics.frame(c, s, new File(c.getCacheDir(), "thumbs"), a.isNull("space") ? null : a.getString("space"), a.getString("key"), a.getString("id")); return null; }
         if (m.equals("frames")) return new JSONObject().put("made", Pics.made).put("failed", Pics.failed).put("why", Pics.why);
-        if (m.equals("camLive")) return Cams.Live.state(a.getInt("id")).put("sound", Heard.state(a.getInt("id")));
+        if (m.equals("camLive")) { if (a.has("q")) Cams.Live.choose(a.getInt("id"), a.getInt("q")); return Cams.Live.state(a.getInt("id")).put("sound", Heard.state(a.getInt("id"))); }
         if (m.equals("camSound")) { Heard.set(c, s, a.getInt("id"), a.getBoolean("on")); return null; }
         if (m.equals("camRecs")) return Cams.records(s, a.getInt("id"), a.getLong("from"), a.getLong("to"), TimeZone.getDefault());
         if (m.equals("camMute")) { Motion.mute(c, nas, a.getInt("id"), a.getBoolean("off")); return null; }

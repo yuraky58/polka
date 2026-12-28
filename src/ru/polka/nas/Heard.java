@@ -17,22 +17,29 @@ final class Heard implements AudioManager.OnAudioFocusChangeListener {
     private static final class Bit { Rtsp.Kind k; byte[] b; } private final ArrayBlockingQueue<Bit> line = new ArrayBlockingQueue<Bit>(200);
     private Heard(AudioManager am, final Syno s, int cam) { this.am = am; this.cam = cam;
         Thread t = new Thread("sound") { public void run() { String w = ""; try { hear(s); } catch (Exception e) { w = Errors.of(e); } finally { why = over ? "" : w; st = "off"; close(); } } }; t.setDaemon(true); t.start();
-        Thread p = new Thread("sound out") { public void run() { try { play(); } catch (Exception e) { if (!over) { why = "cam:codec " + (w != null && w.kind != null ? w.kind.name : r == null ? "" : r.kind.name); st = "off"; } } finally { close(); } } }; p.setDaemon(true); p.start(); }
+        Thread p = new Thread("sound out") { public void run() { try { play(); } catch (Exception e) { if (!over) { why = "cam:codec " + (live != null && !off_ ? live.name : w != null && w.kind != null ? w.kind.name : r == null ? "" : r.kind.name); st = "off"; } } finally { close(); } } }; p.setDaemon(true); p.start(); }
     static synchronized void set(Context c, Syno s, int cam, boolean on) { if (now != null) now.close(); now = on ? new Heard((AudioManager) c.getSystemService(Context.AUDIO_SERVICE), s, cam) : null; }
     static synchronized JSONObject state(int cam) throws JSONException { if (now == null || now.cam != cam) return new JSONObject().put("st", "off").put("why", "").put("note", ""); now.asked = System.currentTimeMillis(); return new JSONObject().put("st", now.st).put("why", now.why).put("note", now.note); }
     @SuppressWarnings("deprecation") private void close() { if (over) return; over = true; AudioTrack o = out; if (o != null) try { o.pause(); } catch (IllegalStateException e) { } final Rtsp x = r; final Wire y = w; if (x != null || y != null) new Thread() { public void run() { if (x != null) x.close(); if (y != null) y.close(); } }.start(); am.abandonAudioFocus(this); }
     @Override public void onAudioFocusChange(int f) { if (f == AudioManager.AUDIOFOCUS_LOSS || f == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) close(); }
 
     private boolean take(Rtsp.Kind k, byte[] b, int off, int len) { Bit i = new Bit(); i.k = k; i.b = Arrays.copyOfRange(b, off, off + len); while (!line.offer(i)) line.poll(); frames++; if (System.currentTimeMillis() - asked > IDLE) close(); return !over; } // better a gap than to fall behind for ever
-    /** At home the way Synology describes: it takes the sound alone. Everywhere else, and where that way is closed, the encrypted one through the port of DSM, which brings the picture along. */
+    /** The sound that comes with the picture on the screen: one connection for both, so they do not drift apart. Returns when there is no such sound any more. */
+    private void along() throws IOException {
+        final Rtsp.Sink to = new Rtsp.Sink() { public boolean sound(Rtsp.Kind k, byte[] b, int off, int len) { if (System.currentTimeMillis() - asked > IDLE) close(); if (over || off_) return false; live = k; return take(k, b, off, len); } }; long none = System.currentTimeMillis(); int had = 0;
+        while (!over) { boolean on = Cams.Live.listen(cam, to); if (on && frames > had) { had = frames; none = System.currentTimeMillis(); if (note.length() == 0 && live != null) note = "\u0432\u043c\u0435\u0441\u0442\u0435 \u0441 \u0432\u0438\u0434\u0435\u043e, " + live.name + " " + live.rate; } if (System.currentTimeMillis() - none > (on || Cams.Live.shows(cam) ? 5000 : 200)) { off_ = true; return; } if (System.currentTimeMillis() - asked > IDLE) { close(); return; } try { Thread.sleep(100); } catch (InterruptedException e) { return; } }
+    }
+    private volatile boolean off_; private volatile Rtsp.Kind live;
     private void hear(Syno s) throws IOException, JSONException {
-        IOException first; try { near(s); return; } catch (IOException e) { String m = String.valueOf(e.getMessage()); if (over || frames > 0 || !m.matches("CAM (away|port|key|mute|drop|blind|rtsp\\d+)")) throw e; first = e; }
-        boolean out = first.getMessage().equals("CAM away"); tried = Errors.of(first).substring(4); try { far(s); } catch (IOException e) { if (over) return; String x = Errors.of(e); tried = (out ? "" : tried + ", ") + "wss " + x.replaceAll("cert:.*", "cert"); tell(); if (out || x.startsWith("cam:codec") || x.equals("cam:silent")) throw e; throw first; }
+        // First the way through the port of DSM, encrypted wherever DSM is; the plain stream of the guide only at home or in a VPN, if the first is closed.
+        along(); if (over) return; note = "";
+        IOException first; try { far(s); return; } catch (IOException e) { String x = Errors.of(e); if (over || frames > 0 || x.startsWith("cam:codec") || x.equals("cam:silent")) throw e; first = e; tried = "wss " + x.replaceAll("cert:.*", "cert"); w = null; }
+        try { near(s); } catch (IOException e) { if (over) return; String m = String.valueOf(e.getMessage()); if (frames > 0) throw e; tried += ", rtsp " + Errors.of(e); tell(); if (m.equals("CAM away")) throw first; throw e; }
     }
     private void far(Syno s) throws IOException {
-        int empty = 0; while (!over) { final int had = frames; IOException bad = null; long t = System.currentTimeMillis();
-            try { w = new Wire(s.line(!Cams.near(s)), cam, 2); if (over) { w.close(); return; } w.play(new Rtsp.Sink() { public boolean sound(Rtsp.Kind k, byte[] b, int off, int len) { boolean go = take(k, b, off, len); if (note.length() == 0) tell(); return go; } }); } catch (IOException e) { bad = e; } finally { if (w != null) w.close(); }
-            if (over) return; if (frames == had) { if (frames == 0 && bad != null && !String.valueOf(bad.getMessage()).equals("CAM drop") || ++empty > 3) throw bad == null ? new IOException("CAM drop") : bad; } else empty = 0;
+        int empty = 0; boolean own = true; while (!over) { final int had = frames; IOException bad = null; long t = System.currentTimeMillis();
+            try { w = new Wire(s.line(!Cams.near(s), own), cam, 2); if (over) { w.close(); return; } w.play(new Rtsp.Sink() { public boolean sound(Rtsp.Kind k, byte[] b, int off, int len) { boolean go = take(k, b, off, len); if (note.length() == 0) tell(); return go; } }); } catch (IOException e) { bad = e; } finally { if (w != null) w.close(); }
+            if (over) return; if (frames == 0 && own) { own = false; continue; } if (frames == had) { if (frames == 0 && bad != null && !String.valueOf(bad.getMessage()).equals("CAM drop") || ++empty > 3) throw bad == null ? new IOException("CAM drop") : bad; } else empty = 0;
             breaks++; broke = (w == null ? "wss" : w.about()) + ", \u043e\u0431\u0440\u044b\u0432\u043e\u0432 " + breaks + ", \u043f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0439 \u0447\u0435\u0440\u0435\u0437 " + (System.currentTimeMillis() - t) / 1000 + " \u0441"; tell(); try { Thread.sleep(400L * (empty + 1)); } catch (InterruptedException x) { return; } }
     }
     private void near(Syno s) throws IOException, JSONException {
@@ -54,13 +61,14 @@ final class Heard implements AudioManager.OnAudioFocusChangeListener {
             for (int o; (o = dec.dequeueOutputBuffer(i, 0)) != MediaCodec.INFO_TRY_AGAIN_LATER; ) { if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED || o >= 0 && t == null) { MediaFormat f = dec.getOutputFormat(); if (t != null) t.release(); rate = f.getInteger("sample-rate"); ch = f.getInteger("channel-count"); t = track(rate, ch, room); wrote = 0; } if (o < 0) continue; byte[] p = new byte[i.size]; ByteBuffer y = dec.getOutputBuffer(o); y.position(i.offset); y.get(p); dec.releaseOutputBuffer(o, false); t = put(t, p, rate, ch); }
         } } finally { if (t != null) t.release(); if (dec != null) dec.release(); }
     }
-    private volatile AudioTrack out; private long wrote; private int gaps, room = 500;
+    private volatile AudioTrack out; private static final int LEAD = 250; private long wrote; private int gaps, room = 900;
     /** When the net has kept the sound waiting, it begins again with a stock, or every late piece would be a new gap; the second time with a bigger one. */
     private AudioTrack put(AudioTrack t, byte[] p, int rate, int ch) throws IOException {
         if (wrote > 0 && (t.getPlaybackHeadPosition() & 0xFFFFFFFFL) >= wrote) { gaps++; tell(); if (gaps >= 2 && room < 1200) { room = 1200; t.release(); t = track(rate, ch, room); } else { t.pause(); t.flush(); t.play(); } wrote = 0; }
+        if (wrote == 0) { byte[] z = new byte[rate * LEAD / 1000 * 2 * ch]; t.write(z, 0, z.length); wrote = z.length / 2 / ch; } // a stock of silence, as the picture has one of frames
         out = t; if (over) return t; t.write(p, 0, p.length); wrote += p.length / 2 / ch; st = "on"; return t;
     }
-    private volatile String broke = ""; private void tell() { Rtsp x = r; Wire y = w; note = (broke.length() > 0 ? broke : y != null ? y.about() : x == null ? "" : x.about()) + (tried.length() > 0 && !tried.equals("away") ? ", " + tried : "") + (gaps > 0 ? ", \u0437\u0430\u043c\u0438\u043d\u043e\u043a " + gaps : ""); }
+    private volatile String broke = ""; private void tell() { Rtsp x = r; Wire y = w; note = (broke.length() > 0 ? broke : y != null ? y.about() : x == null ? "" : x.about()) + (tried.length() > 0 ? ", " + tried : "") + (gaps > 0 ? ", \u0437\u0430\u043c\u0438\u043d\u043e\u043a " + gaps : ""); }
     private static boolean same(Rtsp.Kind a, Rtsp.Kind b) { return a == b || a.name.equals(b.name) && a.rate == b.rate && a.ch == b.ch && Arrays.equals(a.setup, b.setup); }
     @SuppressWarnings("deprecation") static AudioTrack track(int rate, int ch, int ms) throws IOException {
         int c = ch > 1 ? AudioFormat.CHANNEL_OUT_STEREO : AudioFormat.CHANNEL_OUT_MONO, z = AudioTrack.getMinBufferSize(rate, c, AudioFormat.ENCODING_PCM_16BIT); if (z <= 0) throw new IOException("CAM codec " + rate);

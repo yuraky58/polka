@@ -53,12 +53,12 @@ final class Peek implements TextureView.SurfaceTextureListener, SurfaceHolder.Ca
         try { String r = c.getHeaderField("Content-Range"), l = c.getHeaderField("Content-Length"); boolean part = c.getResponseCode() == 206; long all = part && r != null && r.matches(".*/\\d+") ? Long.parseLong(r.substring(r.lastIndexOf('/') + 1)) : !part && l != null ? Long.parseLong(l.trim()) : -1;
             if (all < 0 || !part && from > 0) throw new FileNotFoundException("no ranges"); Feed.Piece p = new Feed.Piece(c.getInputStream(), all, new Closeable() { public void close() { c.disconnect(); } }); ok = true; return p;
         } finally { if (!ok) c.disconnect(); } } }; }
-    private boolean told;
+    private boolean told; private float rate = 1;
     /** Whether the player of the phone has found no sound in the film. Cameras often write it in a format that Android leaves out. */
     static boolean silent(MediaPlayer p) { try { for (MediaPlayer.TrackInfo t : p.getTrackInfo()) if (t.getTrackType() == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO) return false; return true; } catch (RuntimeException e) { return false; } }
     /** The same question once it plays: the sound is in the film, but nothing decodes it (API 26). */
     static boolean dumb(MediaPlayer p) { try { PersistableBundle b = (PersistableBundle) MediaPlayer.class.getMethod("getMetrics").invoke(p); return b != null && b.getString("android.media.mediaplayer.audio.codec") == null; } catch (Exception e) { return false; } }
-    private void speak() { if (voice != null || item == null) return; voice = new Voice(door(item), feed); voice.mute(mute); }
+    private void speak() { if (voice != null || item == null) return; voice = new Voice(door(item), feed); voice.mute(mute || rate != 1); }
     private void spin(boolean on) { if (wait != null) wait.setVisibility(on ? View.VISIBLE : View.GONE); }
     private void seen() { if (lit) return; lit = true; spin(false); tell("lit", 0, 0); }
     /** Two seconds in: what was decoded, by what, and did any of it reach the screen. The numbers come from the player itself (API 26). */
@@ -77,9 +77,11 @@ final class Peek implements TextureView.SurfaceTextureListener, SurfaceHolder.Ca
         } catch (JSONException e) { } catch (IllegalStateException e) { }
     }
     private void keep(boolean on) { if (box != null) box.setKeepScreenOn(on); }
-    @SuppressWarnings("deprecation") void play() { want = true; if (!ready || mp == null) return; am.requestAudioFocus(this, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT); mp.start(); keep(true); tell("play", 0, 0); }
+    @SuppressWarnings("deprecation") void play() { want = true; if (!ready || mp == null) return; am.requestAudioFocus(this, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT); mp.start(); pace(); keep(true); tell("play", 0, 0); }
+    /** Faster or slower. Set only while it plays: on a paused player it would start it. The sound that Polka decodes itself is silent meanwhile. */
+    private void pace() { try { if (ready && mp != null && mp.isPlaying() && mp.getPlaybackParams().getSpeed() != rate) mp.setPlaybackParams(mp.getPlaybackParams().setSpeed(rate)); } catch (RuntimeException e) { rate = 1; } }
     /** What the page asks travels on several threads: whoever comes late is not listened to. */
-    void act(int no, String d, int to) { if (d.equals("seek")) { seek(to); return; } if (d.equals("mute")) { mute = to == 1; if (ready && mp != null) mp.setVolume(mute ? 0 : 1, mute ? 0 : 1); if (voice != null) voice.mute(mute); return; } if (no < acts) return; acts = no; if (d.equals("play")) play(); else pause(); }
+    void act(int no, String d, int to) { if (d.equals("seek")) { seek(to); return; } if (d.equals("mute")) { mute = to == 1; if (ready && mp != null) mp.setVolume(mute ? 0 : 1, mute ? 0 : 1); if (voice != null) voice.mute(mute || rate != 1); return; } if (d.equals("speed")) { rate = Math.max(.25f, Math.min(8, to / 100f)); if (voice != null) voice.mute(mute || rate != 1); pace(); return; } if (no < acts) return; acts = no; if (d.equals("play")) play(); else pause(); }
     void pause() { want = false; if (!ready || mp == null) return; if (mp.isPlaying()) mp.pause(); if (voice != null) voice.clock(mp.getCurrentPosition(), false); keep(false); tell("pause", 0, 0); }
     void seek(int to) { at = to; if (ready && mp != null) mp.seekTo(to); }
     /** In pixels: the part of the page that may be covered, then the whole place of the picture, then whether anything lies over it. */
@@ -95,7 +97,7 @@ final class Peek implements TextureView.SurfaceTextureListener, SurfaceHolder.Ca
         final int top = fy - cy, round = r[7]; if (soft) box.setOutlineProvider(new ViewOutlineProvider() { @Override public void getOutline(View x, Outline o) { o.setRoundRect(0, top, cw, top + fh, round); } });
     }
     @SuppressWarnings("deprecation") void close() { if (voice != null) voice.close(); voice = null; if (feed != null) feed.close(); feed = null; item = null;
-        clock.removeCallbacksAndMessages(null); id = 0; since = 0; ready = want = lit = shown = told = false; vw = vh = 0; r = new int[8]; MediaPlayer p = mp; mp = null; if (p != null) { am.abandonAudioFocus(this); p.release(); }
+        clock.removeCallbacksAndMessages(null); id = 0; since = 0; ready = want = lit = shown = told = false; rate = 1; vw = vh = 0; r = new int[8]; MediaPlayer p = mp; mp = null; if (p != null) { am.abandonAudioFocus(this); p.release(); }
         if (box != null) { FrameLayout b = box; box = null; if (view instanceof TextureView) ((TextureView) view).setSurfaceTextureListener(null); else ((SurfaceView) view).getHolder().removeCallback(this); view = null; wait = null; root.removeView(b); } if (surf != null) { if (soft) surf.release(); surf = null; }
     }
     @Override public void surfaceCreated(SurfaceHolder h) { surf = h.getSurface(); if (mp == null) start(); else mp.setSurface(surf); }

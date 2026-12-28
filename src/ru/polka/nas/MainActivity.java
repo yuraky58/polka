@@ -32,12 +32,12 @@ public class MainActivity extends Activity implements Transfers.Listener {
     private boolean ready; private volatile boolean dead; private static long goneAt;
     private volatile Ssh ssh;
     private volatile Semaphore ttyRoom;
-    private ConnectivityManager.NetworkCallback net;
+    private ConnectivityManager.NetworkCallback net, below;
     private long lookedAt;
     private final List<Integer> incoming = new ArrayList<Integer>();
     private JSONObject jump;
     private String startTab = "";
-    private final ExecutorService pool = Executors.newCachedThreadPool(); private Peek peek; private volatile int peekNo;
+    private final ExecutorService pool = Executors.newCachedThreadPool(); private Scene scene; private Peek peek; private volatile int peekNo;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -56,10 +56,10 @@ public class MainActivity extends Activity implements Transfers.Listener {
             @Override public boolean shouldOverrideUrlLoading(WebView v, String u) { return true; }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return serve(r.getUrl()); }
             /** Android may take the page away to free memory. Unless told otherwise it ends the whole app then, with the transfers and the music. API 26. */
-            public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { dead = true; ready = false; peek.close(); long t = SystemClock.elapsedRealtime(); boolean again = goneAt == 0 || t - goneAt > 10000; goneAt = t; root.removeView(web); if (again) recreate(); else finish(); return true; }
+            public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { dead = true; ready = false; peek.close(); scene.close(); long t = SystemClock.elapsedRealtime(); boolean again = goneAt == 0 || t - goneAt > 10000; goneAt = t; root.removeView(web); if (again) recreate(); else finish(); return true; }
         });
         root = new android.widget.FrameLayout(this); root.addView(web);
-        Cams.eyes = new Cams.Eyes() { public Cams.Eye make() { return new Sight(); } };
+        scene = new Scene(root); final Scene sc = scene; Cams.eyes = new Cams.Eyes() { public Cams.Eye make() { return new Sight(sc); } };
         peek = new Peek(root, new Peek.Say() { public void say(String j) { emit("peek", j); } });
         setContentView(root);
         look(!dark());
@@ -77,16 +77,19 @@ public class MainActivity extends Activity implements Transfers.Listener {
         net = new ConnectivityManager.NetworkCallback() {
             @Override public void onAvailable(Network n) { moved(); }
             @Override public void onLost(Network n) { moved(); }
+            @Override public void onCapabilitiesChanged(Network n, NetworkCapabilities c) { if (!Links.mark(MainActivity.this).equals(on)) moved(); }
         };
-        ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE); on = String.valueOf(cm.getActiveNetwork());
+        below = new ConnectivityManager.NetworkCallback() { @Override public void onAvailable(Network n) { look(); } @Override public void onLost(Network n) { look(); } private void look() { if (!Links.mark(MainActivity.this).equals(on)) moved(); } };
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE); on = Links.mark(this);
         // Follows the network in use: Wi-Fi may linger for half a minute after the phone has gone over to mobile data.
         try { ConnectivityManager.class.getMethod("registerDefaultNetworkCallback", ConnectivityManager.NetworkCallback.class).invoke(cm, net); }
         catch (Exception e) { cm.registerNetworkCallback(new NetworkRequest.Builder().removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(), net); }
+        try { cm.registerNetworkCallback(new NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), below); } catch (RuntimeException e) { below = null; } // what lies under a VPN
         route1();
     }
     @Override protected void onResume() {
         super.onResume(); looksee(); if (askNow) { askNow = false; unlock(); } // once per return: after a refusal the button is there
-        if (!on.equals(String.valueOf(((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).getActiveNetwork()))) moved(); else if (SystemClock.elapsedRealtime() - lookedAt > 60000) route1();
+        if (!on.equals(Links.mark(this))) moved(); else if (SystemClock.elapsedRealtime() - lookedAt > 20000) route1();
     }
     private void looksee() { try { pool.execute(new Runnable() { public void run() { Edits.check(getApplicationContext()); } }); } catch (RejectedExecutionException e) { } }
     private volatile String on = ""; private final AtomicInteger moves = new AtomicInteger();
@@ -96,31 +99,40 @@ public class MainActivity extends Activity implements Transfers.Listener {
         final int my = moves.incrementAndGet();
         try { pool.execute(new Runnable() { public void run() {
             try { Thread.sleep(300); if (my != moves.get()) return; // events come in bunches
-                String now = String.valueOf(((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).getActiveNetwork()); for (int i = 0; now.equals(on); i++) { if (i > 2) return; Thread.sleep(1000); if (my != moves.get()) return; now = String.valueOf(((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).getActiveNetwork()); } on = now; // the system may be a moment late itself
+                String now = Links.mark(MainActivity.this); for (int i = 0; now.equals(on); i++) { if (i > 2) { route(); return; } Thread.sleep(1000); if (my != moves.get()) return; now = Links.mark(MainActivity.this); } on = now; Seeker.note("\u0441\u0435\u0442\u044c: " + Links.say(MainActivity.this)); // the system may be a moment late itself
                 Syno s; try { s = need(); } catch (IOException e) { return; }
-                List<HttpURLConnection> old = s.underWay(); s.fresh(); route(); emit("net", String.valueOf(!now.equals("null"))); if (!now.equals("null")) Transfers.revive(getApplicationContext());
+                List<HttpURLConnection> old = s.underWay(); s.fresh(); route(); Cams.Live.moved(); emit("net", String.valueOf(!now.equals("null"))); if (!now.equals("null")) Transfers.revive(getApplicationContext());
                 Thread.sleep(6000); s.drop(old);
             } catch (InterruptedException e) { }
         } }); } catch (RejectedExecutionException e) { }
     }
     /** Chooses between the home and the outside address and tells the page. */
     private void route() {
-        lookedAt = SystemClock.elapsedRealtime(); Syno s;
+        lookedAt = SystemClock.elapsedRealtime(); Cams.thrift = Links.metered(this); Syno s;
         try { s = need(); } catch (IOException e) { return; }
         try { s.checkHome(); } catch (IOException e) { /* not at home */ }
         sure(s); told = ""; tell(s);
     }
+    /** While the app is on the screen it looks every few seconds whether the phone is connected as before and the way to the NAS is the best one, and does something about it if not. Events of the system alone are not enough: some phones deliver them late or not at all. */
+    private final Seeker seeker = new Seeker(); private final AtomicInteger guards = new AtomicInteger();
+    private void guard() {
+        final int no = guards.incrementAndGet(); Thread t = new Thread("way to the NAS") { public void run() { try { while (no == guards.get() && !isDestroyed()) { Thread.sleep(2500); if (no != guards.get()) return; String m = Links.mark(MainActivity.this); if (!m.equals(on)) { moved(); Thread.sleep(1500); continue; } if (m.equals("null") || mobile()) continue;
+            Syno s; try { s = need(); } catch (IOException e) { continue; } tell(s); boolean best = s.hasHome() ? s.atHome() : !s.relayed(); if (!seeker.due(m, best, SystemClock.elapsedRealtime())) continue; boolean won = false; String why = "";
+            if (s.hasHome()) try { s.checkHome(); won = s.atHome(); } catch (IOException e) { why = Errors.of(e).replaceAll("cert:.*", "cert"); } if (!won && s.relayed()) try { won = s.better(); } catch (IOException e) { why += " " + Errors.of(e).replaceAll("cert:.*", "cert"); }
+            Seeker.note(won ? "\u043d\u0430\u0448\u043b\u0438: " + s.via() : "\u0438\u0449\u0435\u043c, \u043d\u0435\u0442: " + why.trim()); if (!won) continue; sure(s); told = ""; tell(s); Cams.Live.moved(); } } catch (InterruptedException e) { } } }; t.setDaemon(true); t.start();
+    }
+    private boolean mobile() { return Links.mobile(this); }
     private void sure(Syno s) { String id = store.currentId(); JSONObject o = s.proved() ? store.find(id) : null; if (o != null && !o.optBoolean("homeSure")) try { store.set(id, "homeSure", true); } catch (JSONException e) { } }
     private final AtomicBoolean looking = new AtomicBoolean(); private volatile String told = "";
     /** Lets the page know which way the requests go now. */
-    private void tell(Syno s) { String v = s.via(); if (!v.equals(told)) { told = v; emit("route", JSONObject.quote(v)); } }
+    private void tell(Syno s) { String v = s.via(); if (!v.equals(told)) { told = v; Seeker.note("\u043f\u0443\u0442\u044c: " + v); emit("route", JSONObject.quote(v)); } }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); take(i); }
     /** A picture was taken, deleted or finished by the camera while Polka is open. */
     private final android.database.ContentObserver gallery = new android.database.ContentObserver(new Handler(Looper.getMainLooper())) {
         private final Handler h = new Handler(Looper.getMainLooper()); private final Runnable say = new Runnable() { public void run() { emit("gallery", "1"); } };
         @Override public void onChange(boolean self) { h.removeCallbacks(say); h.postDelayed(say, 1200); }
     };
-    @Override protected void onDestroy() { if (Transfers.ui == this) Transfers.ui = null; ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(net); getContentResolver().unregisterContentObserver(gallery); if (ssh != null) ssh.close(); pool.shutdown(); peek.close(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (Transfers.ui == this) Transfers.ui = null; ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(net); if (below != null) ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(below); getContentResolver().unregisterContentObserver(gallery); if (ssh != null) ssh.close(); pool.shutdown(); peek.close(); scene.close(); web.destroy(); super.onDestroy(); }
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
         web.getSettings().setTextZoom(Math.round(100 * c.fontScale));
@@ -210,7 +222,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 if (store.ownKey(id) != null) { final String n = id; final int port = a.optInt("port", 22); final Context c = getApplicationContext(); Thread t = new Thread() { public void run() { try { Shade.key(c, n, "drop", port, null, null); } catch (Exception e) { /* its line stays there, without the key it opens nothing */ } } }; t.start(); try { t.join(6000); } catch (InterruptedException e) { } } // takes the line of this phone off the NAS while it still can
                 Syno s = store.forget(id); final Syno gone = s; runOnUiThread(new Runnable() { public void run() { if (gone != null && !MusicService.list.isEmpty() && MusicService.list.get(0).api == gone) MusicService.command("stop", 0); } }); if (m.equals("remove")) store.remove(id);
                 DocsProvider.changed(this); StatusWidget.draw(this);
-                if (!Transfers.needs("/open/")) wipe(OpenProvider.root(this), Long.MAX_VALUE); if (s != null) { Stream.drop(s); Cast.stop(); s.logout(); }
+                if (!Transfers.needs("/open/")) wipe(OpenProvider.root(this), Long.MAX_VALUE); Cams.forget(); if (s != null) { Stream.drop(s); Cast.stop(); s.logout(); }
                 return state();
             }
             case "has": return new JSONObject().put("yes", need().has(a.getString("api")));
@@ -330,6 +342,8 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 s.quick(q); boolean relay = false; if (q != null) try { relay = s.seekNow(); } catch (IOException e) { s.quick(was); throw e; }
                 store.quick(id, q); tell(s); return state().put("relay", relay);
             }
+            case "links": return Links.say(this) + ". " + Seeker.story();
+            case "reroute": { route(); return need().via(); }
             case "alive": return Lan.alive(a.getString("url"));
             case "look": return Where.look(a.getString("url"));
             case "where": return Where.find(a.getString("host"), 5001, 443);
@@ -337,6 +351,9 @@ public class MainActivity extends Activity implements Transfers.Listener {
             case "wake": { JSONArray l = a.getJSONArray("macs"); List<String> k = new ArrayList<String>(); for (int i = 0; i < l.length(); i++) k.add(l.getString(i)); Lan.wake(k); return null; }
             case "peekOff": { final int n = a.getInt("id"); synchronized (this) { if (n != peekNo) return null; Stream.unpeek(); } runOnUiThread(new Runnable() { public void run() { if (n == peekNo) peek.close(); } }); return null; } // a late goodbye must not close the next one
             case "peekDo": { final String d = a.getString("do"); final int to = a.optInt("to"), no = a.optInt("n"); runOnUiThread(new Runnable() { public void run() { peek.act(no, d, to); } }); return null; }
+            case "sceneOpen": { final int n = a.getInt("id"); runOnUiThread(new Runnable() { public void run() { if (!isDestroyed()) scene.open(n); } }); return null; }
+            case "sceneOff": { final int n = a.getInt("id"); runOnUiThread(new Runnable() { public void run() { scene.close(n); } }); return null; }
+            case "sceneAt": { final int n = a.getInt("id"), no = a.optInt("n"); JSONArray l = a.getJSONArray("r"); final int[] to = new int[12]; for (int i = 0; i < 12; i++) to[i] = l.getInt(i); runOnUiThread(new Runnable() { public void run() { scene.move(n, no, to); } }); return null; }
             case "peekAt": { final int n = a.getInt("id"), no = a.optInt("n"); JSONArray l = a.getJSONArray("r"); final int[] to = new int[8]; for (int i = 0; i < 8; i++) to[i] = l.getInt(i); runOnUiThread(new Runnable() { public void run() { peek.move(n, no, to); } }); return null; }
             case "peek": case "play": {
                 JSONObject o = a.getJSONObject("item"); Stream.Entry e = new Stream.Entry(); e.api = need(); e.mime = OpenProvider.mime(o.getString("name")); e.ver = 2;
@@ -555,17 +572,17 @@ public class MainActivity extends Activity implements Transfers.Listener {
         ask(new Answer() { public void done(String err) { asking = false;
             if (err.equals("nolock")) app().edit().putBoolean("lock", false).commit(); // the phone itself has no lock any more, there is nothing to check against
             else if (err.length() > 0) return;
-            unlocked = true; leftAt = SystemClock.elapsedRealtime(); if (cover != null) root.removeView(cover); cover = null; web.setVisibility(View.VISIBLE); peek.cover(false); secure(); JSONObject o = after; after = null; if (o != null) go(o);
+            unlocked = true; leftAt = SystemClock.elapsedRealtime(); if (cover != null) root.removeView(cover); cover = null; web.setVisibility(View.VISIBLE); peek.cover(false); scene.cover(false); secure(); JSONObject o = after; after = null; if (o != null) go(o);
         } });
     }
     @Override protected void onStart() {
-        super.onStart(); Status.front = true; Stream.back(); MusicService.look(); Backup.schedule(this); Watcher.keep(this); Backup.auto(getApplicationContext()); secure();
+        super.onStart(); Status.front = true; guard(); Stream.back(); MusicService.look(); Backup.schedule(this); Watcher.keep(this); Backup.auto(getApplicationContext()); secure();
         if (!app().getBoolean("lock", false) || asking || (unlocked && SystemClock.elapsedRealtime() - leftAt < 60000)) return;
-        unlocked = false; web.setVisibility(View.INVISIBLE); peek.cover(true); askNow = true; if (cover != null) return;
+        unlocked = false; web.setVisibility(View.INVISIBLE); peek.cover(true); scene.cover(true); askNow = true; if (cover != null) return;
         android.widget.Button b = new android.widget.Button(this); b.setText("Открыть Polka"); b.setAllCaps(false); b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { unlock(); } });
         cover = b; root.addView(b, new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
     }
-    @Override protected void onStop() { super.onStop(); peek.pause(); Status.front = false; MusicService.look(); if (unlocked) leftAt = SystemClock.elapsedRealtime(); }
+    @Override protected void onStop() { super.onStop(); guards.incrementAndGet(); peek.pause(); Status.front = false; MusicService.look(); if (unlocked) leftAt = SystemClock.elapsedRealtime(); }
 
     // ---- choosing files on the phone
 
