@@ -53,11 +53,13 @@ Disks, containers, virtual machines, processes, backups, an SSH terminal (passwo
 
 The card appears by itself if Surveillance Station runs on the NAS. Live view, snapshots, recordings by day, camera control and motion notifications. You can change the order of cameras, and those that do not work move to the bottom by themselves. Timeline: drag along the day, and the recording plays from the chosen moment. Live quality can be changed on the go, and the size, frame rate and speed are shown under the picture. Over https, sound and video are encrypted away from home too. Polka does not learn about motion instantly, it checks every 15 minutes or every minute.
 
-## ARC loader
+<img src="docs/en/10-cameras.jpg" alt="Live view of a camera, the recordings timeline and the list of cameras" width="100%">
 
-Shows the loader version and the DSM builds it supports. With the ARC Control package it can also update and rebuild the loader, manage add-ons, settings snapshots and fans, and show system health.
+## Arc and Arx loaders
 
-<img src="docs/en/8-arc.jpg" alt="ARC loader, add-ons and fans" width="100%">
+Polka finds out by itself which loader the NAS runs, Arc or Arx, and keeps them apart: each has its own version, updates and supported DSM builds. With the ARC Control package it can also update and rebuild the loader, manage add-ons, settings snapshots and fans, and show system health.
+
+<img src="docs/en/8-arc.jpg" alt="Arc and Arx loaders, add-ons and fans" width="100%">
 
 ## Several NAS
 
