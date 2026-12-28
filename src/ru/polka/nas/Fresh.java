@@ -31,7 +31,7 @@ final class Fresh {
     static void seen(Context c, String ver) { prefs(c).edit().putString("said", ver).commit(); ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel("news", 15); }
     static void job(Context c) {
         try { look(c, 20 * 3600000L); JSONObject l = json(c).optJSONObject("last"); if (l == null || !push(c) || l.optString("ver").equals(prefs(c).getString("said", ""))) return;
-            ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).notify("news", 15, TransferService.builder(c, "news", "Новые версии Polka", 3).setSmallIcon(R.drawable.ic_note).setContentTitle("Вышла Polka " + l.optString("ver")).setContentText("У вас " + mine(c) + ". Нажмите, чтобы посмотреть, что нового").setAutoCancel(true)
+            ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).notify("news", 15, TransferService.builder(c, "news", Say.t("Новые версии Polka"), 3).setSmallIcon(R.drawable.ic_note).setContentTitle(Say.t("Вышла Polka {0}", l.optString("ver"))).setContentText(Say.t("У вас {0}. Нажмите, чтобы посмотреть, что нового", mine(c))).setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(c, 15, new Intent(c, MainActivity.class).putExtra("tab", "nas"), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).build()); prefs(c).edit().putString("said", l.optString("ver")).commit();
         } catch (Exception e) { /* tomorrow again */ }
     }

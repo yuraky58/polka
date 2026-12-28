@@ -23,8 +23,8 @@ public class DocsProvider extends DocumentsProvider {
     private boolean on() { return getContext().getSharedPreferences("app", Context.MODE_PRIVATE).getBoolean("docs", false); }
     @Override public boolean onCreate() { HandlerThread t = new HandlerThread("docs"); t.start(); io = new Handler(t.getLooper()); return true; }
     private Syno nas(String id) throws FileNotFoundException {
-        if (!on()) throw new FileNotFoundException("Выключено в настройках Polka");
-        try { return new Store(getContext()).syno(id.substring(0, id.indexOf('|'))); } catch (IOException e) { throw new FileNotFoundException("Войдите в Polka"); }
+        if (!on()) throw new FileNotFoundException(Say.t("Выключено в настройках Polka"));
+        try { return new Store(getContext()).syno(id.substring(0, id.indexOf('|'))); } catch (IOException e) { throw new FileNotFoundException(Say.t("Войдите в Polka")); }
     }
     private static String path(String id) { return id.substring(id.indexOf('|') + 1); }
     private static String parent(String id) { return id.substring(0, id.lastIndexOf('/')); }
@@ -59,7 +59,7 @@ public class DocsProvider extends DocumentsProvider {
     @Override public Cursor queryChildDocuments(String id, String[] pr, String sort) throws FileNotFoundException {
         MatrixCursor c = new MatrixCursor(pr != null ? pr : DOC); Syno s = nas(id);
         try { for (Mirror.Item i : Offline.listing(s, path(id))) row(c, id + "/" + i.name, i); }
-        catch (IOException e) { Bundle b = new Bundle(); b.putString(DocumentsContract.EXTRA_ERROR, "NAS не ответил. Откройте папку ещё раз."); c.setExtras(b); }
+        catch (IOException e) { Bundle b = new Bundle(); b.putString(DocumentsContract.EXTRA_ERROR, Say.t("NAS не ответил. Откройте папку ещё раз.")); c.setExtras(b); }
         c.setNotificationUri(getContext().getContentResolver(), DocumentsContract.buildChildDocumentsUri(AUTH, id)); return c;
     }
     private void touched(String dir) { getContext().getContentResolver().notifyChange(DocumentsContract.buildChildDocumentsUri(AUTH, dir), null); }
@@ -98,7 +98,7 @@ public class DocsProvider extends DocumentsProvider {
         catch (IOException e) { throw fail(e); }
     }
     @Override public String createDocument(String dir, String mime, String name) throws FileNotFoundException {
-        Syno s = nas(dir); name = Transfers.clean(name); String p = path(dir); if (p.length() == 0) throw new FileNotFoundException("Выберите общую папку");
+        Syno s = nas(dir); name = Transfers.clean(name); String p = path(dir); if (p.length() == 0) throw new FileNotFoundException(Say.t("Выберите общую папку"));
         try {
             Set<String> have = new HashSet<String>(); for (Mirror.Item i : Offline.listing(s, p)) have.add(i.name.toLowerCase(Locale.ROOT));
             String n = name; int dot = name.lastIndexOf('.'); for (int i = 1; have.contains(n.toLowerCase(Locale.ROOT)); i++) n = dot > 0 ? name.substring(0, dot) + " (" + i + ")" + name.substring(dot) : name + " (" + i + ")";
@@ -108,7 +108,7 @@ public class DocsProvider extends DocumentsProvider {
         } catch (IOException e) { throw fail(e); }
     }
     @Override public void deleteDocument(String id) throws FileNotFoundException {
-        if (path(id).lastIndexOf('/') <= 0) throw new FileNotFoundException("Общую папку удалить нельзя");
+        if (path(id).lastIndexOf('/') <= 0) throw new FileNotFoundException(Say.t("Общую папку удалить нельзя"));
         try {
             new NasSide(nas(id), "", "", new Syno.Progress() { public void at(long d) { } }).job("SYNO.FileStation.Delete", 2, map("path", "[" + q(path(id)) + "]", "recursive", "true"));
             touched(parent(id));

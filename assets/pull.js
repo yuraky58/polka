@@ -3,7 +3,7 @@
 const PULL = 72;
 function pullJob(box) {
   if (S.sel || F.sel || Q.sel || S.up || S.q != null || F.q != null || $('.sh') || document.activeElement && document.activeElement.isContentEditable) return null;
-  const pg_ = box.closest('.spage'); if (pg_) { const b = pg_.querySelector('.top [aria-label="Обновить"]'), p = layers.find(l => l.el === pg_); return b && p && !p.el.querySelector('.savebar:not([hidden])') ? async () => { b.click(); for (let i = 0; p.wait && i < 150; i++) await wait(100); } : null; }
+  const pg_ = box.closest('.spage'); if (pg_) { const b = pg_.querySelector(_t('.top [aria-label="Обновить"]')), p = layers.find(l => l.el === pg_); return b && p && !p.el.querySelector('.savebar:not([hidden])') ? async () => { b.click(); for (let i = 0; p.wait && i < 150; i++) await wait(100); } : null; }
   if (box.id !== 'list' || layers.length && !D.wide) return null;
   return { files: () => reload(), nas: () => { newsNow(); N.hand = true; return nasLoad(); }, photos: F.view === 'map' && !F.open ? null : () => photosReload(), notes: () => notesLoad() }[S.tab] || null;
 }

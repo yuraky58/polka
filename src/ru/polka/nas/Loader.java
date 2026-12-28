@@ -28,7 +28,7 @@ final class Loader {
             try { while (prefs(c).contains("nas")) {
                 Thread.sleep(4000); if (!id.equals(prefs(c).getString("nas", ""))) return; long now = System.currentTimeMillis();
                 try { JSONObject st = s.arc("loaderUpdate.cgi?action=status", null); heard = now; int n = Arc.state(st); if (n == 1) { odd = 0; say(c, id, st); } else if (n > 1 || ++odd > 2) { over(c, id, st); return; } }
-                catch (Exception e) { text = "Нет связи с NAS, ждём ответа"; }
+                catch (Exception e) { text = Say.t("Нет связи с NAS, ждём ответа"); }
                 if (now - heard > GIVE_UP || now - from > LONGEST) { lost(c, id); return; }
             } } catch (InterruptedException e) { } finally { on = false; }
         } }; eye.start();
@@ -40,10 +40,10 @@ final class Loader {
         if (!id.equals(prefs(c).getString("nas", ""))) return; prefs(c).edit().clear().commit(); if (Arc.state(st) < 2) return; // put away by hand
         String[] e = Arc.end(st, kind(c, id)); tell(c, id, e[0], e[1], Arc.state(st) == 2);
     }
-    private static synchronized void lost(Context c, String id) { if (!prefs(c).contains("nas")) return; prefs(c).edit().clear().commit(); tell(c, id, "Чем закончилось обновление загрузчика, неизвестно", "NAS не отвечает. Не выключайте его. Откройте Polka, когда он вернётся", false); }
+    private static synchronized void lost(Context c, String id) { if (!prefs(c).contains("nas")) return; prefs(c).edit().clear().commit(); tell(c, id, Say.t("Чем закончилось обновление загрузчика, неизвестно"), Say.t("NAS не отвечает. Не выключайте его. Откройте Polka, когда он вернётся"), false); }
     private static void tell(Context c, String id, String t, String x, boolean good) {
         Said.add(Said.file(c.getFilesDir(), id), Collections.singletonList(t + ". " + x), "nas", System.currentTimeMillis());
-        ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).notify(END, TransferService.builder(c, "loader", "Обновление загрузчика", 4).setSmallIcon(good ? R.drawable.ic_ok : R.drawable.ic_note).setColor(good ? 0xFF2E9E6B : 0xFFD9480F).setContentTitle(t).setContentText(x).setStyle(new Notification.BigTextStyle().bigText(x)).setAutoCancel(true).setContentIntent(open(c, id)).build());
+        ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).notify(END, TransferService.builder(c, "loader", Say.t("Обновление загрузчика"), 4).setSmallIcon(good ? R.drawable.ic_ok : R.drawable.ic_note).setColor(good ? 0xFF2E9E6B : 0xFFD9480F).setContentTitle(t).setContentText(x).setStyle(new Notification.BigTextStyle().bigText(x)).setAutoCancel(true).setContentIntent(open(c, id)).build());
     }
     /** From the regular look: Polka was not there when the work ended. */
     static void late(Context c, String id, Syno s) {

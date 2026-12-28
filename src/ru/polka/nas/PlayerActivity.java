@@ -30,8 +30,8 @@ public class PlayerActivity extends Activity {
         MediaController m = new MediaController(this); m.setAnchorView(video); video.setMediaController(m);
         video.setOnPreparedListener(new MediaPlayer.OnPreparedListener() { public void onPrepared(final MediaPlayer p) { wait.setVisibility(View.GONE); if (at > 0) video.seekTo(at); video.start(); if (voice != null || !String.valueOf(u).startsWith("http://127.0.0.1:")) return; if (Peek.silent(p)) speak(u); else clock.postDelayed(new Runnable() { public void run() { if (voice == null && Peek.dumb(p)) speak(u); } }, 2500); } });
         video.setOnErrorListener(new MediaPlayer.OnErrorListener() { public boolean onError(MediaPlayer p, int w, int x) {
-            if (x == -1004 || x == -110) { Toast.makeText(PlayerActivity.this, "Связь с NAS прервалась. Откройте видео ещё раз.", Toast.LENGTH_LONG).show(); finish(); return true; } // MEDIA_ERROR_IO, MEDIA_ERROR_TIMED_OUT
-            Toast.makeText(PlayerActivity.this, "Телефон не умеет такой формат, выберите другой плеер", Toast.LENGTH_LONG).show();
+            if (x == -1004 || x == -110) { Toast.makeText(PlayerActivity.this, Say.t("Связь с NAS прервалась. Откройте видео ещё раз."), Toast.LENGTH_LONG).show(); finish(); return true; } // MEDIA_ERROR_IO, MEDIA_ERROR_TIMED_OUT
+            Toast.makeText(PlayerActivity.this, Say.t("Телефон не умеет такой формат, выберите другой плеер"), Toast.LENGTH_LONG).show();
             try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_VIEW).setDataAndType(u, "video/*"), null)); } catch (ActivityNotFoundException e) { }
             finish(); return true;
         } });

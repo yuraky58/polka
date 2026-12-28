@@ -76,7 +76,7 @@
 EB:10:03:19:7C:2D:7A:FD:65:4C:EF:E5:78:D1:3C:52:52:67:BA:EF:28:09:A0:A6:21:C3:F3:A8:D5:B3:D6:D4
 ```
 
-Проверить: `apksigner verify --print-certs Polka-8.23.apk`
+Проверить: `apksigner verify --print-certs Polka-8.25.apk`
 
 </details>
 
@@ -108,6 +108,7 @@ Android Studio не нужна. Список пакетов Ubuntu 24.04 зап�
 
 - `src/` нативная часть на Java: сеть, выбор файлов, очередь передач, хранение пароля
 - `assets/` интерфейс на HTML, CSS и JS в WebView, сам в сеть не ходит
+- `assets/lang/` словари других языков, правила в `docs/LANGUAGES.md`
 - `stubs/` заглушки новых вызовов Android для сборки
 - `.github/workflows/check.yml` сборка и тесты на каждое изменение, без ключа подписи
 - `test/` проверки на имитации DSM: `python3 test/run_net.py`, затем `sh test/all.sh`. Первая поднимает локальный sshd и временного пользователя, запускайте её в одноразовой среде

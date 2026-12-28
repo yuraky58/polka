@@ -24,8 +24,8 @@ public class StatusWidget extends AppWidgetProvider {
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { draw(c); }
     @Override public void onReceive(final Context c, Intent i) {
         String a = String.valueOf(i.getAction());
-        if (a.equals("fresh")) { boolean net = ((ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE)).getActiveNetwork() != null; prefs(c).edit().putString("word", net ? "Обновляем" : "Нет сети").putLong("wordAt", System.currentTimeMillis()).commit(); if (net) WatchJob.soon(c, 0); draw(c); }
-        else if (a.equals("wake")) { final PendingResult r = goAsync(); new Thread() { public void run() { try { boolean ok = false; try { List<String> l = macs(c); if (!l.isEmpty()) { Lan.wake(l); ok = true; } } catch (IOException e) { } prefs(c).edit().putString("word", ok ? "Сигнал отправлен" : "Не вышло").putLong("wordAt", System.currentTimeMillis()).commit(); draw(c); if (ok) WatchJob.soon(c, 90000); } finally { r.finish(); } } }.start(); }
+        if (a.equals("fresh")) { boolean net = ((ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE)).getActiveNetwork() != null; prefs(c).edit().putString("word", net ? Say.t("Обновляем") : Say.t("Нет сети")).putLong("wordAt", System.currentTimeMillis()).commit(); if (net) WatchJob.soon(c, 0); draw(c); }
+        else if (a.equals("wake")) { final PendingResult r = goAsync(); new Thread() { public void run() { try { boolean ok = false; try { List<String> l = macs(c); if (!l.isEmpty()) { Lan.wake(l); ok = true; } } catch (IOException e) { } prefs(c).edit().putString("word", ok ? Say.t("Сигнал отправлен") : Say.t("Не вышло")).putLong("wordAt", System.currentTimeMillis()).commit(); draw(c); if (ok) WatchJob.soon(c, 90000); } finally { r.finish(); } } }.start(); }
         else super.onReceive(c, i);
     }
     private static List<String> macs(Context c) { Store s = new Store(c); JSONObject o = s.find(s.currentId()); JSONArray l = o == null ? null : o.optJSONArray("macs"); List<String> r = new ArrayList<String>(); for (int i = 0; l != null && i < l.length(); i++) r.add(l.optString(i)); return r; }
@@ -44,7 +44,7 @@ public class StatusWidget extends AppWidgetProvider {
     static void heard(Context c, String id, String api, JSONObject r) { if (api.equals("SYNO.Core.ExternalDevice.UPS") && r.has("status")) line(c, "ups:" + id, Face.ups(r)); else if (api.equals("SYNO.Core.ExternalDevice.Storage.USB")) line(c, "usb:" + id, Face.usb(r)); }
     static void ups(Context c, String id, Syno s) { try { line(c, "ups:" + id, Face.ups(s.call("SYNO.Core.ExternalDevice.UPS", 1, "get", new HashMap<String, String>()))); } catch (Syno.ApiError e) { line(c, "ups:" + id, ""); } catch (IOException e) { /* not known this time */ } }
     /** The look that was asked for is over. */
-    static void settled(Context c) { if ("Обновляем".equals(prefs(c).getString("word", ""))) prefs(c).edit().remove("word").apply(); draw(c); }
+    static void settled(Context c) { if (Say.t("Обновляем").equals(prefs(c).getString("word", ""))) prefs(c).edit().remove("word").apply(); draw(c); }
 
     static void draw(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c); Look k = null;
@@ -63,16 +63,16 @@ public class StatusWidget extends AppWidgetProvider {
         Look(Context c) {
             Store s = new Store(c); String id = s.currentId(); JSONObject n = s.find(id), o = null; SharedPreferences p = prefs(c); try { o = new JSONObject(p.getString(id, "")); } catch (JSONException e) { }
             name = n == null ? "Polka" : n.optString("name").length() > 0 ? n.optString("name") : n.optString("model").length() > 0 ? n.optString("model") : "NAS"; java.text.DateFormat f = android.text.format.DateFormat.getTimeFormat(c); gone = WatchJob.prefs(c).getInt("miss:" + id, 0) >= 2; wake = gone && !macs(c).isEmpty();
-            if (o == null) { free = "Нет данных"; state = "Откройте Polka"; time = ""; label = "нет данных"; pct = 0; }
+            if (o == null) { free = Say.t("Нет данных"); state = Say.t("Откройте Polka"); time = ""; label = Say.t("нет данных"); pct = 0; }
             else {
                 double t = o.optDouble("total", 0), v = o.optDouble("free", 0); int b = o.optInt("bad"); long at = o.optLong("time"); boolean today = android.text.format.DateUtils.isToday(at); String when = f.format(new Date(at)); if (!today) when = new java.text.SimpleDateFormat("dd.MM", Locale.ROOT).format(new Date(at)) + ", " + when;
-                free = "Свободно " + Tally.size(v); pct = Face.used(t, v); time = when; bad = b > 0 || gone; brief = Tally.size(v); state = gone ? "NAS не отвечает" : b == 0 ? "Диски в порядке, до " + o.optInt("hot") + "°" : b == 1 ? o.optString("first") : "Замечаний: " + b; label = gone ? "нет связи" : b > 0 ? Face.notes(b) : "занято";
+                free = Say.t("Свободно {0}", Tally.size(v)); pct = Face.used(t, v); time = when; bad = b > 0 || gone; brief = Tally.size(v); state = gone ? Say.t("NAS не отвечает") : b == 0 ? Say.t("Диски в порядке, до {0}°", o.optInt("hot")) : b == 1 ? o.optString("first") : Say.t("Замечаний: {0}", b); label = gone ? Say.t("нет связи") : b > 0 ? Face.notes(b) : Say.t("занято");
                 if (o.has("vols")) vols = o.optJSONArray("vols"); if (o.has("disks")) disks = o.optJSONArray("disks");
             }
-            if (going != null) { free = going.title; brief = Face.brief(going.title); pct = going.pc; state = going.text.length() > 0 ? going.text : "Начинаем"; label = going.end ? "готово" : going.down ? "скачивание" : "загрузка"; bad = false; }
+            if (going != null) { free = going.title; brief = Face.brief(going.title); pct = going.pc; state = going.text.length() > 0 ? going.text : Say.t("Начинаем"); label = going.end ? Say.t("готово") : going.down ? Say.t("скачивание") : Say.t("загрузка"); bad = false; }
             if (System.currentTimeMillis() - p.getLong("wordAt", 0) < 60000 && p.getString("word", "").length() > 0) time = p.getString("word", "");
             if (!gone) { fans = p.getString("fans:" + id, ""); usb = p.getString("usb:" + id, ""); String u = p.getString("ups:" + id, ""); if (u.length() > 1) { upsBad = u.charAt(0) == '!'; ups = u.substring(1); } } String y = p.getString("copy:" + id, ""); if (y.length() > 1) { copyBad = y.charAt(0) == '!'; copy = y.substring(1); }
-            SharedPreferences b = Backup.prefs(c); if (b.getBoolean("on", false) && id != null && id.equals(b.getString("nas", ""))) { long at = b.getLong("last", 0); shots = b.getString("error", "").length() > 0 ? "Автозагрузка фото остановилась" : at == 0 ? "Автозагрузка фото включена" : "Фото проверены " + (android.text.format.DateUtils.isToday(at) ? "в " + f.format(new Date(at)) : new java.text.SimpleDateFormat("dd.MM", Locale.ROOT).format(new Date(at))) + ", отправлено " + b.getInt("sent", 0); }
+            SharedPreferences b = Backup.prefs(c); if (b.getBoolean("on", false) && id != null && id.equals(b.getString("nas", ""))) { long at = b.getLong("last", 0); shots = b.getString("error", "").length() > 0 ? Say.t("Автозагрузка фото остановилась") : at == 0 ? Say.t("Автозагрузка фото включена") : Say.t("Фото проверены {0}, отправлено {1}", (android.text.format.DateUtils.isToday(at) ? Say.t("в {0}", f.format(new Date(at))) : new java.text.SimpleDateFormat("dd.MM", Locale.ROOT).format(new Date(at))), b.getInt("sent", 0)); }
         }
     }
     private static void show(RemoteViews v, int id, boolean on) { v.setViewVisibility(id, on ? View.VISIBLE : View.GONE); }
@@ -90,7 +90,7 @@ public class StatusWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.w_free, go ? open(c, 3, new Intent().putExtra("tab", "transfers")) : open(c, 27, new Intent().putExtra("goto", "{\"k\":\"space\"}")));
         v.setTextViewText(R.id.w_name, k.name); v.setTextViewText(R.id.w_time, k.time); v.setTextViewText(R.id.w_free, k.free); two(v, R.id.w_state, R.id.w_state2, k.bad, k.state); v.setOnClickPendingIntent(R.id.w_fresh, tell(c, 21, "fresh"));
         if (kind == Face.STRIP && w < 260) { // two cells: no room for whole phrases
-            show(v, R.id.w_fresh, false); if (k.brief != null) v.setTextViewText(R.id.w_free, k.brief); if (k.brief != null && !go) two(v, R.id.w_state, R.id.w_state2, k.bad, k.bad ? k.label : "свободно"); } else show(v, R.id.w_fresh, true);
+            show(v, R.id.w_fresh, false); if (k.brief != null) v.setTextViewText(R.id.w_free, k.brief); if (k.brief != null && !go) two(v, R.id.w_state, R.id.w_state2, k.bad, k.bad ? k.label : Say.t("свободно")); } else show(v, R.id.w_fresh, true);
         if (kind == Face.BIG && go && w < 300) v.setTextViewText(R.id.w_free, k.brief);
         boolean buttons = w >= 300; if (kind == Face.BIG) buttons = big(c, v, k, w, h, full);
         show(v, R.id.w_btns, buttons); if (!buttons) return v; show(v, R.id.w_wake, k.wake); show(v, kind == Face.BIG ? R.id.w_note : R.id.w_up, !k.wake);

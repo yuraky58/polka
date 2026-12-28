@@ -21,7 +21,7 @@ public class Watcher extends Service {
     }
     @Override public int onStartCommand(Intent i, int f, int id) {
         up = true; PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class).putExtra("tab", photos(this) ? "photos" : "nas"), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        try { startForeground(9, TransferService.builder(this, "watching", "Автозагрузка фото", 1).setSmallIcon(R.drawable.ic_note).setContentTitle(!photos(this) ? "Следим за камерами NAS" : Motion.often(this) ? "Автозагрузка фото и камеры" : "Автозагрузка фото включена").setShowWhen(false).setOngoing(true).setContentIntent(open).build()); } catch (RuntimeException e) { up = false; stopSelf(); return START_NOT_STICKY; } // Android does not allow it now; the jobs go on without it
+        try { startForeground(9, TransferService.builder(this, "watching", Say.t("Автозагрузка фото"), 1).setSmallIcon(R.drawable.ic_note).setContentTitle(!photos(this) ? Say.t("Следим за камерами NAS") : Motion.often(this) ? Say.t("Автозагрузка фото и камеры") : Say.t("Автозагрузка фото включена")).setShowWhen(false).setOngoing(true).setContentIntent(open).build()); } catch (RuntimeException e) { up = false; stopSelf(); return START_NOT_STICKY; } // Android does not allow it now; the jobs go on without it
         if (!photos(this) && !Motion.often(this)) { stopForeground(true); stopSelf(); return START_NOT_STICKY; }
         h.removeCallbacks(cams); if (Motion.often(this)) h.postDelayed(cams, 2000);
         if (!photos(this)) { quiet(); return START_STICKY; }

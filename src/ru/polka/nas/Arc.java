@@ -13,13 +13,13 @@ final class Arc {
 
     /** Work of ARC Control on the loader, in words. State: 1 goes on, 2 done, 3 failed, 0 nothing. */
     static int state(JSONObject s) { String a = s.optString("status"); return a.equals("running") ? 1 : a.matches(".*(fail|error).*") ? 3 : a.matches(".*(success|done|finished).*") ? 2 : 0; }
-    static String job(JSONObject s, String kind) { String n = kind.equals("arc") ? "Arc" : kind.equals("arx") ? "Arx" : "загрузчика", j = s.optString("job"); return (j.equals("rebuild") ? "Пересборка " : "Обновление ") + n; }
-    static String step(JSONObject s) { String m = s.optString("message").trim(); return m.length() > 0 ? m : s.optString("step").trim().length() > 0 ? s.optString("step").trim() : "Идёт работа на NAS"; }
+    static String job(JSONObject s, String kind) { String n = kind.equals("arc") ? "Arc" : kind.equals("arx") ? "Arx" : Say.t("загрузчика"), j = s.optString("job"); return (j.equals("rebuild") ? Say.t("Пересборка ") : Say.t("Обновление ")) + n; }
+    static String step(JSONObject s) { String m = s.optString("message").trim(); return m.length() > 0 ? m : s.optString("step").trim().length() > 0 ? s.optString("step").trim() : Say.t("Идёт работа на NAS"); }
     /** Title and text for the end. */
     static String[] end(JSONObject s, String kind) {
-        boolean made = s.optString("job").equals("rebuild"); String n = kind.equals("arc") ? "Arc" : kind.equals("arx") ? "Arx" : "Загрузчик";
-        if (state(s) == 2) return new String[] { n + (made ? " пересобран" : " обновлён"), "Перезагрузите NAS, чтобы изменения заработали" };
-        String e = s.optString("error").trim(); if (e.length() == 0) e = s.optString("message").trim(); return new String[] { n + (made ? " не пересобран" : " не обновлён"), (e.length() > 0 ? e + ". " : "") + "Не перезагружайте NAS, сначала посмотрите журнал" };
+        boolean made = s.optString("job").equals("rebuild"); String n = kind.equals("arc") ? "Arc" : kind.equals("arx") ? "Arx" : Say.t("Загрузчик");
+        if (state(s) == 2) return new String[] { n + (made ? Say.t(" пересобран") : Say.t(" обновлён")), Say.t("Перезагрузите NAS, чтобы изменения заработали") };
+        String e = s.optString("error").trim(); if (e.length() == 0) e = s.optString("message").trim(); return new String[] { n + (made ? Say.t(" не пересобран") : Say.t(" не обновлён")), Say.t("{0}Не перезагружайте NAS, сначала посмотрите журнал", (e.length() > 0 ? e + ". " : "")) };
     }
 
     /** 5.0.9 < 5.0.16, 5.1.0b2 < 5.1.0b10 < 5.1.0. Unknown (empty) is older than anything. */

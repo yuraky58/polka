@@ -18,7 +18,7 @@ final class Cams {
         if (!s.has(CAM)) throw new Syno.ApiError(102, CAM);
         JSONArray l = s.data(CAM, 9, "List", new JSONObject().put("offset", 0).put("limit", -1).put("basic", true).put("streamInfo", true).put("blPrivilege", true).put("privCamType", 1), false).optJSONArray("cameras"), out = new JSONArray();
         for (int i = 0; l != null && i < l.length(); i++) { JSONObject c = l.optJSONObject(i); if (c == null) continue; int id = c.optInt("id", c.optInt("cameraId", -1)); if (id < 0) continue;
-            String n = c.optString("newName").trim(); if (n.length() == 0) n = c.optString("name").trim(); if (n.length() == 0) n = "Камера " + id;
+            String n = c.optString("newName").trim(); if (n.length() == 0) n = c.optString("name").trim(); if (n.length() == 0) n = Say.t("Камера {0}", id);
             // Before version 9 of this API a camera is described by "enabled", since then by a status where 1 is "normal".
             int st = c.has("enabled") || c.has("camStatus") ? c.optBoolean("enabled", true) ? 1 : 7 : c.optInt("status", 1);
             out.put(new JSONObject().put("id", id).put("name", n).put("st", st).put("model", (c.optString("vendor") + " " + c.optString("model")).trim())); }
@@ -69,7 +69,7 @@ final class Cams {
     /** Some versions count in megabytes under the name of bytes. No recording is smaller than a hundred kilobytes. */
     static long size(JSONObject r) { long b = r.optLong("sizeByte", r.optLong("event_size_bytes", r.optLong("eventSize", 0))); return b > 0 && b < 100000 ? b << 20 : b; }
     /** What an entry looks like, for the report: names of the fields and the path with every letter and digit hidden. */
-    static String shape(JSONObject r) { List<String> k = new ArrayList<String>(); for (Iterator<String> i = r.keys(); i.hasNext(); ) k.add(i.next()); Collections.sort(k); return k.toString().replaceAll("[\\[\\],]", "") + ", \u0444\u0430\u0439\u043b " + r.optString("filePath").replaceAll("\\p{L}", "a").replaceAll("\\d", "9"); }
+    static String shape(JSONObject r) { List<String> k = new ArrayList<String>(); for (Iterator<String> i = r.keys(); i.hasNext(); ) k.add(i.next()); Collections.sort(k); return Say.t("{0}, файл {1}", k.toString().replaceAll("[\\[\\],]", ""), r.optString("filePath").replaceAll("\\p{L}", "a").replaceAll("\\d", "9")); }
     /** Continuous or by hand is one thing, what a camera has noticed is another. */
     static final String NOTICED = "2,3,4,7";
     static JSONObject records(Syno s, int cam, long from, long to, TimeZone z) throws IOException, JSONException {
@@ -152,7 +152,7 @@ final class Cams {
             if (left < 0) { late++; lead = (int) Math.min(MOST, Math.max(lead, LEAST) - left + 30); shift += Math.min(-left, MOST) + 30; if (-left > MOST) shift = now + lead - ms; spare = Long.MAX_VALUE; since = now; return now; }
             spare = Math.min(spare, left); if (now - since > 8000) { if (spare > LEAST + 80 && lead > LEAST) { int by = (int) Math.min(10, spare - LEAST); shift -= by; lead = Math.max(LEAST, lead - by); } spare = Long.MAX_VALUE; since = now - 7600; } return due; }
         int late() { return late; } int lead() { return lead; }
-        String about() { return "\u0437\u0430\u043f\u0430\u0441 " + lead + " \u043c\u0441, \u043e\u043f\u043e\u0437\u0434\u0430\u043b\u043e " + late; }
+        String about() { return Say.t("запас {0} мс, опоздало {1}", lead, late); }
     }
     interface Eyes { Eye make(); } static volatile Eyes eyes;
     /** A frame of the decoder in the order JPEG wants, every step-th point of it. small: the video keeps clear of the ends of the scale, a picture does not. */

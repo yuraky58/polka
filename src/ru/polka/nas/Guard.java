@@ -16,8 +16,8 @@ final class Guard {
             if (ip.length() == 0) continue; if (ip.toLowerCase(Locale.ROOT).startsWith("::ffff:")) ip = ip.substring(7);
             if (failed(x, d)) { if (!first) { fails++; from.add(ip); when = t; } continue; }
             if (!entered(d)) continue; long at = Copies.time(t); boolean me = false; for (long o : own) if (Math.abs(o - at) <= 120000) me = true; // the log keeps minutes in some versions
-            if (r.known.add(ip) && !first && !me && !home(ip)) r.say.put("in:" + ip + ":" + t, "Вход с нового адреса " + ip + ", " + who); }
-        if (fails >= 5) r.say.put("fail:" + when, "Неудачных попыток входа: " + fails + ", " + (from.size() == 1 ? "адрес " + from.iterator().next() : "адресов: " + from.size()));
+            if (r.known.add(ip) && !first && !me && !home(ip)) r.say.put("in:" + ip + ":" + t, Say.t("Вход с нового адреса {0}, {1}", ip, who)); }
+        if (fails >= 5) r.say.put("fail:" + when, Say.t("Неудачных попыток входа: {0}, {1}", fails, (from.size() == 1 ? Say.t("адрес {0}", from.iterator().next()) : Say.t("адресов: {0}", from.size()))));
         while (r.known.size() > 500) r.known.remove(r.known.iterator().next()); return r;
     }
     static boolean failed(JSONObject x, String d) { return Pattern.compile("fail|wrong|denied|неуда|не удал|ошиб|невер", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(d).find() || x.optString("level").matches("(?i)warn.*|err.*") && !entered(d); }

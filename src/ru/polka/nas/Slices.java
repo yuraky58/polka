@@ -49,7 +49,7 @@ final class Slices {
         } finally { in.close(); }
         String part = folder + "/" + t.part; long have = size(s, part); t.clear();
         if (have != size) { if (have >= 0) delete(s, part); throw new Unfit(); } // a piece that arrived twice because its answer was lost
-String old = null; if (size(s, to) >= 0) { if (!over) { delete(s, part); return false; } int d = name.lastIndexOf('.'); old = (d > 0 ? name.substring(0, d) : name) + " (прежняя версия " + UUID.randomUUID().toString().substring(0, 4) + ")" + (d > 0 ? name.substring(d) : ""); rename(s, to, old); } // the old file goes only when the new one stands in its place
+String old = null; if (size(s, to) >= 0) { if (!over) { delete(s, part); return false; } int d = name.lastIndexOf('.'); old = Say.t("{0} (прежняя версия {1}){2}", (d > 0 ? name.substring(0, d) : name), UUID.randomUUID().toString().substring(0, 4), (d > 0 ? name.substring(d) : "")); rename(s, to, old); } // the old file goes only when the new one stands in its place
         try { rename(s, part, name); } catch (IOException e) { if (old != null) try { rename(s, folder + "/" + old, name); } catch (IOException x) { } throw e; }
         if (old != null) try { delete(s, folder + "/" + old); } catch (IOException e) { } return true;
     }

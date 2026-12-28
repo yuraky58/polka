@@ -12,16 +12,16 @@ final class Health {
         for (int i = 0; a != null && i < a.length(); i++) {
             JSONObject d = a.optJSONObject(i); if (d == null) continue; String id = d.optString("id"), n = d.optString("name", id);
             String s = d.optString("status"), q = d.optString("smart_status"); int t = d.optInt("temp");
-            if (!GOOD.contains(s)) m.put("disk:" + id + ":" + s, n + ": состояние диска " + s);
-            if (!GOOD.contains(q)) m.put("smart:" + id + ":" + q, n + ": SMART сообщает " + q);
-            if (t >= (("" + id + d.optString("diskType") + n).toLowerCase(Locale.ROOT).matches(".*(nvme|nvc|m\\.?2).*") ? hot + 15 : hot)) m.put("hot:" + id, n + " нагрелся до " + t + " °C");
+            if (!GOOD.contains(s)) m.put("disk:" + id + ":" + s, Say.t("{0}: состояние диска {1}", n, s));
+            if (!GOOD.contains(q)) m.put("smart:" + id + ":" + q, Say.t("{0}: SMART сообщает {1}", n, q));
+            if (t >= (("" + id + d.optString("diskType") + n).toLowerCase(Locale.ROOT).matches(".*(nvme|nvc|m\\.?2).*") ? hot + 15 : hot)) m.put("hot:" + id, Say.t("{0} нагрелся до {1} °C", n, t));
         }
         a = st.optJSONArray("volumes");
         for (int i = 0; a != null && i < a.length(); i++) {
-            JSONObject v = a.optJSONObject(i); if (v == null) continue; String id = v.optString("vol_path", v.optString("id")), n = id.replaceFirst("^/?volume_?", "Том "), s = v.optString("status");
-            if (!GOOD.contains(s)) m.put("vol:" + id + ":" + s, n + ": состояние " + s);
+            JSONObject v = a.optJSONObject(i); if (v == null) continue; String id = v.optString("vol_path", v.optString("id")), n = id.replaceFirst("^/?volume_?", Say.t("Том ")), s = v.optString("status");
+            if (!GOOD.contains(s)) m.put("vol:" + id + ":" + s, Say.t("{0}: состояние {1}", n, s));
             JSONObject z = v.optJSONObject("size"); double t = z == null ? 0 : z.optDouble("total", 0), u = z == null ? 0 : z.optDouble("used", 0);
-            if (t > 0 && u / t > 0.95) m.put("full:" + id, n + " заполнен на " + Math.round(u / t * 100) + " %");
+            if (t > 0 && u / t > 0.95) m.put("full:" + id, Say.t("{0} заполнен на {1} %", n, Math.round(u / t * 100)));
         }
         return m;
     }

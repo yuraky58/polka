@@ -16,7 +16,7 @@ public class TransferService extends Service {
         try { Context.class.getMethod("startForegroundService", Intent.class).invoke(c, new Intent(c, TransferService.class)); }
         catch (Exception e) { /* not allowed from background: the transfer still runs while the app is open */ }
     }
-    static Notification.Builder builder(Context c) { return builder(c, "transfers", "Передачи", 2); }
+    static Notification.Builder builder(Context c) { return builder(c, "transfers", Say.t("Передачи"), 2); }
     static Notification.Builder builder(Context c, String id, String name, int importance) {
         // Channels appeared in API 26, the compile-time SDK here is 23.
         try {

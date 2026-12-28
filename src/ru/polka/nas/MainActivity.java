@@ -231,7 +231,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 return new JSONObject().put("bytes", Thumbs.get(need(), dir, space, a.getString("size"), a.getString("key"), a.getString("id")).length());
             }
             case "verify": check(); return null; // the finger of the owner, without changing anything
-            case "phoneDo": { boolean v = a.getBoolean("video"); Uri u = Pics.media(a.getLong("id"), v); String t = getContentResolver().getType(u); if (t == null) t = v ? "video/*" : "image/*"; Intent i = a.getString("how").equals("share") ? new Intent(Intent.ACTION_SEND).setType(t).putExtra(Intent.EXTRA_STREAM, u) : new Intent(Intent.ACTION_VIEW).setDataAndType(u, t); i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(ClipData.newRawUri("", u)); final Intent go = a.getString("how").equals("share") ? Intent.createChooser(i, null) : i; runOnUiThread(new Runnable() { public void run() { try { startActivity(go); } catch (ActivityNotFoundException e) { emit("noapp", "\"снимок\""); } } }); return null; }
+            case "phoneDo": { boolean v = a.getBoolean("video"); Uri u = Pics.media(a.getLong("id"), v); String t = getContentResolver().getType(u); if (t == null) t = v ? "video/*" : "image/*"; Intent i = a.getString("how").equals("share") ? new Intent(Intent.ACTION_SEND).setType(t).putExtra(Intent.EXTRA_STREAM, u) : new Intent(Intent.ACTION_VIEW).setDataAndType(u, t); i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(ClipData.newRawUri("", u)); final Intent go = a.getString("how").equals("share") ? Intent.createChooser(i, null) : i; runOnUiThread(new Runnable() { public void run() { try { startActivity(go); } catch (ActivityNotFoundException e) { emit("noapp", Say.t("\"снимок\"")); } } }); return null; }
             case "phonePick": { JSONArray l = a.getJSONArray("items"); List<Integer> ids = new ArrayList<Integer>(); for (int i = 0; i < l.length(); i++) add(Pics.media(l.getJSONArray(i).getLong(0), l.getJSONArray(i).getBoolean(1)), ids); return describe(ids); }
             case "lock": { // turned on and off only after the check itself has passed
                 final boolean on = a.getBoolean("on"); check();
@@ -410,14 +410,14 @@ public class MainActivity extends Activity implements Transfers.Listener {
             case "shareText": { final Intent i = Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, a.getString("title")).putExtra(Intent.EXTRA_TEXT, a.getString("text")), null); runOnUiThread(new Runnable() { public void run() { startActivity(i); } }); return null; }
             case "browse": {
                 Uri u = Uri.parse(a.getString("url")); String k = String.valueOf(u.getScheme()).toLowerCase(Locale.ROOT); if (!k.equals("http") && !k.equals("https") && !k.equals("mailto") && !k.equals("tel")) return null;
-                final Intent i = new Intent(k.equals("tel") ? Intent.ACTION_DIAL : k.equals("mailto") ? Intent.ACTION_SENDTO : Intent.ACTION_VIEW, u); runOnUiThread(new Runnable() { public void run() { try { startActivity(i); } catch (ActivityNotFoundException e) { emit("noapp", JSONObject.quote("ссылку")); } } }); return null;
+                final Intent i = new Intent(k.equals("tel") ? Intent.ACTION_DIAL : k.equals("mailto") ? Intent.ACTION_SENDTO : Intent.ACTION_VIEW, u); runOnUiThread(new Runnable() { public void run() { try { startActivity(i); } catch (ActivityNotFoundException e) { emit("noapp", JSONObject.quote(Say.t("ссылку"))); } } }); return null;
             }
             case "noteAttach": {
                 JSONObject src = picked.get(a.getInt("item")); if (src == null) throw new FileNotFoundException(); String mime = src.optString("mime");
                 return need().noteAttach(a.getJSONObject("data"), src.getString("name"), mime.length() > 0 ? mime : "application/octet-stream", bytes(a.getInt("item"), 40 << 20), a.isNull("ref") ? null : a.getString("ref"));
             }
             case "noteOpen": {
-                Transfers.T t = new Transfers.T(); t.kind = a.getString("how"); t.api = need(); t.note = a.getString("note"); t.key = a.getString("file"); t.name = a.getString("name"); t.path = "Заметка"; t.size = a.optLong("size", -1); askNotes(); Transfers.add(this, t); return null;
+                Transfers.T t = new Transfers.T(); t.kind = a.getString("how"); t.api = need(); t.note = a.getString("note"); t.key = a.getString("file"); t.name = a.getString("name"); t.path = Say.t("Заметка"); t.size = a.optLong("size", -1); askNotes(); Transfers.add(this, t); return null;
             }
             case "qbSet": store.qbit(store.currentId(), a.isNull("url") ? null : a.getString("url"), a.optString("user"), a.optString("pass"), a.isNull("pin") ? null : a.getString("pin")); return state();
             case "qb": { Qbit q = store.qbit(store.currentId()); String what = a.getString("m");
@@ -579,7 +579,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
         super.onStart(); Status.front = true; guard(); Stream.back(); Backup.schedule(this); Watcher.keep(this); Backup.auto(getApplicationContext()); secure();
         if (!app().getBoolean("lock", false) || asking || (unlocked && SystemClock.elapsedRealtime() - leftAt < 60000)) return;
         unlocked = false; web.setVisibility(View.INVISIBLE); peek.cover(true); scene.cover(true); askNow = true; if (cover != null) return;
-        android.widget.Button b = new android.widget.Button(this); b.setText("Открыть Polka"); b.setAllCaps(false); b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { unlock(); } });
+        android.widget.Button b = new android.widget.Button(this); b.setText(Say.t("Открыть Polka")); b.setAllCaps(false); b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { unlock(); } });
         cover = b; root.addView(b, new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
     }
     @Override protected void onStop() { super.onStop(); guards.incrementAndGet(); peek.pause(); Status.front = false; if (unlocked) leftAt = SystemClock.elapsedRealtime(); }
@@ -605,7 +605,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
             else if (kind.equals("other")) {
                 // GET_CONTENT with a chooser lists every installed file manager.
                 Intent g = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                i = Intent.createChooser(g, "Чем выбрать файлы");
+                i = Intent.createChooser(g, Say.t("Чем выбрать файлы"));
             } else {
                 i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 if (kind.equals("photos")) i.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { "image/*", "video/*" });
@@ -623,7 +623,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
             pool.execute(new Runnable() { public void run() { page(Uri.fromFile(f), f); } }); return;
         }
         if (code == FREED) { try { emit("freed", res == RESULT_OK ? Free.removed().toString() : "null"); } catch (JSONException e) { } return; }
-        if (code == TREE) { if (res != RESULT_OK || d == null || d.getData() == null) return; final Uri t = d.getData(); try { getContentResolver().takePersistableUriPermission(t, 3); } catch (SecurityException e) { emit("treefail", "null"); return; } pool.execute(new Runnable() { public void run() { String n = "Папка"; try { n = title(DocumentsContract.buildDocumentUriUsingTree(t, DocumentsContract.getTreeDocumentId(t))); } catch (RuntimeException e) { } try { emit("tree", new JSONObject().put("uri", t.toString()).put("name", n).toString()); } catch (JSONException e) { } } }); return; }
+        if (code == TREE) { if (res != RESULT_OK || d == null || d.getData() == null) return; final Uri t = d.getData(); try { getContentResolver().takePersistableUriPermission(t, 3); } catch (SecurityException e) { emit("treefail", "null"); return; } pool.execute(new Runnable() { public void run() { String n = Say.t("Папка"); try { n = title(DocumentsContract.buildDocumentUriUsingTree(t, DocumentsContract.getTreeDocumentId(t))); } catch (RuntimeException e) { } try { emit("tree", new JSONObject().put("uri", t.toString()).put("name", n).toString()); } catch (JSONException e) { } } }); return; }
         if (res != RESULT_OK || d == null) { if (code == FILES || code == FOLDER) emit("picknone", "null"); return; }
         if (code == PAGES) { pool.execute(new Runnable() { public void run() { for (Uri u : uris(d)) if ("content".equals(u.getScheme())) page(u, null); } }); return; }
         emit("picking", "null");
@@ -750,6 +750,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
             if (p.equals("/scan")) return res("image/jpeg", new FileInputStream(new File(OpenProvider.scans(this), new File(u.getQueryParameter("id")).getName())));
             if (p.equals("/flat")) { Bitmap b = flat(u.getQueryParameter("id"), new JSONArray(u.getQueryParameter("c")), u.getQueryParameter("m"), 1100); return res("image/jpeg", new ByteArrayInputStream(jpeg(b, 80))); }
             if (p.equals("/local")) return res("image/jpeg", local(Integer.parseInt(u.getQueryParameter("id"))));
+            if (p.equals("/dict.js") && App.page() != null) return res("text/javascript", new ByteArrayInputStream(App.page().getBytes("UTF-8")));
             String mime = p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "text/javascript" : p.endsWith(".css") ? "text/css" : "font/woff2";
             return res(mime, getAssets().open(p.substring(1)));
         } catch (Exception e) { return none; }

@@ -39,7 +39,7 @@ final class Pics {
                 final Feed g = f = new Feed(Peek.door(e), 2); g.size(); dir.mkdirs(); r = new MediaMetadataRetriever(); Bitmap b = null; final boolean[] cut = { false };
                 try { r.setDataSource(new MediaDataSource() { @Override public int readAt(long at, byte[] to, int off, int len) throws IOException { try { return g.read(at, to, off, len); } catch (IOException x) { cut[0] = true; throw x; } } @Override public long getSize() throws IOException { return g.size(); } @Override public void close() { g.close(); } }); b = still(r, 1000000L); if (b == null) b = still(r, 0); } catch (RuntimeException x) { why = x.getClass().getSimpleName(); }
                 if (b == null && cut[0]) throw new IOException("CLOSED"); // the net, not the film
-                if (b == null) { failed++; if (why.length() == 0) why = "нет кадра"; skip.createNewFile(); skip.setLastModified(System.currentTimeMillis()); throw new IOException("NOT_IMAGE"); }
+                if (b == null) { failed++; if (why.length() == 0) why = Say.t("нет кадра"); skip.createNewFile(); skip.setLastModified(System.currentTimeMillis()); throw new IOException("NOT_IMAGE"); }
                 Thumbs.write(first, new ByteArrayInputStream(jpeg(b, 82))); b.recycle(); made++; } }
             finally { film.release(); if (r != null) try { r.release(); } catch (Exception x) { } if (f != null) f.close(); } }
         for (String z : sizes) { File t = Thumbs.file(s, dir, space, z, key, id); if (t.length() == 0) Thumbs.write(t, new FileInputStream(first)); }

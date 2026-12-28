@@ -65,7 +65,7 @@ final class Pair {
         String mine = free(other(k), low); phone.get(k, tmp); if (!p.is(phone.stat(k))) return; Meta a = nas.put(mine, tmp, p.mtime, false), b = phone.put(mine, tmp, p.mtime, false); if (a == null || b == null) throw new FileNotFoundException(); mark(mine, b, a); r.clash++; r.up++;
         down(k, k, n, p);
     }
-    private String other(String k) { int s = k.lastIndexOf('/'), d = k.lastIndexOf('.'); if (d <= s + 1) d = k.length(); return k.substring(0, d) + " (с телефона " + stamp + ")" + k.substring(d); }
+    private String other(String k) { int s = k.lastIndexOf('/'), d = k.lastIndexOf('.'); if (d <= s + 1) d = k.length(); return Say.t("{0} (с телефона {1}){2}", k.substring(0, d), stamp, k.substring(d)); }
     private static String free(String k, Set<String> low) { int s = k.lastIndexOf('/'), d = k.lastIndexOf('.'); if (d <= s + 1) d = k.length(); String x = k; for (int i = 2; low.contains(x.toLowerCase(Locale.ROOT)); i++) x = k.substring(0, d) + " (" + i + ")" + k.substring(d); low.add(x.toLowerCase(Locale.ROOT)); return x; }
     private boolean same(String k, Meta p, Meta n) throws IOException { if (p.size != n.size) return false; String a = phone.md5(k, tmp), b = nas.md5(k, tmp); return a != null && a.equalsIgnoreCase(b); }
     static String md5(final File f) throws IOException { return String.valueOf(Twin.md5(new Syno.Source() { public InputStream open() throws IOException { return new FileInputStream(f); } }, f.length(), new Syno.Progress() { public void at(long d) { } })); }
