@@ -272,7 +272,7 @@ def settings(s,q,n,m):
         if m=="get": return s.ok(CONF[n])
         if n=="Core.Security.AutoBlock": assert J("enable_expire")==(J("expire_day")>0),q
         for k,o in CONF[n].items():
-            if k=="stuck" or o is None: continue
+            if k=="stuck" or o is None or n=="Core.Region.NTP" and k in("date","hour","minute","second","now","timestamp"): continue
             if k not in q: return s.er(114)
             CONF[n][k]=T(k) if isinstance(o,str) else J(k)
         return s.ok()
@@ -306,7 +306,12 @@ def settings(s,q,n,m):
         if m=="list": return s.ok({"users":[dict(name=x) for x in g]})
         g+=J("add_member"); [g.remove(x) for x in J("remove_member")]; return s.ok()
     if n=="Core.TaskScheduler":
-        if m=="list": return s.ok({"tasks":TASKS})
+        if m=="list": return s.ok({"tasks":TASKS+[dict(id=-1,name=k,type="event_script",enable=v["enable"],owner="root",action="Run",can_run=True,can_edit=True,can_delete=True,next_trigger_time="Boot-up") for k,v in EVT.items()]})
+        if m=="get": return s.ok(TDET[J("id")]) if J("id") in TDET else s.er(4801)
+        if m=="get_history_status_list": return s.ok([dict(exit_code=0,exit_type="normal",start_time="2026-12-28 03:00:01",stop_time="2026-12-28 03:00:02",timestamp="1766880001"),dict(exit_code=127,exit_type="normal",start_time="2026-12-27 03:00:01",timestamp="1766793601")])
+        if m=="get_history_log": return s.er(4800)
+        if m=="delete": TASKS[:]=[t for t in TASKS if t["id"] not in [z["id"] for z in J("tasks")]]; return s.ok()
+        if m in("create","set"): return task_put(s,q,m)
         if m=="set_enable":
             for z in J("status"):
                 t=next(x for x in TASKS if x["id"]==z["id"]); assert z["real_owner"]==t["real_owner"]; t["enable"]=z["enable"]
@@ -509,6 +514,33 @@ PLUG={}
 EXTRA+=["SYNO.Core.ExternalDevice.Storage.USB"]; X6=["SYNO.Docker.Image","SYNO.Docker.Project","SYNO.Foto.Browse.Folder","SYNO.FotoTeam.Browse.Folder"]
 EXTRA+=X6
 VM=[dict(guest_id="g1",guest_name="Windows 11",status="running",vcpu_num=4,vram_size=8192,autorun=2,description="Для банка",storage_name="NAS - Storage 1",vdisks=[dict(vdisk_size=65536)],vnics=[dict(mac="02:11:32:aa:bb:cc",network_name="Default VM Network")]),dict(guest_id="g2",guest_name="Debian",status="shutdown",vcpu_num=2,vram_size=2048,autorun=0,description="")]
+TDET={}; EVT={}; CONFG=dict(enable_output=False,output_path="",type="esynoscheduler"); PWOK=["p&ss=ё"]
+def task_put(s,q,m):
+    J=lambda k:json.loads(q[k]); S=lambda k:J(k) if q[k][:1]=='"' else q[k]
+    if S("owner")=="root" and S("SynoConfirmPWToken" if "SynoConfirmPWToken" in q else "owner")!="tok": return s.er(105)
+    i=J("id") if m=="set" else 100+len(TDET); d=dict(id=i,name=S("name"),owner=S("owner"),real_owner=S("owner"),enable=J("enable"),schedule=J("schedule"),extra=J("extra"),type="script",action="Run: "+J("extra")["script"]); assert isinstance(d["schedule"]["monthly_week"],list) and "version" not in d["schedule"]; TDET[i]=d
+    row=dict(id=i,name=d["name"],action=d["action"],enable=d["enable"],can_run=True,can_delete=True,can_edit=True,next_trigger_time="2026-12-30 03:00",owner=d["owner"],real_owner=d["owner"],type="script")
+    if m=="set": TASKS[:]=[row if t["id"]==i else t for t in TASKS]
+    else: TASKS.append(row)
+    return s.ok({"id":i})
+def sched(s,q,a,m):
+    J=lambda k:json.loads(q[k]); S=lambda k:J(k) if q[k][:1]=='"' else q[k]
+    if a.endswith("PasswordConfirm"): return s.ok({"SynoConfirmPWToken":"tok"}) if S("password") in PWOK else s.er(400)
+    if "TaskScheduler" in a: return task_put(s,q,m) if S("SynoConfirmPWToken")=="tok" else s.er(105)
+    if m=="config_get": return s.ok(CONFG)
+    if m=="config_set": CONFG.update(enable_output=J("enable_output"),output_path=S("output_path")); return s.ok()
+    n=S("task_name")
+    if m in("create","set"):
+        if a.endswith(".Root")!=("0" in J("owner")) or S("SynoConfirmPWToken")!="tok": return s.er(105)
+        EVT[n]=dict(task_name=n,owner=J("owner"),event=S("event"),enable=J("enable"),operation=S("operation"),operation_type="script",depend_on_task="",notify_enable=J("notify_enable"),notify_mail="",notify_if_error=False); return s.ok()
+    if m=="get": return s.ok(EVT[n])
+    if m=="set_enable": EVT[n]["enable"]=J("enable"); return s.ok()
+    if m=="delete": EVT.pop(n); return s.ok()
+    if m=="result_list": return s.ok([dict(result_id=5,event_fire_time="2026-12-28 10:00:00",exit_info=dict(exit_code=0,exit_type="normal"))])
+    if m=="result_get_file": return s.ok({"script_in":"x","script_out":"готово"})
+    ACTS.append((m,n)); return s.ok()
+XS=["SYNO.Core.TaskScheduler.Root","SYNO.Core.EventScheduler","SYNO.Core.EventScheduler.Root","SYNO.Core.User.PasswordConfirm"]; EXTRA+=XS; oldS=extra
+def extra(s,q,a,m): return sched(s,q,a,m) if a in XS else oldS(s,q,a,m)
 X7=["SYNO.Virtualization.API.Guest","SYNO.Virtualization.API.Guest.Action"]; EXTRA+=X7+["SYNO.Virtualization.Guest","SYNO.Core.AppPriv.App","SYNO.Core.AppPriv.Rule"]; old7=extra; VMON=[True]; VMIN=[True]
 APPS=[dict(app_id="SYNO.FTP",name="FTP",grant_type=["local","ldap","domain"],isInternal=True,service_type="service",supportIP=True),dict(app_id="SYNO.SDS.App.FileStation3.Instance",name="File Station",grant_type=["local"],supportIP=False),dict(app_id="SYNO.Desktop",name="DSM",grant_type=["local"],supportIP=True),dict(app_id="SYNO.SDS.DirectoryOnly",name="Directory only",grant_type=["ldap"],supportIP=True)]
 RULES=[dict(entity_type="everyone",entity_name="everyone",app_id="SYNO.FTP",allow_ip=["0.0.0.0"],deny_ip=[]),dict(entity_type="group",entity_name="administrators",app_id="SYNO.Desktop",allow_ip=["0.0.0.0"],deny_ip=[])]
