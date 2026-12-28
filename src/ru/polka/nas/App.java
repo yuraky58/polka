@@ -10,7 +10,7 @@ import org.json.*;
 /** Comes before every screen, widget and service, so the language is known to all of them. */
 public final class App extends Application {
     private static volatile String page;
-    @Override protected void attachBaseContext(Context c) { super.attachBaseContext(c); speak(c); }
+    @Override protected void attachBaseContext(Context c) { super.attachBaseContext(c); System.setProperty("http.maxConnections", "12"); /* open connections kept for reuse: six previews at a time and the rest; five by default, and every other one would begin with a new handshake */ speak(c); }
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); String was = Say.lang(); speak(getBaseContext()); if (!was.equals(Say.lang())) StatusWidget.respeak(this); }
     static String saved(Context c) { return c.getSharedPreferences("lang", MODE_PRIVATE).getString("is", ""); }
     static List<String> have(Context c) { List<String> l = new ArrayList<String>(); try { for (String f : c.getAssets().list("lang")) if (f.matches("[a-z]{2}\\.json")) l.add(f.substring(0, 2)); } catch (IOException e) { } return l; }
