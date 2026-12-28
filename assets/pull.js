@@ -3,7 +3,7 @@
 const PULL = 72;
 function pullJob(box) {
   if (S.sel || F.sel || Q.sel || S.up || S.q != null || F.q != null || $('.sh') || document.activeElement && document.activeElement.isContentEditable) return null;
-  const pg_ = box.closest('.spage'); if (pg_) { const b = pg_.querySelector(_t('.top [aria-label="Обновить"]')), p = layers.find(l => l.el === pg_); return b && p && !p.el.querySelector('.savebar:not([hidden])') ? async () => { b.click(); for (let i = 0; p.wait && i < 150; i++) await wait(100); } : null; }
+  const pg_ = box.closest('.spage'); if (pg_) { const b = pg_.querySelector(_t('.top [aria-label="Обновить"]')), p = layers.find(l => l.el === pg_); return b && p && !p.el.querySelector('.savebar:not([hidden])') ? async () => { p.pulled = true; b.click(); p.pulled = false; for (let i = 0; p.wait && i < 150; i++) await wait(100); } : null; }
   if (box.id !== 'list' || layers.length && !D.wide) return null;
   return { files: () => reload(), nas: () => { newsNow(); N.hand = true; return nasLoad(); }, photos: F.view === 'map' && !F.open ? null : () => photosReload(), notes: () => notesLoad() }[S.tab] || null;
 }
@@ -12,8 +12,8 @@ function pullJob(box) {
   document.addEventListener('scroll', e => { const b = e.target; if (b.classList && b.classList.contains('scroll')) b.classList.toggle('past_top', b.scrollTop > 0); }, { passive: true, capture: true });
   document.addEventListener('visibilitychange', () => { drop(); busy = false; gone(); });
   let box, job, x = 0, y = 0, d = 0, on = false, busy = false, el = null, far = false;
-  const place = (v, spin) => { if (!el) { el = h('div', { className: 'pull', 'aria-hidden': 'true' }, ic('redo')); document.body.append(el); } el.style.transform = 'translate(-50%,' + Math.round(v) + 'px)'; el.style.opacity = String(Math.min(1, v / 40)); el.classList.toggle('go', !!spin); el.classList.toggle('ok', v >= PULL * .75); el.firstChild.style.transform = spin ? '' : 'rotate(' + Math.round(v * 3) + 'deg)'; };
-  const drop = () => { document.removeEventListener('touchmove', move); box = job = null; on = far = false; d = 0; }, gone = () => { if (el) { el.remove(); el = null; } };
+  const place = (v, spin) => { if (!el) { el = h('div', { className: 'pull', 'aria-hidden': 'true' }, ic('redo')); document.body.append(el); } document.body.classList.toggle('pulling', !!spin); el.style.transform = 'translate(-50%,' + Math.round(v) + 'px)'; el.style.opacity = String(Math.min(1, v / 40)); el.classList.toggle('go', !!spin); el.classList.toggle('ok', v >= PULL * .75); el.firstChild.style.transform = spin ? '' : 'rotate(' + Math.round(v * 3) + 'deg)'; };
+  const drop = () => { document.removeEventListener('touchmove', move); box = job = null; on = far = false; d = 0; }, gone = () => { document.body.classList.remove('pulling'); if (el) { el.remove(); el = null; } };
   function move(e) {
     if (e.touches.length !== 1) { drop(); return gone(); } const t = e.touches[0], dx = t.clientX - x, dy = t.clientY - y;
     if (!on && held) return drop(); // a long press has already begun something else

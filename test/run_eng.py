@@ -2,7 +2,7 @@
 import re
 src=open('test/run_six.py',encoding='utf-8').read(); exec(compile(src[:src.index('\ndef go(pg')+1],'run_six.py','exec'))
 EN=json.load(open('assets/lang/en.json',encoding='utf-8')); OWN=[re.compile('^'+re.sub(r'\\\{\d+\\\}','(.*)',re.escape(f.strip()))+'$',re.S) for k in EN for f in k.split('@@')[0].split('|') if re.search('[а-яё]{3}',re.sub(r'\{\d+\}','',f))]
-PAGES="settings langSheet lookSheet barSheet speedSheet liveSheet addrSheet watchSheet tilesSheet docsSheet aboutSheet backupSheet offlineSheet pairsPage freePage contactsPage cmdsPage loginsPage dupPage linksPage trashPage pastPage pkgPage copiesPage firewallPage arcPage arcAddons arcCopies arcBoots arcCpu arcFans arcHealth arcPerm dockPage camsPage vmPage procPage loadsPage newNote uploadSheet finder dsmHome about power nasSheet rssPage banPage webdavPage".split()
+PAGES="settings langSheet lookSheet arrangeSheet speedSheet liveSheet addrSheet watchSheet tilesSheet docsSheet aboutSheet backupSheet offlineSheet pairsPage freePage contactsPage cmdsPage loginsPage dupPage linksPage trashPage pastPage pkgPage copiesPage firewallPage arcPage arcAddons arcCopies arcBoots arcCpu arcFans arcHealth arcPerm dockPage camsPage vmPage procPage loadsPage newNote uploadSheet finder dsmHome about power nasSheet rssPage banPage webdavPage".split()
 def go(pg,ck,W,T,B,D,back,ev,shot,errs):
     E=pg.evaluate; S=lambda n:pg.screenshot(path=f"/tmp/s/{n}.png"); left={}; wide={}
     AP["lang"]={"is":"","have":["en"]}; pg.context.route("https://polka.local/dict.js",lambda r:r.fulfill(body="const LANG = 'en', DICT = "+json.dumps(EN,ensure_ascii=False)+";",content_type="text/javascript")); pg.goto("https://polka.local/index.html"); pg.locator(".lrow").first.wait_for()

@@ -27,7 +27,7 @@ Pictures go to the NAS right after you take them. Timeline, albums, people, memo
 
 ## Any screen
 
-Phone, tablet, foldable, landscape. A wide screen has the list on the left and the preview on the right. The bottom bar can be customized: press and hold it.
+Phone, tablet, foldable, landscape. A wide screen has the list on the left and the preview on the right. Drag the buttons of the bottom bar and the NAS tab wherever you like: press and hold any of them.
 
 <img src="docs/en/4-screens.jpg" alt="Phone, foldable and a phone in landscape" width="100%">
 
@@ -78,7 +78,7 @@ SHA-256 fingerprint of the official build’s signing certificate:
 EB:10:03:19:7C:2D:7A:FD:65:4C:EF:E5:78:D1:3C:52:52:67:BA:EF:28:09:A0:A6:21:C3:F3:A8:D5:B3:D6:D4
 ```
 
-To check: `apksigner verify --print-certs Polka-8.27.apk`
+To check: `apksigner verify --print-certs Polka-8.28.apk`
 
 </details>
 
