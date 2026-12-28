@@ -2333,7 +2333,7 @@
 "При выключении": "At shutdown",
 "При выключении NAS": "When the NAS shuts down",
 "При выходе это выключилось. Включите, если нужно:": "This was turned off when you signed out. Turn on what you need:",
-"При запуске, по кнопке «Обновить» и раз в день в фоне Polka узнаёт на GitHub номер последней версии. О вас и о NAS ничего не отправляется, но, как любому сайту, GitHub виден ваш IP.": "At startup, by the Refresh button and once a day in the background Polka asks GitHub for the latest version number. Nothing about you or the NAS is sent, but GitHub sees your IP, as any website does.",
+"При запуске, при обновлении экрана NAS и раз в день в фоне Polka узнаёт на GitHub номер последней версии. О вас и о NAS ничего не отправляется, но, как любому сайту, GitHub виден ваш IP.": "At startup, when the NAS screen is refreshed and once a day in the background Polka asks GitHub for the latest version number. Nothing about you or the NAS is sent, but GitHub sees your IP, as any website does.",
 "При сбросе": "On reset",
 "При таком темпе место закончится ": "At this pace the space will run out ",
 "При хорошей связи оригинал, при плохой качество снижается само.": "The original on a good connection, lower quality by itself on a bad one.",

@@ -29,7 +29,7 @@ const tongue = l => TONGUE[l] || l, langLabel = LANG === 'en' ? 'Language' : _t(
 function langSheet() { const v = S.app.lang || { is: '', have: [] }; sheet(s => s.set(h('h2', null, langLabel), h('div', { role: 'radiogroup', 'aria-label': langLabel }, ['', 'ru', ...v.have].map(l => { const on = v.is === l; return h('button', { className: 'opt pick1', role: 'radio', 'aria-checked': String(on), lang: l || LANG, on: { click: () => { s.close(); if (!on) native('lang', { is: l }).catch(e => toast(err(e))); } } }, h('span', null, l ? tongue(l) : _t('Как в системе')), on && ic('check')); })))); }
 
 /* ---- a new version of Polka ---- */
-const NEWSWHY = _t('При запуске, по кнопке «Обновить» и раз в день в фоне Polka узнаёт на GitHub номер последней версии. О вас и о NAS ничего не отправляется, но, как любому сайту, GitHub виден ваш IP.');
+const NEWSWHY = _t('При запуске, при обновлении экрана NAS и раз в день в фоне Polka узнаёт на GitHub номер последней версии. О вас и о NAS ничего не отправляется, но, как любому сайту, GitHub виден ваш IP.');
 let newsDone = false, newsHid = 0;
 /* The button of the NAS page: the same question, but at once. What was put off with "later" is shown again. */
 function newsNow() { const v = S.news; if (!v || !v.on) return; native('newsLook', { gap: 1 }).then(n => { S.news = n; if (n.last && mem.get('newsTold', '') === n.last.ver) mem.set('newsTold', ''); if (n.last && S.tab === 'nas' && !S.up && !layers.length) draw(); }).catch(() => {}); }
