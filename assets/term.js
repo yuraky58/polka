@@ -85,10 +85,13 @@ function arcLines(x) { const v = nVals(x), l = [v['%NOTIFICATION%'], v['%SUBJECT
 /* Without a text: what is known of the key, or the key as words, and the values that say something. */
 function plainNote(x) { const key = String(x.title || ''), v = nVals(x), own = NOWN.find(([r]) => r.test(key)), name = nClean(v['%TASK_NAME%'] || v['%NAME%'] || ''), seen = [name], vals = own ? [] : Object.keys(v).filter(k => /^%[A-Z0-9_]+%$/.test(k) && !/LINK|HOST|URL|DATE|TIME|SN|%_/.test(k)).map(k => nClean(v[k])).filter(s => s && s.length < 80 && !/^%|^\w+:\w+:/.test(s) && !seen.includes(s) && seen.push(s)).slice(0, 3); if (!own && !/^[A-Za-z][\w.:-]*$/.test(key)) return '';
   const word = own ? own[1] : key.replace(/^.*:/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_.-]+/g, ' ').toLowerCase().replace(/^./, c => c.toUpperCase()); return [word, [name, ...vals].filter(Boolean).join(', ')].filter(Boolean).join(': '); }
+/* A value may itself be the key of a text of DSM, which a phone does not have. Those of the package centre are known; any other is left out rather than shown as it is. */
+const NPKG = { install: _t('Не удалось установить пакет.'), upgrade: _t('Не удалось обновить пакет.'), uninstall: _t('Не удалось удалить пакет.'), start: _t('Не удалось запустить пакет.'), stop: _t('Не удалось остановить пакет.') };
+const unkey = s => s.replace(/(^|[\s>"«(])([a-z][a-z0-9]*(?:_[a-z0-9]+)*(?::[a-z0-9_]+){1,2})(?=$|[\s<"».,)])[.:]?/g, (m, a, k) => { if (NWORD[k]) return a + NWORD[k]; const f = k.match(/^pkgmgr:.*fail.*?_(install|upgrade|uninstall|start|stop)/); return f ? a + NPKG[f[1]] : /_/.test(k) ? a : m; });
 function noticeText(x, tables) {
   const key = String(x.title || ''), tpl = tables.map(t => t[key]).find(Boolean); let v = {}; try { v = JSON.parse((x.msg || [])[0]) || {}; } catch (e) {} if (typeof v !== 'object') v = {};
   const word = (s, deep) => String(s).replace(/%([A-Za-z0-9_]+)%/g, (m, k) => /LINK/.test(k) ? '' : v[m] == null ? deep ? NWORD[m] || '' : '' : deep ? NWORD[v[m]] || String(v[m]) : word(v[m], true));
-  const raw = tpl && tpl.msg ? word(tpl.msg) : (x.msg || []).filter(s => typeof s === 'string' && !/^\s*[{[]/.test(s)).join(' ') || plainNote(x) || key; // a script may notify with plain words
+  const raw = tpl && tpl.msg ? unkey(word(tpl.msg)) : (x.msg || []).filter(s => typeof s === 'string' && !/^\s*[{[]/.test(s)).join(' ') || plainNote(x) || key; // a script may notify with plain words
   return (new DOMParser().parseFromString(raw, 'text/html').body.textContent || key).replace(/\s+/g, ' ').trim();
 }
 /* The texts lie in a table for every package, dozens of them, so those that were needed once are kept, and those that no table has are not looked for again for a day. */
