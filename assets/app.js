@@ -146,6 +146,20 @@ const pageOf = e => { const s = e && e.closest && e.closest('.shade'); if (s) re
 function shut(k) { while (layers.length > k) { const l = layers[layers.length - 1]; l.close(); if (layers.includes(l)) return false; } return true; }
 function dock(api) { if (D.wide) shut((from ? layers.indexOf(from) : -1) + 1); layers.push(api); }
 const closeAll = () => shut(0);
+/* Rows of a sheet to be dragged by the handles; the arrow keys do the same. face(x): what a row holds, keep(l): the new order. */
+function dragList(s, face, name, keep) {
+  const box = h('div', { className: 'cord' }), of = new Map(), rows = () => [...box.children];
+  const names = () => rows().forEach((r, i, l) => r.lastChild.setAttribute('aria-label', _t`Переместить: ${name(of.get(r))}, место ${i + 1} из ${l.length}`)), done = () => keep(rows().map(r => of.get(r)));
+  const line = c => { const grab = h('button', { className: 'grab' }, ic('drag')), r = h('div', { className: 'cor' }, face(c), grab); of.set(r, c); let y = null, was = null;
+    const slide = to => { let d = to - y, n; while ((n = r.nextElementSibling) && d > n.offsetHeight / 2) { r.before(n); y += n.offsetHeight; d = to - y; } while ((n = r.previousElementSibling) && d < -n.offsetHeight / 2) { r.after(n); y -= n.offsetHeight; d = to - y; } r.style.transform = 'translateY(' + d + 'px)'; };
+    const drop = e => { if (y == null) return; y = null; r.classList.remove('held'); r.style.transform = ''; if (e.type === 'pointercancel') { box.replaceChildren(...was); return names(); } if (rows().some((x, i) => x !== was[i])) done(); };
+    grab.addEventListener('pointerdown', e => { if (y != null || e.button) return; e.preventDefault(); y = e.clientY; was = rows(); grab.setPointerCapture(e.pointerId); r.classList.add('held'); });
+    grab.addEventListener('pointermove', e => { if (y == null) return; const b = s.box.getBoundingClientRect(), t = s.box.scrollTop; s.box.scrollTop += e.clientY > b.bottom - 50 ? 12 : e.clientY < b.top + 50 ? -12 : 0; y -= s.box.scrollTop - t; slide(e.clientY); });
+    grab.addEventListener('pointerup', drop); grab.addEventListener('pointercancel', drop);
+    grab.addEventListener('keydown', e => { const n = e.key === 'ArrowUp' ? r.previousElementSibling : e.key === 'ArrowDown' ? r.nextElementSibling : null; if (!n) return; e.preventDefault(); if (e.key === 'ArrowUp') r.after(n); else r.before(n); done(); const g = rows().find(x => of.get(x) === c); if (g) g.lastChild.focus(); });
+    return r; };
+  return { box, set(l) { of.clear(); box.replaceChildren(...l.map(line)); names(); } };
+}
 function sheet(build, onclose) {
   const box = h('div', { className: 'sh', role: 'dialog', 'aria-modal': 'true' }), body = h('div', { className: 'shb' }), grip = h('div', { className: 'grip', 'aria-hidden': 'true' }); box.append(grip, body);
   const shade = h('div', { _from: null, className: 'shade', on: { click: e => { if (e.target === shade) api.close(); } } }, box);

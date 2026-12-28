@@ -41,22 +41,11 @@ function camsPage() {
     setTimeout(() => camRound(sh, () => layers[layers.length - 1] === p, 4000));
     return [grid, h('div', { className: 'fgroup' }, ord, opt('bell', _t('Уведомления о движении'), S.watch.on && S.watch.cams ? _t('Включены') : _t('Выключены'), camBell))]; });
 }
-/* A list to be dragged by the handles; the arrow keys do the same. */
 function camOrder(all, done) {
-  sheet(s => { let l = all; const box = h('div', { className: 'cord' }), of = new Map(), rows = () => [...box.children];
-    const names = () => rows().forEach((r, i) => r.lastChild.setAttribute('aria-label', _t`Переместить: ${of.get(r).name}, место ${i + 1} из ${l.length}`));
-    const keep = () => { l = rows().map(r => of.get(r)); camPut(l, all); done(); show(); };
-    const line = c => { const grab = h('button', { className: 'grab' }, ic('drag')), r = h('div', { className: 'cor' }, h('span', null, c.name, camIdle(c) && h('small', null, camOk(c) ? _t('нет картинки') : camSay(c))), grab); of.set(r, c); let y = null, was = null;
-      const slide = to => { let d = to - y, n; while ((n = r.nextElementSibling) && d > n.offsetHeight / 2) { r.before(n); y += n.offsetHeight; d = to - y; } while ((n = r.previousElementSibling) && d < -n.offsetHeight / 2) { r.after(n); y -= n.offsetHeight; d = to - y; } r.style.transform = 'translateY(' + d + 'px)'; };
-      const drop = e => { if (y == null) return; y = null; r.classList.remove('held'); r.style.transform = ''; if (e.type === 'pointercancel') { box.replaceChildren(...was); return names(); } if (rows().some((x, i) => x !== was[i])) keep(); };
-      grab.addEventListener('pointerdown', e => { if (y != null || e.button) return; e.preventDefault(); y = e.clientY; was = rows(); grab.setPointerCapture(e.pointerId); r.classList.add('held'); });
-      grab.addEventListener('pointermove', e => { if (y == null) return; const b = s.box.getBoundingClientRect(), t = s.box.scrollTop; s.box.scrollTop += e.clientY > b.bottom - 50 ? 12 : e.clientY < b.top + 50 ? -12 : 0; y -= s.box.scrollTop - t; slide(e.clientY); });
-      grab.addEventListener('pointerup', drop); grab.addEventListener('pointercancel', drop);
-      grab.addEventListener('keydown', e => { const n = e.key === 'ArrowUp' ? r.previousElementSibling : e.key === 'ArrowDown' ? r.nextElementSibling : null; if (!n) return; e.preventDefault(); if (e.key === 'ArrowUp') r.after(n); else r.before(n); keep(); const g = rows().find(x => of.get(x) === c); if (g) g.lastChild.focus(); });
-      return r; };
-    const show = () => { l = camSort(all); of.clear(); box.replaceChildren(...l.map(line)); names(); low.querySelector('input').checked = camLow(); };
+  sheet(s => { const g = dragList(s, c => [h('span', null, c.name, camIdle(c) && h('small', null, camOk(c) ? _t('нет картинки') : camSay(c)))], c => c.name, l => { camPut(l, all); done(); show(); });
+    const show = () => { g.set(camSort(all)); low.querySelector('input').checked = camLow(); };
     const low = field(_t('Неработающие внизу'), _t('Выключенные, без связи и без картинки'), 'b', camLow(), v => { mem.set(camMem('camlow'), v); done(); show(); });
-    show(); s.set(h('h2', null, _t('Порядок камер')), h('p', null, _t('Потяните камеру за значок справа.')), low, box, h('button', { className: 'btn go wide', on: { click: () => s.close() } }, _t('Готово'))); });
+    show(); s.set(h('h2', null, _t('Порядок камер')), h('p', null, _t('Потяните камеру за значок справа.')), low, g.box, h('button', { className: 'btn go wide', on: { click: () => s.close() } }, _t('Готово'))); });
 }
 /* ---- when something moves ---- */
 function camBell() {
