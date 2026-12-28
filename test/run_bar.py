@@ -43,7 +43,7 @@ def go(pg,ck,W,T,B,D,back,ev,shot,errs):
     def fits(w):
         bad=[]
         for sk in E("Object.keys(SKINS)"):
-            for i in range(0,20,4): bad+=E("""([k,i])=>{mem.set('skin',k);theme();mem.set('bar',Object.keys(SLOT).slice(i,i+4));draw();return [...document.querySelectorAll('.caps button')].filter(b=>b.scrollWidth>b.clientWidth+1).map(b=>k+' '+b.dataset.t+' '+b.scrollWidth+'>'+b.clientWidth)}""",[sk,i])
+            for i in range(0,20,4): bad+=E("""([k,i])=>{mem.set('skin',k);theme();mem.set('bar',Object.keys(SLOT).slice(i,i+4));draw();return [...document.querySelectorAll('.caps button')].filter(b=>b.scrollWidth>b.clientWidth+1||[...b.querySelectorAll('span')].some(s=>s.getBoundingClientRect().width>b.clientWidth+1)).map(b=>k+' '+b.dataset.t+' '+b.scrollWidth+'>'+b.clientWidth)}""",[sk,i])
         ck(not bad,"every name fits at 360, %s: %s"%(w,bad))
     fits("Russian"); pg.context.route("https://polka.local/dict.js",lambda r:r.fulfill(body="const LANG = 'en', DICT = "+EN+";",content_type="text/javascript")); pg.goto("https://polka.local/index.html"); W(700); pg.locator(".tabs").count() or E("native('login',{url:'https://192.168.1.10:5001',user:'yura',pass:'p&ss=ё',otp:'',remember:true,pin:'x'}).then(s=>{setState(s);enter()})"); pg.locator(".tabs").wait_for(); fits("English"); ck(not errs,"no script errors %s"%errs[:2])
 main(go)

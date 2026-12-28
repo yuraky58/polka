@@ -3,13 +3,12 @@
    Every button has one place: on the bar, on the NAS tab, or put away. So nothing is shown twice, and what leaves one place turns up in another.
    bar: chosen for the bar, grid: the order on the NAS tab, gone: put away. Until something is moved they are not written, and all is as before. */
 const GRIDWAS = ['term', 'conts', 'procs', 'pkgs', 'loads', 'shares', 'tasks', 'conn', 'log', 'arc', 'space', 'past', 'cmds', 'said', 'info', 'power'];
-const GNAME = { conts: _t('Контейнеры'), said: _t('Уведомления'), info: _t('О системе') };
 const listOf = k => { const l = mem.get(k, null); return Array.isArray(l) ? [...new Set(l)].filter(x => SLOT[x]) : null; };
 const gridKeys = () => {
   const saved = listOf('grid'), off = listOf('gone') || [], on = barNow(), l = saved || GRIDWAS.filter(k => !(skin().skip || []).includes(k));
   const lost = [...Object.keys(TABS).filter(k => k !== 'nas'), ...barKeys()].filter(k => !l.includes(k)); // tabs and what waits for a wide screen
   return [...new Set([...lost, ...l, ...(saved ? GRIDWAS : [])])].filter(k => !on.includes(k) && !off.includes(k)); };
-const slotName = (k, bar) => k === 'arc' ? KNAME[arcKind()] || 'ARC' : !bar && GNAME[k] || SLOT[k][1], slotGo = k => TABS[k] ? () => tab(k) : SLOT[k][3];
+const slotName = k => k === 'arc' ? KNAME[arcKind()] || 'ARC' : SLOT[k][1], slotGo = k => TABS[k] ? () => tab(k) : SLOT[k][3];
 /* The colour goes with the button, not with the place. */
 const hueOf = k => { const n = Object.keys(SLOT).indexOf(k); return n % 5 ? 'c' + n % 5 : 'c0'; };
 const gridBtn = k => { const t = slotName(k), hot = k === 'term' || k === 'said' && S.watch.on; return h('button', { className: hueOf(k) + (hot ? ' hi' : ''), [TABS[k] ? 'data-off' : 'data-g']: k, on: { click: slotGo(k) } }, ic(SLOT[k][0]), t.length > 9 ? h('span', { className: 'long8' }, t) : t); };
@@ -32,7 +31,7 @@ function arrangeSheet() {
     const tap = k => { if (drag) return; if (!pick) pick = k; else if (pick === k) pick = ''; else { const z = Object.keys(now).find(z => now[z].includes(k)); return put(z, now[z].indexOf(k)); } show(); };
     function show() {
       const was = new Map([...tiles].filter(([, t]) => t.isConnected).map(([k, t]) => [k, t.getBoundingClientRect()]));
-      for (const z in ZN) box[z].replaceChildren(...(z === 'bar' ? [h('div', { className: 'art nas0', 'aria-hidden': 'true' }, ic('nas'), h('span', null, 'NAS'))] : []), ...now[z].map((k, i) => { const t = tile(k), n = slotName(k, z === 'bar'); t.lastChild.textContent = n; t.lastChild.className = n.length > 9 ? 'long8' : ''; t.classList.toggle('on', pick === k); t.classList.toggle('lift', !!drag && drag.k === k); t.setAttribute('aria-pressed', String(pick === k)); t.setAttribute('aria-label', _t`${SLOT[k][2]}, ${ZN[z]}, место ${i + 1}`); return t; }),
+      for (const z in ZN) box[z].replaceChildren(...(z === 'bar' ? [h('div', { className: 'art nas0', 'aria-hidden': 'true' }, ic('nas'), h('span', null, 'NAS'))] : []), ...now[z].map((k, i) => { const t = tile(k), n = slotName(k); t.lastChild.textContent = n; t.lastChild.className = n.length > 9 ? 'long8' : ''; t.classList.toggle('on', pick === k); t.classList.toggle('lift', !!drag && drag.k === k); t.setAttribute('aria-pressed', String(pick === k)); t.setAttribute('aria-label', _t`${SLOT[k][2]}, ${ZN[z]}, место ${i + 1}`); return t; }),
         ...(z === 'bar' ? Array.from({ length: Math.max(0, D.wide ? Math.min(1, max - now.bar.length) : max - now.bar.length) }, () => h('div', { className: 'art hole', 'aria-hidden': 'true' }, h('i'), h('span', null, '\u00a0'))) : now[z].length ? [] : [h('p', null, _t('Перетащите сюда'))]));
       back.style.display = mem.get('bar', null) || mem.get('grid', null) ? '' : 'none';
       if (!matchMedia('(prefers-reduced-motion:reduce)').matches) for (const [k, r] of was) { const t = tiles.get(k), n = t.getBoundingClientRect(), dx = r.left - n.left, dy = r.top - n.top; if ((dx || dy) && t.isConnected && !(drag && drag.k === k)) t.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
