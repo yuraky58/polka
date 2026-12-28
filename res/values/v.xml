@@ -1,11 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app">Polka</string>
-    <string name="widget">NAS: место и диски</string>
-    <string name="widget_mini">NAS: кольцо</string>
-    <string name="widget_strip">NAS: строка</string>
-    <string name="widget_full">NAS: подробно</string>
-    <string name="share_to">Загрузить на NAS</string>
+    <string name="widget">NAS: space and disks</string>
+    <string name="widget_mini">NAS: ring</string>
+    <string name="widget_strip">NAS: strip</string>
+    <string name="widget_full">NAS: in detail</string>
+    <string name="share_to">Upload to the NAS</string>
+    <string name="w_x_used">used</string>
+    <string name="w_fresh">Refresh</string>
+    <string name="w_x_free">6.8 TB free</string>
+    <string name="w_x_ok">Disks are healthy, up to 41°</string>
+    <string name="w_photos">Photos</string>
+    <string name="w_up">Upload</string>
+    <string name="t_wake">Wake the NAS</string>
+    <string name="w_x_vol">Volume 1</string>
+    <string name="w_x_size">6.2 TB</string>
+    <string name="w_files">Files</string>
+    <string name="w_note">Notes</string>
+    <string name="w_wake">Wake</string>
+    <string name="t_copy">NAS backup</string>
+    <string name="t_cmd">NAS command</string>
     <color name="ground">#14171F</color>
     <style name="App" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowNoTitle">true</item>

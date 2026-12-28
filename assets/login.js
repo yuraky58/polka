@@ -1,6 +1,7 @@
 'use strict';
 /* The way in: first which NAS, then who. The picture of the NAS is ours, its lamps tell whether the address answers. */
 const NASPIC = n => '<svg viewBox="0 0 230 176" aria-hidden="true"><rect class="nb" x="8" y="12" width="214" height="150" rx="' + (n > 2 ? 20 : 26) + '"/>' + Array.from({ length: n }, (_, i) => { const w = n > 2 ? 38 : 76, x = 26 + i * (w + (n > 2 ? 8 : 22)); return '<rect class="nd" x="' + x + '" y="34" width="' + w + '" height="96" rx="' + (n > 2 ? 7 : 12) + '"/><circle class="nl" cx="' + (x + w / 2) + '" cy="' + (n > 2 ? 47 : 54) + '" r="' + (n > 2 ? 3 : 8) + '"/>' + (n > 2 ? '<rect class="ng" x="' + (x + w / 2 - 9) + '" y="110" width="18" height="4" rx="2"/>' : ''); }).join('') + '<rect class="nl" x="26" y="142" width="' + (n > 2 ? 178 : 174) + '" height="' + (n > 2 ? 5 : 9) + '" rx="3"/></svg>';
+const langBtn = () => { const b = ib('globe', langLabel, langSheet); b.classList.add('lng'); return b; };
 const nasPic = (n, st) => { const e = h('span', { className: 'npic' + (n > 2 ? ' big' : ''), 'data-st': st || '' }); e.innerHTML = NASPIC(n); return e; };
 const bareUrl = u => String(u || '').replace(/^https?:\/\//, ''), hostOf = u => bareUrl(u).replace(/:\d+$/, '').toLowerCase();
 /* A name like xn--80ak6aa92e.xn--p1ai as people write it (RFC 3492). Only for showing: the browser turns it back by itself. */
@@ -38,7 +39,7 @@ function drawPick(add) {
       !LG.busy && h('button', { type: 'button', className: 'btn lfind', on: { click: look } }, LG.found ? _t('Искать ещё раз') : _t('Найти NAS в этой сети'))].flat().filter(Boolean)); };
   const look = async () => { if (LG.busy) return; LG.busy = true; if (here()) show(); let l = []; try { l = await native('scan'); } catch (e) {} LG.busy = false; LG.found = l; if (LG.show) LG.show(); };
   LG.show = () => { if (here()) show(); };
-  $('#app').replaceChildren(h('div', { className: 'login pick' }, h('div', { className: 'lhead' }, inside && ib('back', _t('Назад'), loginBack), !own.length && !add && nasPic(4, ''), h('h1', null, add ? _t('Добавить NAS') : own.length ? _t('Выберите NAS') : 'Polka'), !own.length && !add && h('p', null, _t('Файлы, фото и сам NAS в одном приложении'))),
+  $('#app').replaceChildren(h('div', { className: 'login pick' }, h('div', { className: 'lhead' }, inside && ib('back', _t('Назад'), loginBack), langBtn(), !own.length && !add && nasPic(4, ''), h('h1', null, add ? _t('Добавить NAS') : own.length ? _t('Выберите NAS') : 'Polka'), !own.length && !add && h('p', null, _t('Файлы, фото и сам NAS в одном приложении'))),
     h('div', { className: 'lbody' }, upNote(), host), h('div', { className: 'lfoot' }, h('button', { type: 'button', className: 'btn wide', on: { click: () => form({ url: '' }) } }, _t('Ввести адрес или QuickConnect')))));
   show(); if (!own.length) look();
 }
@@ -63,7 +64,7 @@ function drawLogin(msg, st) {
       say(err(e)); if (['timeout', 'refused', 'net'].includes(s)) { pic.dataset.st = 'off'; cap.textContent = _t('NAS не отвечает'); } } };
   loginBack = () => drawPick(st.add); shown = '';
   const see = i => h('button', { type: 'button', className: 'ib', 'aria-label': _t('Показать введённое'), 'aria-pressed': 'false', on: { click: e => { const on = i.type === 'password'; i.type = on ? 'text' : 'password'; e.currentTarget.setAttribute('aria-pressed', String(on)); } } }, ic('eye'));
-  $('#app').replaceChildren(h('div', { className: 'login' }, h('div', { className: 'lhead' }, ib('back', _t('Назад'), () => loginBack()), pic, cap),
+  $('#app').replaceChildren(h('div', { className: 'login' }, h('div', { className: 'lhead' }, ib('back', _t('Назад'), () => loginBack()), langBtn(), pic, cap),
     h('form', { className: 'form', on: { submit: e => { e.preventDefault(); run(st.pin); } } }, title, upNote(), f('url', _t('Адрес NAS или QuickConnect ID'), { placeholder: '192.168.1.10:5001', inputMode: 'url' }), f('user', _t('Логин DSM')), f('pass', _t('Пароль'), { type: 'password' }, see),
       st.otp != null && (() => { const l = f('otp', _t('Код двухфакторной проверки'), { inputMode: 'numeric', maxLength: 8 }); l.classList.add('otp'); return l; })(),
       h('label', { className: 'sw' }, h('span', null, _t('Запомнить на этом телефоне')), h('input', { type: 'checkbox', className: 'tg', role: 'switch', checked: st.keep, on: { change: e => st.keep = e.target.checked } })), out, btn)));

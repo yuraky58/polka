@@ -11,10 +11,10 @@ import org.json.*;
 public final class App extends Application {
     private static volatile String page;
     @Override protected void attachBaseContext(Context c) { super.attachBaseContext(c); speak(c); }
-    @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); speak(getBaseContext()); }
+    @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); String was = Say.lang(); speak(getBaseContext()); if (!was.equals(Say.lang())) StatusWidget.respeak(this); }
     static String saved(Context c) { return c.getSharedPreferences("lang", MODE_PRIVATE).getString("is", ""); }
     static List<String> have(Context c) { List<String> l = new ArrayList<String>(); try { for (String f : c.getAssets().list("lang")) if (f.matches("[a-z]{2}\\.json")) l.add(f.substring(0, 2)); } catch (IOException e) { } return l; }
-    static void choose(Context c, String l) { c.getSharedPreferences("lang", MODE_PRIVATE).edit().putString("is", l).commit(); speak(c); }
+    static void choose(Context c, String l) { c.getSharedPreferences("lang", MODE_PRIVATE).edit().putString("is", l).commit(); String was = Say.lang(); speak(c); if (!was.equals(Say.lang())) StatusWidget.respeak(c); }
     /** Without a dictionary, or with a broken one, all is in Russian. */
     @SuppressWarnings("deprecation") static synchronized void speak(Context c) {
         String l = Say.pick(saved(c), c.getResources().getConfiguration().locale.getLanguage(), have(c)); if (l.equals(Say.OWN)) { page = null; Say.use(l, null); return; } if (l.equals(Say.lang()) && page != null) return;

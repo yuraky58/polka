@@ -4,6 +4,8 @@ A='{http://schemas.android.com/apk/res/android}'; R=__file__.rsplit('/test/',1)[
 def colors(night): return {c.get('name'):'#'+c.text[-6:] for c in X.parse(R+('values-night' if night else 'values')+'/widget.xml').getroot()}
 def svg(n,c):
     s=open(R+'drawable/%s.xml'%n).read(); return ''.join('<path d="%s" fill="none" stroke="%s" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'%(d,c[k]) for d,k in re.findall(r'pathData="([^"]+)" android:strokeColor="@color/(\w+)"',s))
+WORDS={x.get('name'):x.text for x in X.parse(R+'values-ru/s.xml').getroot()}
+def word(t): return WORDS[t[8:]] if t.startswith('@string/') else t
 def px(v): return v.replace('dp','px').replace('sp','px')
 def node(e,d,c,par,extra=None):
     g=lambda k,z='':e.get(A+k,z); id=g('id').split('/')[-1]; v=dict(d.get(id,{})); vis=v.get('vis',g('visibility')!='gone')
@@ -19,7 +21,7 @@ def node(e,d,c,par,extra=None):
     bg=g('background').split('/')[-1]
     if bg: st.append('background:%s;border-radius:%s'%(c['w_ground' if bg=='w_bg' else 'w_tile'],dict(w_bg='24px',w_tile='14px',w_round='22px')[bg]))
     if e.tag=='TextView': 
-        t=v.get('text',g('text')); two=g('maxLines')=='2'; return '<div style="%s;color:%s;font-size:%s;font-weight:%s;line-height:1.2;overflow:hidden;%s;%s">%s</div>'%(';'.join(st),c[g('textColor').split('/')[-1]],px(str(v.get('size',g('textSize')))),700 if g('textStyle') else 400,'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical' if two else 'white-space:nowrap;text-overflow:ellipsis','text-align:right' if g('gravity')=='right' else '',t)
+        t=v.get('text',word(g('text'))); two=g('maxLines')=='2'; return '<div style="%s;color:%s;font-size:%s;font-weight:%s;line-height:1.2;overflow:hidden;%s;%s">%s</div>'%(';'.join(st),c[g('textColor').split('/')[-1]],px(str(v.get('size',g('textSize')))),700 if g('textStyle') else 400,'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical' if two else 'white-space:nowrap;text-overflow:ellipsis','text-align:right' if g('gravity')=='right' else '',t)
     if e.tag=='ImageView': return '<svg viewBox="0 0 24 24" style="%s">%s</svg>'%(';'.join(st),svg(g('src').split('/')[-1],c))
     if e.tag=='ProgressBar':
         p=v.get('p',int(g('progress'))); n=g('progressDrawable').split('/')[-1]; col='#E5484D' if n.endswith('2') else '#2F6BFF'

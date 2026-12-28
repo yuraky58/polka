@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="ru.polka.nas" android:versionCode="86" android:versionName="8.25">
+    package="ru.polka.nas" android:versionCode="87" android:versionName="8.26">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -70,13 +70,13 @@
         <service android:name=".WatchJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".Transfers$Later" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".Pairs" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
-        <service android:name=".Shade$Wake" android:exported="true" android:label="Разбудить NAS" android:icon="@drawable/t_wake" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+        <service android:name=".Shade$Wake" android:exported="true" android:label="@string/t_wake" android:icon="@drawable/t_wake" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
-        <service android:name=".Shade$Copy" android:exported="true" android:label="Копия NAS" android:icon="@drawable/t_copy" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+        <service android:name=".Shade$Copy" android:exported="true" android:label="@string/t_copy" android:icon="@drawable/t_copy" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
-        <service android:name=".Shade$Command" android:exported="true" android:label="Команда NAS" android:icon="@drawable/t_cmd" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+        <service android:name=".Shade$Command" android:exported="true" android:label="@string/t_cmd" android:icon="@drawable/t_cmd" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
         <service android:name=".MusicService" android:exported="false" android:foregroundServiceType="mediaPlayback" />

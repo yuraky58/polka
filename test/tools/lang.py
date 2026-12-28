@@ -62,7 +62,7 @@ def keys():
             t=re.sub(p,"",t)
         t=re.sub(r"(?m)^\s*/?\*.*$|//.*$|public String story\(\).*|Seeker\.note\([^;]*;|Pattern\.compile\([^;]*;","",t)
         left+=sum(bool(CYR.search(un(x))) for x in re.findall(S,t))
-    return {k:v for k,v in out.items() if CYR.search(k)},left
+    return {k:v for k,v in out.items() if CYR.search(k) or "«" in k},left
 FORMS=dict.fromkeys(('uk','be','sr','pl','cs','sk'),3)|dict.fromkeys(('zh','ja','ko','vi','id','th'),1)
 def faults(d,ks,lang='en'):
     """what is wrong with a dictionary"""

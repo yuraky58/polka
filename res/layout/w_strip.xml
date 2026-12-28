@@ -8,23 +8,23 @@
 <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginLeft="12dp">
 <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
 <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:id="@+id/w_name" android:textSize="13sp" android:textColor="@color/w_dim" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:text="NAS" android:layout_weight="1" />
-<LinearLayout android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/w_fresh" android:contentDescription="Обновить" android:gravity="center_vertical" android:paddingLeft="8dp" android:paddingTop="2dp" android:paddingBottom="2dp">
+<LinearLayout android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/w_fresh" android:contentDescription="@string/w_fresh" android:gravity="center_vertical" android:paddingLeft="8dp" android:paddingTop="2dp" android:paddingBottom="2dp">
 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/w_time" android:textSize="12sp" android:textColor="@color/w_dim" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:text="16:05" />
 <ImageView android:layout_width="14dp" android:layout_height="14dp" android:layout_marginLeft="4dp" android:src="@drawable/w_sync" />
 </LinearLayout>
 </LinearLayout>
-<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/w_free" android:textSize="17sp" android:textColor="@color/w_ink" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:text="Свободно 6,8 ТБ" android:layout_marginTop="2dp" android:textStyle="bold" />
-<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/w_state" android:textSize="12sp" android:textColor="@color/w_dim" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:text="Диски в порядке, до 41°" android:layout_marginTop="3dp" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/w_free" android:textSize="17sp" android:textColor="@color/w_ink" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:text="@string/w_x_free" android:layout_marginTop="2dp" android:textStyle="bold" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/w_state" android:textSize="12sp" android:textColor="@color/w_dim" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:text="@string/w_x_ok" android:layout_marginTop="3dp" />
 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/w_state2" android:textSize="12sp" android:textColor="@color/w_bad" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:text="" android:layout_marginTop="3dp" android:visibility="gone" />
 </LinearLayout>
 <LinearLayout android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/w_btns" android:visibility="gone">
-<FrameLayout android:layout_width="44dp" android:layout_height="44dp" android:id="@+id/w_photo" android:contentDescription="Фото" android:layout_marginLeft="6dp" android:background="@drawable/w_round">
+<FrameLayout android:layout_width="44dp" android:layout_height="44dp" android:id="@+id/w_photo" android:contentDescription="@string/w_photos" android:layout_marginLeft="6dp" android:background="@drawable/w_round">
 <ImageView android:layout_width="20dp" android:layout_height="20dp" android:layout_gravity="center" android:src="@drawable/w_photo" />
 </FrameLayout>
-<FrameLayout android:layout_width="44dp" android:layout_height="44dp" android:id="@+id/w_up" android:contentDescription="Загрузить" android:layout_marginLeft="6dp" android:background="@drawable/w_round">
+<FrameLayout android:layout_width="44dp" android:layout_height="44dp" android:id="@+id/w_up" android:contentDescription="@string/w_up" android:layout_marginLeft="6dp" android:background="@drawable/w_round">
 <ImageView android:layout_width="20dp" android:layout_height="20dp" android:layout_gravity="center" android:src="@drawable/w_up" />
 </FrameLayout>
-<FrameLayout android:layout_width="44dp" android:layout_height="44dp" android:id="@+id/w_wake" android:contentDescription="Разбудить NAS" android:layout_marginLeft="6dp" android:background="@drawable/w_round">
+<FrameLayout android:layout_width="44dp" android:layout_height="44dp" android:id="@+id/w_wake" android:contentDescription="@string/t_wake" android:layout_marginLeft="6dp" android:background="@drawable/w_round">
 <ImageView android:layout_width="20dp" android:layout_height="20dp" android:layout_gravity="center" android:src="@drawable/w_wake" />
 </FrameLayout>
 </LinearLayout>

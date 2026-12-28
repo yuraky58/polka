@@ -2,12 +2,12 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="vertical" android:id="@+id/w_root" android:background="@drawable/w_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="14dp">
 <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
 <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:id="@+id/w_name" android:textSize="13sp" android:textColor="@color/w_dim" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:text="NAS" android:layout_weight="1" />
-<LinearLayout android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/w_fresh" android:contentDescription="Обновить" android:gravity="center_vertical" android:paddingLeft="8dp" android:paddingTop="2dp" android:paddingBottom="2dp">
+<LinearLayout android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/w_fresh" android:contentDescription="@string/w_fresh" android:gravity="center_vertical" android:paddingLeft="8dp" android:paddingTop="2dp" android:paddingBottom="2dp">
 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/w_time" android:textSize="12sp" android:textColor="@color/w_dim" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:text="16:05" />
 <ImageView android:layout_width="14dp" android:layout_height="14dp" android:layout_marginLeft="4dp" android:src="@drawable/w_sync" />
 </LinearLayout>
 </LinearLayout>
-<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/w_free" android:textSize="22sp" android:textColor="@color/w_ink" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:text="Свободно 6,8 ТБ" android:layout_marginTop="4dp" android:textStyle="bold" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/w_free" android:textSize="22sp" android:textColor="@color/w_ink" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:text="@string/w_x_free" android:layout_marginTop="4dp" android:textStyle="bold" />
 <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/w_total" android:layout_marginTop="8dp">
 <ProgressBar android:layout_width="match_parent" android:layout_height="8dp" android:id="@+id/w_bar" android:max="100" android:progress="60" android:progressDrawable="@drawable/w_bar" style="@android:style/Widget.ProgressBar.Horizontal" />
 <ProgressBar android:layout_width="match_parent" android:layout_height="8dp" android:id="@+id/w_bar2" android:max="100" android:progress="60" android:progressDrawable="@drawable/w_bar2"  android:visibility="gone" style="@android:style/Widget.ProgressBar.Horizontal" />
@@ -15,7 +15,7 @@
 <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/w_vols" android:visibility="gone">
 <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" />
 </LinearLayout>
-<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/w_state" android:textSize="12sp" android:textColor="@color/w_dim" android:maxLines="2" android:ellipsize="end" android:includeFontPadding="false" android:text="Диски в порядке, до 41°" android:layout_marginTop="8dp" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/w_state" android:textSize="12sp" android:textColor="@color/w_dim" android:maxLines="2" android:ellipsize="end" android:includeFontPadding="false" android:text="@string/w_x_ok" android:layout_marginTop="8dp" />
 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/w_state2" android:textSize="12sp" android:textColor="@color/w_bad" android:maxLines="2" android:ellipsize="end" android:includeFontPadding="false" android:text="" android:layout_marginTop="8dp" android:visibility="gone" />
 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/w_ups" android:textSize="12sp" android:textColor="@color/w_dim" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:text="" android:layout_marginTop="6dp" android:visibility="gone" />
 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/w_ups2" android:textSize="12sp" android:textColor="@color/w_bad" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:text="" android:layout_marginTop="6dp" android:visibility="gone" />
@@ -31,23 +31,23 @@
 <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="50dp" android:id="@+id/w_btns" android:visibility="gone" android:layout_marginLeft="-3dp" android:layout_marginRight="-3dp">
 <LinearLayout android:orientation="vertical" android:id="@+id/w_files" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:layout_marginLeft="3dp" android:layout_marginRight="3dp" android:background="@drawable/w_tile">
 <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/w_files" />
-<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="@color/w_ink" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:text="Файлы" android:layout_marginTop="3dp" />
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="@color/w_ink" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:id="@+id/w_files_t" android:text="@string/w_files" android:layout_marginTop="3dp" />
 </LinearLayout>
 <LinearLayout android:orientation="vertical" android:id="@+id/w_photo" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:layout_marginLeft="3dp" android:layout_marginRight="3dp" android:background="@drawable/w_tile">
 <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/w_photo" />
-<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="@color/w_ink" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:text="Фото" android:layout_marginTop="3dp" />
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="@color/w_ink" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:id="@+id/w_photos_t" android:text="@string/w_photos" android:layout_marginTop="3dp" />
 </LinearLayout>
 <LinearLayout android:orientation="vertical" android:id="@+id/w_up" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:layout_marginLeft="3dp" android:layout_marginRight="3dp" android:background="@drawable/w_tile">
 <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/w_up" />
-<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="@color/w_ink" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:text="Загрузить" android:layout_marginTop="3dp" />
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="@color/w_ink" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:id="@+id/w_up_t" android:text="@string/w_up" android:layout_marginTop="3dp" />
 </LinearLayout>
 <LinearLayout android:orientation="vertical" android:id="@+id/w_note" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:layout_marginLeft="3dp" android:layout_marginRight="3dp" android:background="@drawable/w_tile">
 <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/w_note" />
-<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="@color/w_ink" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:text="Заметки" android:layout_marginTop="3dp" />
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="@color/w_ink" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:id="@+id/w_note_t" android:text="@string/w_note" android:layout_marginTop="3dp" />
 </LinearLayout>
 <LinearLayout android:orientation="vertical" android:id="@+id/w_wake" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:layout_marginLeft="3dp" android:layout_marginRight="3dp" android:background="@drawable/w_tile">
 <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/w_wake" />
-<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="@color/w_ink" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:text="Разбудить" android:layout_marginTop="3dp" />
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="@color/w_ink" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:id="@+id/w_wake_t" android:text="@string/w_wake" android:layout_marginTop="3dp" />
 </LinearLayout>
 </LinearLayout>
 </LinearLayout>

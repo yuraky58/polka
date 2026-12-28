@@ -3,7 +3,9 @@
 <h1 align="center">Polka</h1>
 
 <p align="center">Файлы, фото, заметки и управление NAS в одном приложении.<br>
-Для Synology и XPEnology. Android 10 и новее, Google-сервисы не нужны, около 1,1 МБ, без рекламы.</p>
+Для Synology и XPEnology. Android 10 и новее, Google-сервисы не нужны, около 1,4 МБ, без рекламы. Интерфейс на русском и английском.</p>
+
+<p align="center"><b>In English:</b> files, photos, notes and NAS management in one Android app for Synology and XPEnology. No Google services, no ads, open source. The app speaks English when the phone does, or choose it with the globe button on the sign-in screen.</p>
 
 <p align="center"><a href="../../releases/latest"><b>Скачать APK</b></a> &nbsp;|&nbsp; <a href="PRIVACY.md">Конфиденциальность</a> &nbsp;|&nbsp; <a href="../../issues">Сообщить об ошибке</a></p>
 
@@ -76,7 +78,7 @@
 EB:10:03:19:7C:2D:7A:FD:65:4C:EF:E5:78:D1:3C:52:52:67:BA:EF:28:09:A0:A6:21:C3:F3:A8:D5:B3:D6:D4
 ```
 
-Проверить: `apksigner verify --print-certs Polka-8.25.apk`
+Проверить: `apksigner verify --print-certs Polka-8.26.apk`
 
 </details>
 

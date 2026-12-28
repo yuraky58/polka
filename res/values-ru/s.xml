@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget">NAS: место и диски</string>
+    <string name="widget_mini">NAS: кольцо</string>
+    <string name="widget_strip">NAS: строка</string>
+    <string name="widget_full">NAS: подробно</string>
+    <string name="share_to">Загрузить на NAS</string>
+    <string name="w_x_used">занято</string>
+    <string name="w_fresh">Обновить</string>
+    <string name="w_x_free">Свободно 6,8 ТБ</string>
+    <string name="w_x_ok">Диски в порядке, до 41°</string>
+    <string name="w_photos">Фото</string>
+    <string name="w_up">Загрузить</string>
+    <string name="t_wake">Разбудить NAS</string>
+    <string name="w_x_vol">Том 1</string>
+    <string name="w_x_size">6,2 ТБ</string>
+    <string name="w_files">Файлы</string>
+    <string name="w_note">Заметки</string>
+    <string name="w_wake">Разбудить</string>
+    <string name="t_copy">Копия NAS</string>
+    <string name="t_cmd">Команда NAS</string>
+</resources>

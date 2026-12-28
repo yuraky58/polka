@@ -43,6 +43,8 @@ public class StatusWidget extends AppWidgetProvider {
     /** What the page has just read about the UPS or the external disks. The disks are never asked about from here: DSM wakes them to answer. */
     static void heard(Context c, String id, String api, JSONObject r) { if (api.equals("SYNO.Core.ExternalDevice.UPS") && r.has("status")) line(c, "ups:" + id, Face.ups(r)); else if (api.equals("SYNO.Core.ExternalDevice.Storage.USB")) line(c, "usb:" + id, Face.usb(r)); }
     static void ups(Context c, String id, Syno s) { try { line(c, "ups:" + id, Face.ups(s.call("SYNO.Core.ExternalDevice.UPS", 1, "get", new HashMap<String, String>()))); } catch (Syno.ApiError e) { line(c, "ups:" + id, ""); } catch (IOException e) { /* not known this time */ } }
+    /** Lines kept in the language of before; what they say is asked for anew. */
+    static void respeak(Context c) { SharedPreferences p = prefs(c); SharedPreferences.Editor e = p.edit(); for (String k : p.getAll().keySet()) if (k.equals("word") || k.matches("(copy|fans|nofan|ups|usb):.*")) e.remove(k); e.apply(); draw(c); }
     /** The look that was asked for is over. */
     static void settled(Context c) { if (Say.t("Обновляем").equals(prefs(c).getString("word", ""))) prefs(c).edit().remove("word").apply(); draw(c); }
 
@@ -88,14 +90,15 @@ public class StatusWidget extends AppWidgetProvider {
         if (kind != Face.BIG) { bar(v, R.id.w_ring, R.id.w_ring2, full || k.bad, k.pct); v.setTextViewText(R.id.w_pct, k.pct < 0 ? "…" : k.pct + "%"); }
         if (kind == Face.MINI) { two(v, R.id.w_label, R.id.w_label2, k.bad, k.label); if (h < 92) { show(v, R.id.w_label, false); show(v, R.id.w_label2, false); } v.setContentDescription(R.id.w_root, k.name + ": " + k.free + ". " + k.state); return v; }
         v.setOnClickPendingIntent(R.id.w_free, go ? open(c, 3, new Intent().putExtra("tab", "transfers")) : open(c, 27, new Intent().putExtra("goto", "{\"k\":\"space\"}")));
-        v.setTextViewText(R.id.w_name, k.name); v.setTextViewText(R.id.w_time, k.time); v.setTextViewText(R.id.w_free, k.free); two(v, R.id.w_state, R.id.w_state2, k.bad, k.state); v.setOnClickPendingIntent(R.id.w_fresh, tell(c, 21, "fresh"));
+        v.setTextViewText(R.id.w_name, k.name); v.setTextViewText(R.id.w_time, k.time); v.setTextViewText(R.id.w_free, k.free); two(v, R.id.w_state, R.id.w_state2, k.bad, k.state); v.setContentDescription(R.id.w_fresh, Say.t("Обновить")); v.setOnClickPendingIntent(R.id.w_fresh, tell(c, 21, "fresh"));
         if (kind == Face.STRIP && w < 260) { // two cells: no room for whole phrases
             show(v, R.id.w_fresh, false); if (k.brief != null) v.setTextViewText(R.id.w_free, k.brief); if (k.brief != null && !go) two(v, R.id.w_state, R.id.w_state2, k.bad, k.bad ? k.label : Say.t("свободно")); } else show(v, R.id.w_fresh, true);
         if (kind == Face.BIG && go && w < 300) v.setTextViewText(R.id.w_free, k.brief);
         boolean buttons = w >= 300; if (kind == Face.BIG) buttons = big(c, v, k, w, h, full);
         show(v, R.id.w_btns, buttons); if (!buttons) return v; show(v, R.id.w_wake, k.wake); show(v, kind == Face.BIG ? R.id.w_note : R.id.w_up, !k.wake);
+        v.setContentDescription(R.id.w_photo, Say.t("Фото")); v.setContentDescription(R.id.w_up, Say.t("Загрузить")); v.setContentDescription(R.id.w_wake, Say.t("Разбудить NAS"));
         v.setOnClickPendingIntent(R.id.w_photo, open(c, 22, new Intent().putExtra("tab", "photos"))); v.setOnClickPendingIntent(R.id.w_up, open(c, 23, new Intent().putExtra("goto", "{\"k\":\"up\"}"))); v.setOnClickPendingIntent(R.id.w_wake, tell(c, 24, "wake"));
-        if (kind == Face.BIG) { v.setOnClickPendingIntent(R.id.w_files, open(c, 25, new Intent().putExtra("tab", "files"))); v.setOnClickPendingIntent(R.id.w_note, open(c, 26, new Intent().putExtra("tab", "notes"))); }
+        if (kind == Face.BIG) { v.setTextViewText(R.id.w_files_t, Say.t("Файлы")); v.setTextViewText(R.id.w_photos_t, Say.t("Фото")); v.setTextViewText(R.id.w_up_t, Say.t("Загрузить")); v.setTextViewText(R.id.w_note_t, Say.t("Заметки")); v.setTextViewText(R.id.w_wake_t, Say.t("Разбудить")); v.setOnClickPendingIntent(R.id.w_files, open(c, 25, new Intent().putExtra("tab", "files"))); v.setOnClickPendingIntent(R.id.w_note, open(c, 26, new Intent().putExtra("tab", "notes"))); }
         return v;
     }
     private static boolean big(Context c, RemoteViews v, Look k, int w, int h, boolean full) {

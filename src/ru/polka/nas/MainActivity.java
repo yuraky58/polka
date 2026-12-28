@@ -134,7 +134,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
     };
     @Override protected void onDestroy() { if (Transfers.ui == this) Transfers.ui = null; ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(net); if (below != null) ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(below); getContentResolver().unregisterContentObserver(gallery); if (ssh != null) ssh.close(); pool.shutdown(); peek.close(); scene.close(); web.destroy(); super.onDestroy(); }
     @Override public void onConfigurationChanged(Configuration c) {
-        super.onConfigurationChanged(c);
+        super.onConfigurationChanged(c); respeak();
         web.getSettings().setTextZoom(Math.round(100 * c.fontScale));
         emit("dark", String.valueOf(dark()));
     }
@@ -239,6 +239,10 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 runOnUiThread(new Runnable() { public void run() { secure(); } }); return appState();
             }
             case "docsTest": { Cursor c = getContentResolver().query(DocumentsContract.buildRootsUri(DocsProvider.AUTH), null, null, null, null); if (c == null) return 0; try { return c.getCount(); } finally { c.close(); } }
+            case "lang": { // the page is made anew in the other language; transfers and music are in services and go on
+                String l = a.getString("is"); if (l.length() > 0 && !l.equals(Say.OWN) && !App.have(this).contains(l)) throw new IOException("lang");
+                App.choose(getApplicationContext(), l); runOnUiThread(new Runnable() { public void run() { respeak(); } }); return null;
+            }
             case "docsOpen": { // the window of Android itself: file managers of the makers of phones do not show folders of other apps
                 final String id = store.currentId(); final Uri at = DocumentsContract.buildDocumentUri(DocsProvider.AUTH, id + "|");
                 final Intent[] ways = { new Intent(Intent.ACTION_VIEW).setDataAndType(DocumentsContract.buildRootUri(DocsProvider.AUTH, id), "vnd.android.document/root").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION), new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra("android.provider.extra.INITIAL_URI", at) };
@@ -547,7 +551,9 @@ public class MainActivity extends Activity implements Transfers.Listener {
     private static final class Refused extends IOException { Refused(String m) { super(m); } }
     private static boolean unlocked; private static long leftAt; private boolean asking, askNow; private View cover;
     private SharedPreferences app() { return getSharedPreferences("app", MODE_PRIVATE); }
-    private JSONObject appState() throws JSONException { return new JSONObject().put("lock", app().getBoolean("lock", false)).put("docs", app().getBoolean("docs", false)); }
+    private final String spoke = Say.lang();
+    private void respeak() { if (!spoke.equals(Say.lang()) && !isFinishing()) { ready = false; recreate(); } }
+    private JSONObject appState() throws JSONException { return new JSONObject().put("lang", new JSONObject().put("is", App.saved(this)).put("have", new JSONArray(App.have(this)))).put("lock", app().getBoolean("lock", false)).put("docs", app().getBoolean("docs", false)); }
     /** With the lock on, the app is blank in the list of recent apps and cannot be captured. */
     private void secure() { if (app().getBoolean("lock", false)) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE); }
     private void ask(final Answer to) {
