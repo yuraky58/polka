@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 package ru.polka.nas;
 import java.io.*; import java.util.*; import java.net.*; import org.json.*;
 /** 7.4: where passwords go, whom the home address belongs to, coming back after a break. args: switch of the test server */

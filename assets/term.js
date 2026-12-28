@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* Terminal on the NAS over SSH. Commands are typed in a normal text field, which phone keyboards handle well; special keys have their own row. */
 const T = { term: null, fit: null, on: false, hist: [], at: 0, port: mem.get('sshport', 22), secret: false };

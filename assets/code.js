@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* Coloured text: files for reading and editing, commands and output in the terminal. Colours come from two palettes, Dracula (draculatheme.com) and fish. */
 const PAL = { dracula: { t: 'Dracula', bg: '#282A36', fg: '#F8F8F2', dim: '#8390BE', line: '#343746', kw: '#FF79C6', str: '#F1FA8C', num: '#BD93F9', fn: '#50FA7B', type: '#8BE9FD', par: '#FFB86C', bad: '#FF6E6E', tty: ['#21222C', '#FF5555', '#50FA7B', '#F1FA8C', '#BD93F9', '#FF79C6', '#8BE9FD', '#F8F8F2', '#8390BE', '#FF6E6E', '#69FF94', '#FFFFA5', '#D6ACFF', '#FF92DF', '#A4FFFF', '#FFFFFF'] },

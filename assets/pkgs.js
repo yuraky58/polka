@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* Package Center: what is installed, what can be updated and what else there is. The requests are those of Package Center itself. A package whose installer asks questions is left to DSM, and the last word always has the list of installed packages, not the answer to the request. */
 const PG = { all: null, own: [], at: 0, jobs: new Map(), run: false, tab: 'own', q: '' };

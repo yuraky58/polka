@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* Music from the NAS. The native side plays; this is the bar above the sections and the full page. */
 const isAudio = f => kind(f) === 'aud', M = { at: 0 }; S.music = null;

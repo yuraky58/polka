@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* DSM settings. Forms show only what this NAS returned, so a parameter that its DSM lacks is never offered or sent. */
 const dset = (api, method, data, secret, version = 99) => native('set', { api: 'SYNO.' + api, version, method, data: data || {}, secret: !!secret });

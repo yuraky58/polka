@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 package ru.polka.nas;
 import java.io.*; import java.nio.file.*; import java.util.*;
 /** Copies of files lent by other apps. */

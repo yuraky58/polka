@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* Favourites and shortcuts, editing of files, backup copies, firewall rules, certificates from Let's Encrypt. */
 

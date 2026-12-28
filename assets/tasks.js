@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* ---- the task scheduler of DSM ----
    Two kinds: by the clock (SYNO.Core.TaskScheduler, known by a number) and at switching on or off (SYNO.Core.EventScheduler, known by a name). A script of root needs the password of the account once more. */

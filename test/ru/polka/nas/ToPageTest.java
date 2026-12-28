@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 package ru.polka.nas;
 import org.json.*;
 public class ToPageTest { static void ok(Object r, String want) { String g = ToPage.json(r); System.out.println((g.equals(want) ? "PASS " : "FAIL ") + "answer: " + want + (g.equals(want) ? "" : " got " + g)); }

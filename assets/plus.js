@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* Version 6. Files: recycle bin, archives, earlier versions, links, two panes, folders of the phone. NAS: own commands, images of containers, what takes the space, history, tiles. */
 const fsSafe = (n, v, m, params) => { const p = {}; for (const k in params) if (params[k] !== undefined) p[k] = typeof params[k] === 'string' ? params[k] : J(params[k]); return native('api', { api: 'SYNO.FileStation.' + n, version: v, method: m, params: p, secret: true }); }; // with a password: only over https

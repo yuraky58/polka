@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 package ru.polka.nas;
 import java.io.*; import java.util.*;
 /** The real relay, for the page test of the preview: a file name on a line of input gives its address, "off" stops serving it. */

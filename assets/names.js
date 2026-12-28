@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* ---- what the settings of DSM mean ----
    DSM answers with bare names. Here they are in plain words, by the request they belong to. What is not listed stays under the name DSM gives it. */

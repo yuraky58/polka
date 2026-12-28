@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* Cameras of Surveillance Station: a card on the NAS page, all of them, one of them. Pictures come from /cam (one) and /live (the newest); the addresses and keys of the streams stay on the native side (Cams.java). */
 const CST = { 2: _t('удалена'), 3: _t('нет связи'), 4: _t('недоступна'), 5: _t('готовится'), 6: _t('недоступна'), 7: _t('выключена'), 9: _t('настраивается'), 10: _t('сервер не отвечает'), 11: _t('переносится'), 13: _t('нет хранилища'), 14: _t('останавливается'), 16: _t('камера не принимает пароль'), 17: _t('нет потока'), 18: _t('нет видео') };

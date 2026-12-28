@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* What takes the space: a ring and a list under it that say the same. The inner ring is this folder, the outer one is the folder that is open in the list. The colours and the shape of the ring belong to the theme (skins.css, --s1 and further). */
 const SZ = { for: '', m: new Map(), l: new Map() };

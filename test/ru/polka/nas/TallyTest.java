@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 package ru.polka.nas;
 public class TallyTest {
     static void ck(boolean b, String s) { System.out.println((b ? "PASS " : "FAIL ") + s); }

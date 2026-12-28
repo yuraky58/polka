@@ -78,7 +78,7 @@
 EB:10:03:19:7C:2D:7A:FD:65:4C:EF:E5:78:D1:3C:52:52:67:BA:EF:28:09:A0:A6:21:C3:F3:A8:D5:B3:D6:D4
 ```
 
-Проверить: `apksigner verify --print-certs Polka-8.31.apk`
+Проверить: `apksigner verify --print-certs Polka-8.31.1.apk`
 
 </details>
 
@@ -119,6 +119,8 @@ Android Studio не нужна. Список пакетов Ubuntu 24.04 зап�
 
 ## Лицензия
 
-Код под [MIT](LICENSE). Чужое в составе: xterm.js (MIT), qrcode-generator (MIT), Highlight.js (BSD-3), JSch в сборке mwiede (BSD), шрифты Onest, Manrope, Montserrat, Golos Text и JetBrains Mono (SIL OFL). Их тексты лежат в `assets/`. Контуры стран взяты из Natural Earth, общественное достояние. Подробная карта: данные участников OpenStreetMap.
+Polka: свободная программа под [GPL 3.0](LICENSE). Её можно использовать, менять и распространять, в том числе за деньги, но переделанную версию нужно распространять под той же лицензией и с исходным кодом. Гарантий нет. Версии до 8.27 включительно вышли под MIT и остаются под ней, подробности в [NOTICE](NOTICE.md).
+
+Чужое в составе: xterm.js (MIT), qrcode-generator (MIT), Highlight.js (BSD-3), JSch в сборке mwiede (BSD), шрифты Onest, Manrope, Montserrat, Golos Text и JetBrains Mono (SIL OFL). Их тексты лежат в `assets/`. Контуры стран взяты из Natural Earth, общественное достояние. Подробная карта: данные участников OpenStreetMap.
 
 Synology, DSM и QuickConnect принадлежат Synology Inc., остальные названия их владельцам.

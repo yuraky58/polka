@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* Memories: what was taken on this day in other years. And the map of photos. */
 const YEARS = n => n === 1 ? _t('Год назад') : _t`${_n(n, '{0} год|{0} года|{0} лет')} назад`;

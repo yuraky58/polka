@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 package ru.polka.nas;
 import java.io.*; import java.util.*; import java.net.*; import org.json.*;
 /** Uploads in pieces, downloads that go on, the speed limit. args: base of the NAS, base of the test switch */

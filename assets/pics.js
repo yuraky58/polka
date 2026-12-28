@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* Version 6, photos: pictures of the phone in the feed, albums under a finger lock, duplicates, TV and slide show, turning and cropping. */
 

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* Synology Photos. SYNO.Foto = personal space, SYNO.FotoTeam = shared space. */
 const F = { space: mem.get('space', 'SYNO.Foto'), view: 'feed', open: null, q: null, cols: mem.get('cols', 4), sel: null, grid: null, cache: {} };

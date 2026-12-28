@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* What is attached to the NAS: its UPS and external disks. Together with the fans they make one card. */
 const upsBad = u => /batt|_ob|_lb|discharg/i.test(u.status || ''), upsLine = u => [upsBad(u) ? _t('Нет сети, работает от батареи') : /online|_ol|line/i.test(u.status || '') ? _t('От сети') : '', num(u.charge) > 0 && _t`заряд ${num(u.charge)} %`, num(u.runtime) >= 60 && _t`хватит на ${mins(num(u.runtime))}`].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase());

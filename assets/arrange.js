@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* ---- where the buttons live ----
    Every button has one place: on the bar, on the NAS tab, or put away. So nothing is shown twice, and what leaves one place turns up in another.

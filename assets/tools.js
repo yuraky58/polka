@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 const NETERR = ['host', 'timeout', 'refused', 'net', 'busy'];
 /* A page that asks the NAS again every few seconds while it is on screen. */

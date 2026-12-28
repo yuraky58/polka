@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 package ru.polka.nas;
 import android.media.AudioTrack; import java.io.*; import java.net.*; import java.nio.file.*; import java.util.*; import org.json.*;
 /** args: NAS, control. The live sound with a server that is as strict as some cameras, and the sound of recordings. */

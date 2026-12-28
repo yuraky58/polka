@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* State of the NAS itself: disks, load, packages, containers, connections, log, power. */
 const N = { sys: null, util: null, hist: [], st: null, vols: null, err: '', user: false, sub: null, data: null, at: 0, for: '' };

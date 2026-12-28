@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* The Arc loader: what is new, which DSM it can boot, and everything ARC Control does. The scripts of ARC Control are called with the DSM session, see Syno.arc. */
 const X = { pkg: undefined, for: '' };

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* ---- folders kept on the phone ---- */
 const offOf = p => (S.offline.list || []).find(o => o.nas === S.cur && o.path === p);

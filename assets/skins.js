@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* Themes. A theme is a set of colours and shapes (skins.css) and, for the NAS page, its own order and its own cards. */
 const volsNow = () => N.st ? (N.st.volumes || []).map(v => ({ name: volName(v), t: num(v.size && v.size.total), u: num(v.size && v.size.used), lv: level(v.status), status: v.status })).filter(v => v.t) : [];

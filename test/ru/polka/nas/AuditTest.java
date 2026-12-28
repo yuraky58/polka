@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 package ru.polka.nas;
 import java.io.*; import java.util.*; import java.util.concurrent.*; import org.json.*;
 /** Faults found by the audit of 24 December 2026, and QuickConnect. */

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 package ru.polka.nas;
 import java.sql.*; import java.util.*;
 /** Runs the conditions on a real SQLite, as Android does. args: the file of the base */

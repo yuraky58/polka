@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 package ru.polka.nas;
 import java.io.*; import java.util.*;
 public class FeedTest { static void ck(boolean b, String n) { System.out.println((b ? "PASS " : "FAIL ") + n); }

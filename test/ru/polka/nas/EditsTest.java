@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 package ru.polka.nas;
 import java.io.*; import java.nio.file.*; import java.util.*; import org.json.*;
 /** Files saved through the system Files app: the queue and the phone are stood in for by test/fake, the NAS by a map. */

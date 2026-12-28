@@ -78,7 +78,7 @@ SHA-256 fingerprint of the official build’s signing certificate:
 EB:10:03:19:7C:2D:7A:FD:65:4C:EF:E5:78:D1:3C:52:52:67:BA:EF:28:09:A0:A6:21:C3:F3:A8:D5:B3:D6:D4
 ```
 
-To check: `apksigner verify --print-certs Polka-8.31.apk`
+To check: `apksigner verify --print-certs Polka-8.31.1.apk`
 
 </details>
 
@@ -120,6 +120,8 @@ Without your own key the build is signed with a temporary one and will not insta
 
 ## License
 
-The code is under [MIT](LICENSE). Third-party parts: xterm.js (MIT), qrcode-generator (MIT), Highlight.js (BSD-3), JSch in the mwiede build (BSD), the Onest, Manrope, Montserrat, Golos Text and JetBrains Mono fonts (SIL OFL). Their license texts are in `assets/`. Country outlines come from Natural Earth, public domain. Detailed map: data by OpenStreetMap contributors.
+Polka is free software under the [GPL 3.0](LICENSE). You may use, change and distribute it, also for money, but a changed version that you distribute has to stay under the same license, with its source code. There is no warranty. Versions up to 8.27 were released under MIT and stay under it, see [NOTICE](NOTICE.md).
+
+Third-party parts: xterm.js (MIT), qrcode-generator (MIT), Highlight.js (BSD-3), JSch in the mwiede build (BSD), the Onest, Manrope, Montserrat, Golos Text and JetBrains Mono fonts (SIL OFL). Their license texts are in `assets/`. Country outlines come from Natural Earth, public domain. Detailed map: data by OpenStreetMap contributors.
 
 Synology, DSM and QuickConnect belong to Synology Inc., other names belong to their owners.

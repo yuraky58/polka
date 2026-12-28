@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* The way in: first which NAS, then who. The picture of the NAS is ours, its lamps tell whether the address answers. */
 const NASPIC = n => '<svg viewBox="0 0 230 176" aria-hidden="true"><rect class="nb" x="8" y="12" width="214" height="150" rx="' + (n > 2 ? 20 : 26) + '"/>' + Array.from({ length: n }, (_, i) => { const w = n > 2 ? 38 : 76, x = 26 + i * (w + (n > 2 ? 8 : 22)); return '<rect class="nd" x="' + x + '" y="34" width="' + w + '" height="96" rx="' + (n > 2 ? 7 : 12) + '"/><circle class="nl" cx="' + (x + w / 2) + '" cy="' + (n > 2 ? 47 : 54) + '" r="' + (n > 2 ? 3 : 8) + '"/>' + (n > 2 ? '<rect class="ng" x="' + (x + w / 2 - 9) + '" y="110" width="18" height="4" rx="2"/>' : ''); }).join('') + '<rect class="nl" x="26" y="142" width="' + (n > 2 ? 178 : 174) + '" height="' + (n > 2 ? 5 : 9) + '" rx="3"/></svg>';

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* Synology Note Station. The API is not documented by Synology; the forms come from NoteDesk and ds-note-connector (MIT). */
 const Q = { list: null, books: [], tags: {}, nb: '', trash: null, found: null, q: '', err: '', busy: false, at: 0, for: '', open: null, saving: new Map(), real: {}, sel: null, gone: new Set(), left: new Set() }; // gone: on the way to the bin, left: on the way out of it

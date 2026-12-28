@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 package ru.polka.nas;
 import java.io.*; import java.util.*; import org.json.*;
 /** DSM behind a proxy on another port. args: port of a stranger with https, port of the proxy, port of a proxy without a NAS behind it, port of DSM itself, a dead port */

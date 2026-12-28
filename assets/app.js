@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* Bridge: polkaNative.call(id, method, jsonArgs) -> __polka.res(id, ok, value); native events -> __polka.ev(name, value). */
 const pend = new Map(); let seq = 1;

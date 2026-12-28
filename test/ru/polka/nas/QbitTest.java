@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 package ru.polka.nas;
 import java.util.*; import org.json.*;
 /** args: address of a 4.6, address of a 5.2, address of something else, its number of the pair */

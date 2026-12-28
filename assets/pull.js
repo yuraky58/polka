@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* Pulling a list down from its very top asks the NAS again, as people expect. The same as the button "refresh" of the page, where it has one. */
 const PULL = 72;

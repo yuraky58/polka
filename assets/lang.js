@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* Two languages, one source. Every text for people is written here in Russian and goes through one of these; the dictionary (assets/lang/*.json) has it in the other language. What is missing there is shown in Russian. How to write texts: docs/LANGUAGES.md. */
 const _key = s => typeof s === 'string' ? s : s.reduce((a, x, i) => a + '{' + (i - 1) + '}' + x), _get = k => DICT && DICT[k] || k;

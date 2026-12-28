@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* Auto Block of DSM: its rules, who is blocked now and who never will be. DSM answers "done" even when it has left an address in the other list, so after every change the list itself is asked. */
 const banAsk = (m, d) => dset('Core.Security.AutoBlock.Rules', m, d, false, 1), BANMOST = 5000;

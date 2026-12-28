@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* Shared folders and the properties of files. DSM gives out the fields of a shared folder only by the name of their group, so what it has not told is neither shown nor sent: a field left out stays as it is on the NAS. */
 const SHASK = ['hidden', 'encryption', 'recyclebin', 'advance_setting', 'share_quota', 'enable_share_cow', 'enable_share_compress', 'is_force_readonly'];

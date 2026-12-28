@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 package ru.polka.nas;
 import java.io.*; import java.util.*; import java.net.*; import org.json.*;
 /** DSM ties a session to the address it was opened from. At home the phone has one, through the outside address it has that of the router. args: switch of the test server */

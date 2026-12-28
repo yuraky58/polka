@@ -1,3 +1,4 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 package ru.polka.nas;
 import android.content.*; import java.util.*; import java.util.concurrent.*; import org.json.*;
 /** The photo backup itself, on a phone made of paper: what is sent when folders change while it runs. args: SQLite file. In it: 1..6 camera, 7..9 old pictures of A, 10..12 old ones of B, all named n<number>. */
