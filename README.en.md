@@ -45,7 +45,7 @@ Five themes, each light and dark.
 
 ## NAS management
 
-Disks, containers, virtual machines, processes, backups, an SSH terminal (password or key) and DSM settings without a browser. Package Center: update, install and remove. Downloads through Download Station or qBittorrent, whichever you use.
+Disks, containers, virtual machines, processes, backups, an SSH terminal (password or key) and DSM settings without a browser. Package Center: update, install and remove. Task Scheduler: create, edit and run scripts. Downloads through Download Station or qBittorrent, whichever you use.
 
 <img src="docs/en/7-control.jpg" alt="Disks, containers and backups" width="100%">
 
@@ -84,7 +84,7 @@ To check: `apksigner verify --print-certs Polka-8.31.1.apk`
 
 ## Good to know beforehand
 
-- Tested on one NAS and one phone.
+- Tested by a few people on their own NAS and phones, so not every model and DSM version has been seen.
 - Cameras: video and sound were tested on a real H.265 camera. Camera control and motion notifications were tested only on a simulation so far. Feedback is very welcome.
 - Management through ARC Control was not fully tested on a live system. Update the loader at your own risk and take a settings snapshot first.
 - Photos and the system part of DSM have no official description of their requests. Something may stop working after a major DSM update.
@@ -117,6 +117,10 @@ Without your own key the build is signed with a temporary one and will not insta
 - `test/` tests against a simulated DSM: `python3 test/run_net.py`, then `sh test/all.sh`. The first one starts a local sshd and a temporary user, so run it in a disposable environment
 
 </details>
+
+## Thanks
+
+For testing, reports and ideas: malahov, marunevich87 and AdvocateKH from Telegram, [sergeapollonov](https://github.com/sergeapollonov) on GitHub.
 
 ## License
 
