@@ -431,7 +431,8 @@ def extra(s,q,a,m):
             i=J("name"); assert J("blqinst") is True and J("volume_path")=="/volume1" and J("is_syno") is True and i not in [x["id"] for x in CAT["other"]],q; PLOG.append((m,i,J("installrunpackage")))
             if CAT["deny"]==i: return s.er(4532)
             PT[pre+i]=[0,"up"]; return s.ok({"progress":1e-05,"taskid":pre+i})
-        if m=="install" and "url" in q: i=J("name"); x=cat[i]; assert J("url")==x["link"] and J("checksum")==x["md5"] and J("filesize")==x["size"] and J("blqinst") is False; PT[pre+i]=[0,"dl"]; PLOG.append(("download",i)); return s.ok({"progress":1e-05,"taskid":pre+i})
+        if m=="install" and "url" in q and J("name") in [x["id"] for x in CAT["other"]] and q.get("is_syno")!="false": PLOG.append(("nosyno",J("name"))); return s.er(4501) # as DSM does
+        if m=="install" and "url" in q: i=J("name"); x=cat[i]; assert J("is_syno") is (i not in [y["id"] for y in CAT["other"]]) and J("beta") is False and J("type")==x.get("type",0) and J("operation")=="install",q; assert J("url")==x["link"] and J("checksum")==x["md5"] and J("filesize")==x["size"] and J("blqinst") is False; PT[pre+i]=[0,"dl"]; PLOG.append(("download",i)); return s.ok({"progress":1e-05,"taskid":pre+i})
         if m=="install" and CAT["deny"]==J("path").split(pre)[1]: return s.er(4521)
         if m=="install": i=J("path").split(pre)[1]; assert J("check_codesign") is (i not in [x["id"] for x in CAT["other"]]) and J("extra_values")=="{}"; PLOG.append((m,i,J("volume_path"))); PK[i]=[cat[i]["dname"],cat[i]["version"],"running"]; return s.ok({"packageName":cat[i]["dname"],"worker_message":[]})
         if m=="status":
