@@ -96,6 +96,7 @@ final class Arr {
         if (torr() && patch && p.equals("settings")) { // written only whole: what is not changed stays as it was
             Object now = raw("POST", p, null, "{\"action\":\"get\"}"); if (!(now instanceof JSONObject) || !(body instanceof JSONObject)) throw new IOException("ARR none"); return clean(raw("POST", p, null, new JSONObject().put("action", "set").put("sets", merge((JSONObject) now, (JSONObject) body)).toString()), false); }
         if (!may(kind, patch ? "PUT" : test ? "POST" : m, p) || patch && !may(kind, "GET", p)) throw new IOException("ARR path");
+        if (torr() && p.equals("torrents")) return raw(m, p, q, body == null ? null : body.toString()); // nothing secret there, and what is cut out of a note would be written back cut
         if (!patch && !test) return clean(raw(m, p, q, body == null ? m.equals("POST") && seerr() ? "{}" : null : body.toString()), m.equals("GET") && LISTS.contains(p));
         JSONObject ch = body instanceof JSONObject ? (JSONObject) body : new JSONObject(), now = p.equals(one) ? null : (JSONObject) raw("GET", p, null, null); JSONObject x = now == null ? ch : merge(now, ch);
         return clean(patch ? raw("PUT", p, q, x.toString()) : raw("POST", one + "/test", new JSONObject().put("forceTest", true), x.toString()), false);

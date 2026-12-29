@@ -2,6 +2,7 @@
 import json,threading,io,time,datetime,copy,re
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 from urllib.parse import parse_qs,urlsplit
+import os; LOGF=os.environ.get("ARRLOG","")
 KEY="0123456789abcdef0123456789abcdef"
 def iso(d,h=20): return (datetime.datetime.now(datetime.timezone.utc).replace(hour=h,minute=0,second=0,microsecond=0)+datetime.timedelta(days=d)).strftime("%Y-%m-%dT%H:%M:%SZ")
 def pic(n,w=250,h=375):
@@ -70,7 +71,12 @@ def arr(S,m,p,q,b,raw):
     if p=="queue/status": return 200,dict(totalCount=len(S["queue"]),errors=False,warnings=any(x["trackedDownloadStatus"]=="warning" for x in S["queue"]))
     if p=="queue/details": return 200,[x for x in S["queue"] if (str(x.get(iid))==g(iid) if g(iid) else str(x.get("albumId")) in q.get("albumIds",[]))]
     if p=="queue": return page(S["queue"])
-    if s[0]=="queue" and m=="DELETE": S["qdel"]={a:v[0] for a,v in q.items()}; S["queue"]=[x for x in S["queue"] if x["id"]!=int(s[1])]; return 200,{}
+    if s[0]=="queue" and m=="DELETE": # with one row the whole download goes, as in the real ones
+        S["qdel"]={a:v[0] for a,v in q.items()}; d={x["downloadId"] for x in S["queue"] if x["id"] in (b["ids"] if s[1]=="bulk" else [int(s[1])])}; S["qone"]=S.get("qone",0)+1
+        if not d: return 404,dict(message="NotFound")
+        S["queue"]=[x for x in S["queue"] if x["downloadId"] not in d]; return 200,{}
+    if S.get("warn") and m in("PUT","POST") and s[0]=="indexer" and s[-1]!="test" and g("forceSave")!="true": return 400,[dict(isWarning=True,propertyName="",errorMessage="No results were returned from your indexer")]
+    if p=="manualimport" and g(iid) and not g("downloadId") and k!="lidarr": return 200,[dict(id=1,path="/data/x/library.mkv",relativePath="library.mkv",name="library",size=1,quality=Q("WEBDL-720p",5),languages=[],rejections=[])]
     if p=="command": 
         if m=="GET": return 200,S["command"]
         S["cmds"].append(b); return 201,dict(id=9,name=b["name"],status="queued")
@@ -229,7 +235,7 @@ def serve(port,kind,pre="",W=None):
             if u.path==pre+"/ping" and kind!="seerr": return s.out(200,b'{"status":"OK"}')
             if "/imageproxy/" in u.path: return s.out(404,b'{"message":"Image caching is disabled."}') if not W.get("proxy") else s.out(200,pic(int(re.findall(r"p(\d+)",u.path)[-1])),"image/jpeg")
             if not u.path.startswith(root): return s.out(302,b"",Location=pre+"/login")
-            p=u.path[len(root):]; b=json.loads(raw) if raw else {}; W["log"].append((s.command,p,q,b)); good=s.headers.get("X-Api-Key")==W["key"]
+            p=u.path[len(root):]; b=json.loads(raw) if raw else {}; W["log"].append((s.command,p,q,b)); LOGF and open(LOGF,"a").write(json.dumps([kind,s.command,u.path,q,b if raw else None])+"\n"); good=s.headers.get("X-Api-Key")==W["key"]
             if kind=="seerr":
                 if p in("auth/local","auth/jellyfin"):
                     if b.get("password")!="p&ss=ё" or b.get("email" if p=="auth/local" else "username") not in("anna@example.org","anna"): return s.out(403,b'{"message":"Access denied."}')
