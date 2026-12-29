@@ -466,7 +466,7 @@ def extra(s,q,a,m):
             return s.ok(dict(finished=False,installing=p[0]>3,progress=min(.99,p[0]/4),success=True,taskid=k))
     if n=="Core.Package.Control": PK[J("id")[0]][2]="running" if m=="start" else "stop"; return s.ok()
     if n=="Docker.Container":
-        if m=="list": return s.ok({"containers":[dict(name=k,id="id-"+k,image=v[0],status=v[1]) for k,v in DC.items()]})
+        if m=="list": return s.ok({"containers":[dict(name=k,id="id-"+k,image=v[0],status=v[1],State={"StartedAt":time.strftime("%Y-%m-%dT%H:%M:%S.12Z",time.gmtime(time.time()-12.3*86400))}) for k,v in DC.items()]})
         DC[J("name")][1]="running" if m=="start" else "exited"; return s.ok()
     if n=="Core.CurrentConnection": return s.ok({"items":[{"who":"anna","type":"HTTP/HTTPS","from":"192.168.1.44","descr":"Synology Drive Client for Windows, DESKTOP-LONGNAME","time":"2026/12/21 23:40:11"}]})
     if n=="Core.SyslogClient.Log": return s.ok({"items":[{"descr":"User [anna] from [192.168.1.44] logged in successfully via [DSM].","level":"info","time":"2026/12/21 23:40:11","who":"anna"},{"descr":"Drive 10 S.M.A.R.T. attribute warning.","level":"warning","time":"2026/12/21 03:00:02","who":"SYSTEM"}]})
