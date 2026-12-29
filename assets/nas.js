@@ -72,7 +72,7 @@ function drawNas() {
       set = h('button', { className: 'card2 wideb', on: { click: dsmHome } }, ic('gear'), h('span', null, h('b', null, _t('Настройки DSM'))), ic('next')),
       acts8 = gridCard();
     // Wide: what opens other pages stays on the left, the figures on the right give way to the opened page.
-    const fr = favRow(['cam', 'cmd', 'cont', 'dir', 'file']), cc = copyCard(), fc = devCard(), cm = camCard();
+    const fr = favRow(['cam', 'cmd', 'cont', 'dir', 'file'], true), cc = copyCard(), fc = devCard(), cm = camCard();
     const own = skin().home; if (own) body.push(...own({ info, say_, fr, cm, dc, sc, cc, fc, set, acts8, bad, y, p }).filter(Boolean)); else body.push(say_, fr, wide() ? h('div', { className: 'dash2' }, h('div', { className: 'dash' }, cm, set, acts8, sc, cc, fc), h('div', { className: 'dash' }, dc, live())) : h('div', { className: 'dash' }, dc, sc, cm, cc, fc, live(), set, acts8));
   }
   return h('div', { className: 'page' }, top, h('div', { className: 'scroll nas', id: 'list' }, body, h('div', { className: 'pad' })));

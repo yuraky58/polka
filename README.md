@@ -45,7 +45,9 @@ Five themes, each light and dark.
 
 ## NAS management
 
-Disks, containers, virtual machines, processes, backups, an SSH terminal (password or key) and DSM settings without a browser. A new container from a search, an image name, a `docker run` command or a compose file, with every stage shown. Container settings: ports, folders, memory, variables and the compose file. A security check that only reads the settings and tells what to close first. Package Center: update, install and remove. Task Scheduler: create, edit and run scripts. Downloads through Download Station or qBittorrent, whichever you use.
+Settings of Polka itself (look, bar, favourites, service addresses) can be saved to a file without passwords or keys and restored on another phone.
+
+Disks, containers, virtual machines, processes, backups, an SSH terminal (password or key) and DSM settings without a browser. A new container from a search, an image name, a `docker run` command or a compose file, with every stage shown, on the live chip of the phone too when Polka is minimised. Container settings: ports, folders, memory, variables and the compose file. A security check that only reads the settings and tells what to close first. Package Center: update, install and remove. Task Scheduler: create, edit and run scripts. Downloads through Download Station or qBittorrent, whichever you use.
 
 <img src="docs/en/7-control.jpg" alt="Disks, containers and backups" width="100%">
 
@@ -84,7 +86,7 @@ SHA-256 fingerprint of the official build’s signing certificate:
 EB:10:03:19:7C:2D:7A:FD:65:4C:EF:E5:78:D1:3C:52:52:67:BA:EF:28:09:A0:A6:21:C3:F3:A8:D5:B3:D6:D4
 ```
 
-To check: `apksigner verify --print-certs Polka-8.34.apk`
+To check: `apksigner verify --print-certs Polka-8.35.apk`
 
 </details>
 

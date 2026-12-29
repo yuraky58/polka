@@ -21,7 +21,7 @@ import org.json.*;
 
 public class MainActivity extends Activity implements Transfers.Listener {
     private static final String ORIGIN = "https://polka.local/";
-    private static final int FILES = 1, FOLDER = 2, SHOT = 3, PAGES = 4, TREE = 5, AGAIN = 6; private static final int FREED = 77; private static JSONObject clip;
+    private static final int FILES = 1, FOLDER = 2, SHOT = 3, PAGES = 4, TREE = 5, AGAIN = 6; private static final int FREED = 77, SETSOUT = 78, SETSIN = 79; private static String setsText; private static JSONObject clip;
     /** Files chosen on the phone, by id: the UI never sees or sends raw URIs. */
     private static final Map<Integer, JSONObject> picked = new ConcurrentHashMap<Integer, JSONObject>();
     private static int nextPick = 1;
@@ -133,7 +133,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
         private final Handler h = new Handler(Looper.getMainLooper()); private final Runnable say = new Runnable() { public void run() { emit("gallery", "1"); } };
         @Override public void onChange(boolean self) { h.removeCallbacks(say); h.postDelayed(say, 1200); }
     };
-    @Override protected void onDestroy() { if (Transfers.ui == this) Transfers.ui = null; ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(net); if (below != null) ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(below); getContentResolver().unregisterContentObserver(gallery); if (ssh != null) ssh.close(); pool.shutdown(); peek.close(); scene.close(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (Transfers.ui == this) Doing.gone(getApplicationContext()); if (Transfers.ui == this) Transfers.ui = null; ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(net); if (below != null) ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(below); getContentResolver().unregisterContentObserver(gallery); if (ssh != null) ssh.close(); pool.shutdown(); peek.close(); scene.close(); web.destroy(); super.onDestroy(); }
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c); respeak();
         web.getSettings().setTextZoom(Math.round(100 * c.fontScale));
@@ -163,6 +163,9 @@ public class MainActivity extends Activity implements Transfers.Listener {
     private void js(final String code) {
         runOnUiThread(new Runnable() { public void run() { if (!dead && !isDestroyed()) web.evaluateJavascript(code, null); } });
     }
+    /** While the page is out of sight the system slows its clock down, so the steps of a work are timed from here. */
+    private boolean pulsing; private final Handler heart = new Handler(Looper.getMainLooper());
+    private void pulse() { if (pulsing) return; pulsing = true; heart.postDelayed(new Runnable() { public void run() { if (!Doing.on || isDestroyed()) { pulsing = false; return; } emit("beat", "null"); heart.postDelayed(this, 1000); } }, 1000); }
     private void emit(String name, String json) { if (ready) js("__polka.ev(" + JSONObject.quote(name) + "," + json + ")"); }
     private void reply(int id, boolean ok, String json) { js("__polka.res(" + id + "," + ok + "," + json + ")"); }
     @Override public void music(String what) { emit("music", what == null ? MusicService.json() : JSONObject.quote(what)); }
@@ -200,6 +203,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
     private Object handle(String m, JSONObject a) throws Exception {
         switch (m) {
             case "boot": {
+                Doing.gone(getApplicationContext()); // a page that has just come up leads no work
                 JSONObject o = new JSONObject().put("dark", dark()).put("transfers", Transfers.json()).put("tab", startTab).put("limit", Transfers.limit(this, new JSONObject())).put("vlc", vlc());
                 o.put("list", store.open()).put("current", store.currentId()).put("insets", new JSONArray(insets)).put("backup", Backup.json(this)).put("watch", WatchJob.json(this)).put("offline", Offline.json(this)).put("app", appState()).put("news", Fresh.json(this)).put("music", new JSONTokener(MusicService.json()).nextValue()).put("free", Free.json()).put("pairs", Pairs.json(this)).put("contacts", Contacts.json(this)).put("hinge", getPackageManager().hasSystemFeature("android.hardware.sensor.hinge_angle"));
                 synchronized (incoming) { if (clip != null) o.put("clip", clip); clip = null; if (jump != null) o.put("jump", jump); jump = null; }
@@ -456,6 +460,11 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 runOnUiThread(new Runnable() { public void run() { startActivity(i); } }); return null;
             }
             case "pick": pick(a.getString("kind")); return null;
+            case "doing": if (!a.has("good") && !Doing.on) askNotes(); Doing.told(getApplicationContext(), store.currentId(), a); runOnUiThread(new Runnable() { public void run() { if (Doing.on) pulse(); } }); return null;
+            case "restart": runOnUiThread(new Runnable() { public void run() { if (!isFinishing()) { ready = false; recreate(); } } }); return null;
+            case "setsSave": case "setsLoad": { final boolean out = m.equals("setsSave"); if (out) { setsText = a.getString("text"); if (setsText.length() > 1 << 20) throw new IOException("BIGKEY"); }
+                final Intent i = new Intent(out ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(out ? "application/json" : "*/*"); if (out) i.putExtra(Intent.EXTRA_TITLE, a.getString("name"));
+                runOnUiThread(new Runnable() { public void run() { try { startActivityForResult(i, out ? SETSOUT : SETSIN); } catch (ActivityNotFoundException e) { emit("nopicker", "null"); } } }); return null; }
             case "upload": {
                 JSONArray l = a.getJSONArray("items"); askNotes();
                 for (int i = 0; i < l.length(); i++) {
@@ -653,6 +662,11 @@ public class MainActivity extends Activity implements Transfers.Listener {
             if (res != RESULT_OK || f.length() == 0) { f.delete(); return; }
             pool.execute(new Runnable() { public void run() { page(Uri.fromFile(f), f); } }); return;
         }
+        if (code == SETSOUT || code == SETSIN) { final Uri u = res == RESULT_OK && d != null ? d.getData() : null; final String t = setsText; setsText = null; if (u == null || !"content".equals(u.getScheme())) return;
+            pool.execute(new Runnable() { public void run() { try {
+                if (code == SETSOUT) { if (t == null) throw new IOException(); OutputStream o = getContentResolver().openOutputStream(u, "wt"); if (o == null) throw new FileNotFoundException(); try { o.write(t.getBytes("UTF-8")); } finally { o.close(); } emit("setsOut", "true"); return; }
+                InputStream in = getContentResolver().openInputStream(u); if (in == null) throw new FileNotFoundException(); ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] q = new byte[8192]; int n; try { while ((n = in.read(q)) > 0) { b.write(q, 0, n); if (b.size() > 1 << 20) throw new IOException("BIGKEY"); } } finally { in.close(); } emit("setsIn", JSONObject.quote(new String(b.toByteArray(), "UTF-8")));
+            } catch (Exception e) { emit(code == SETSOUT ? "setsOut" : "setsIn", "null"); } } }); return; }
         if (code == FREED) { try { emit("freed", res == RESULT_OK ? Free.removed().toString() : "null"); } catch (JSONException e) { } return; }
         if (code == TREE) { if (res != RESULT_OK || d == null || d.getData() == null) return; final Uri t = d.getData(); try { getContentResolver().takePersistableUriPermission(t, 3); } catch (SecurityException e) { emit("treefail", "null"); return; } pool.execute(new Runnable() { public void run() { String n = Say.t("Папка"); try { n = title(DocumentsContract.buildDocumentUriUsingTree(t, DocumentsContract.getTreeDocumentId(t))); } catch (RuntimeException e) { } try { emit("tree", new JSONObject().put("uri", t.toString()).put("name", n).toString()); } catch (JSONException e) { } } }); return; }
         if (res != RESULT_OK || d == null) { if (code == FILES || code == FOLDER) emit("picknone", "null"); return; }

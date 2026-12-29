@@ -199,7 +199,9 @@ async function listDir(p) {
   if (!p) return (await FS('List', 2, 'list_share', { additional: ['time', 'volume_status'] })).shares.map(row);
   return (await FS('List', 2, 'list', { folder_path: J(p), limit: 0, additional: ['size', 'time'] })).files.map(row);
 }
-const wait = ms => new Promise(r => setTimeout(r, ms));
+/* The beat comes from Android while a long work goes on: out of sight the page's own clock may tick once a minute. */
+const WAITS = new Set(), wait = ms => new Promise(r => { const w = { at: Date.now() + ms, go() { clearTimeout(t); WAITS.delete(w); r(); } }, t = setTimeout(() => w.go(), ms); WAITS.add(w); });
+const waitsDue = () => [...WAITS].forEach(w => { if (Date.now() >= w.at) w.go(); });
 async function task(name, ver, params, title, secret) { // long server-side jobs: copy, move, delete
   const t = await (secret ? fsSafe : FS)(name, ver, 'start', params), id = J(t.taskid); let s, bar, stopped = false, d = {}, miss = 0;
   const timer = setTimeout(() => { s = sheet(x => x.set(h('h2', null, title), h('div', { className: 'bar' }, bar = h('i', { style: { width: '0%' } })), h('div', { className: 'btns' }, h('button', { className: 'btn', on: { click: () => { stopped = true; } } }, _t('Остановить')), h('button', { className: 'btn', on: { click: () => x.close() } }, _t('Свернуть'))))); }, 700);
