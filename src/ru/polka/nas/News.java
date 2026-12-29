@@ -13,8 +13,10 @@ final class News {
     static JSONObject read(String json) throws IOException, JSONException {
         JSONObject o = new JSONObject(json); Matcher m = TAG.matcher(o.optString("tag_name")); if (!m.matches() || o.optBoolean("draft") || o.optBoolean("prerelease")) throw new IOException("BADNEWS"); String v = m.group(1), f = "Polka-" + v + ".apk"; boolean file = false; JSONArray l = o.optJSONArray("assets");
         for (int i = 0; l != null && i < l.length(); i++) if (l.optJSONObject(i) != null && f.equals(l.optJSONObject(i).optString("name"))) file = true;
-        return new JSONObject().put("ver", v).put("text", words(o.optString("body"))).put("page", HOME + "/tag/Polka-" + v).put("file", file ? HOME + "/download/Polka-" + v + "/" + f : JSONObject.NULL);
+        return new JSONObject().put("ver", v).put("text", words(part(o.optString("body"), Say.lang()))).put("page", HOME + "/tag/Polka-" + v).put("file", file ? HOME + "/download/Polka-" + v + "/" + f : JSONObject.NULL);
     }
+    /** The notes are written in two languages, each under its own heading. Notes without such headings are taken whole. */
+    static String part(String b, String lang) { String s = b.replace("\r", ""); Matcher m = Pattern.compile("(?ms)^#+ *(English|\u0420\u0443\u0441\u0441\u043a\u0438\u0439)[ \t]*$(.*?)(?=^#+ *(?:English|\u0420\u0443\u0441\u0441\u043a\u0438\u0439)[ \t]*$|\\z)").matcher(s); String any = null; while (m.find()) { if (m.group(1).equals("English") != lang.equals("ru")) return m.group(2); any = m.group(2); } return any == null ? s : any; }
     /** The description without the marks of Markdown and without the checksum. */
     static String words(String b) {
         String s = b.replace("\r", ""); int k = s.indexOf("SHA-256"); if (k >= 0) s = s.substring(0, k); s = s.replaceAll("!\\[[^\\]]*\\]\\([^)]*\\)", "").replaceAll("\\[([^\\]]*)\\]\\([^)]*\\)", "$1").replaceAll("(?m)^#+\\s*", "").replaceAll("(?m)^[-*]\\s+", "\u2022 ").replaceAll("[*`]", "").replaceAll("\n{3,}", "\n\n").trim(); return s.length() > 1500 ? s.substring(0, 1500) + "\u2026" : s;

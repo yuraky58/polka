@@ -339,13 +339,18 @@ public class Syno {
     }
 
     /** DSM and package releases differ in API versions, so the wanted one is fitted into the supported range. */
-    private int fit(String api, int ver) {
-        JSONObject i = info == null ? null : info.optJSONObject(api);
+    private synchronized int fit(String api, int ver) {
+        renew(api, ver, 5 * 60000L); JSONObject i = info == null ? null : info.optJSONObject(api);
         return i == null ? ver : Math.max(i.optInt("minVersion", 1), Math.min(ver, i.optInt("maxVersion", ver)));
     }
+    /** A package that was updated meanwhile knows more than the list says that was read before. A list that cannot be read again stays as it was. */
+    private synchronized void renew(String api, int ver, long age) {
+        JSONObject old = info, i = old == null ? null : old.optJSONObject(api); long at = infoAt; if (i == null || i.optInt("maxVersion", ver) >= ver || System.currentTimeMillis() - at < age) return;
+        info = null; try { cgi("SYNO.API.Auth"); } catch (IOException e) { if (info == null) info = old; } infoAt = System.currentTimeMillis();
+    }
     public boolean has(String api) throws IOException { cgi("SYNO.API.Auth"); return info.has(api); }
-    /** The newest version of an API that this NAS knows, 0 when it has none. */
-    public int max(String api) throws IOException { cgi("SYNO.API.Auth"); JSONObject i = info.optJSONObject(api); return i == null ? 0 : i.optInt("maxVersion", 1); }
+    /** The newest version of an API that this NAS knows, 0 when it has none. want: the one that is hoped for. */
+    public int max(String api, int want) throws IOException { cgi("SYNO.API.Auth"); renew(api, want, 5000); JSONObject i = info.optJSONObject(api); return i == null ? 0 : i.optInt("maxVersion", 1); }
 
     private synchronized String cgi(String api) throws IOException {
         // Asked again for an unknown API: a package may have been installed since
