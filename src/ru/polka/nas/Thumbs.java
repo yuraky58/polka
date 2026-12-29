@@ -10,7 +10,7 @@ import org.json.*;
 
 /** Previews from the NAS with a disk cache. No Android classes here, so it is tested on a plain JVM. */
 final class Thumbs {
-    private static final Semaphore gate = new Semaphore(8);
+    private static final Semaphore gate = new Semaphore(10);
 
     /** space is null for File Station, otherwise SYNO.Foto or SYNO.FotoTeam; id is a path or a photo unit id. */
     static File get(Syno nas, File dir, String space, String size, String key, String id) throws IOException {

@@ -192,6 +192,7 @@ GR={"administrators":["admin","otp"],"users":["admin","otp","anna"],"семья"
 CE=[dict(id="aa",desc="",is_default=True,valid_till="Mar 12 10:00:00 2027 GMT",subject=dict(common_name="nas.example",sub_alt_name=["nas.example"]),issuer=dict(common_name="R11",organization="Let's Encrypt"),services=[dict(display_name="DSM Desktop Service",service="default",owner="root",isPkg=False,subscriber="system")]),dict(id="bb",desc="Старый",is_default=False,valid_till="Jan 02 10:00:00 2026 GMT",subject=dict(common_name="synology"),issuer=dict(common_name="Synology"),services=[])]
 PX=[]; QS=[]
 EXTRA+=["SYNO."+n for n in CONF]+["SYNO.Core.Share","SYNO.Core.Share.Permission","SYNO.Core.User","SYNO.Core.User.Group","SYNO.Core.Group","SYNO.Core.Group.Member","SYNO.Core.TaskScheduler","SYNO.Core.Certificate","SYNO.Core.Certificate.CRT","SYNO.Core.Certificate.Service","SYNO.Core.AppPortal.ReverseProxy"]
+NOTES=[]
 JSONF={"SYNO.Core.DSMNotify","SYNO.Core.DSMNotify.Strings","SYNO.Core.Terminal","SYNO.Core.SNMP","SYNO.Core.Certificate.CRT"} # these want strings in quotes
 EXTRA+=["SYNO.Core.Security.AutoBlock.Rules"]; JSONF=set(JSONF)|{"SYNO.Core.Security.AutoBlock.Rules","SYNO.Core.Package.Installation","SYNO.Core.Package.Installation.Download","SYNO.Core.Package.Uninstallation","SYNO.Core.Package.Setting.Volume"}
 NB=[dict(object_id="1_A",title="",preset=True,stack="",items=[]),dict(object_id="1_B",title="Дача",preset=False,stack="",items=[])]
@@ -332,6 +333,23 @@ def settings(s,q,n,m):
             PX[i[0]]=e; return s.ok()
         PX[:]=[x for x in PX if x["UUID"] not in J("uuids")]; return s.ok()
     s.er(103)
+def conts(s,m,q):
+    nm=q.get("name","").strip('"')
+    if m=="get":
+        if nm not in CP: return False
+        p,hc,mt=CP[nm]; s.ok({"profile":p,"details":{"HostConfig":hc,"Config":{"Cmd":["x"]},"Mounts":mt}}); return True
+    if m=="create":
+        p=json.loads(q["profile"]); DK.append(("create",p["name"])); assert p["name"] not in DC,p["name"]; assert "id" not in p and json.loads(q["is_run_instantly"]) is False
+        if CF["make"] and (CF["make"]=="all" or not p["name"].endswith("-polka")): s.er(1202); return True
+        old=CP[p["name"].replace("-polka","")] if p["name"].replace("-polka","") in CP else CP["jellyfin-polka"]
+        DC[p["name"]]=[p["image"],"created"]; CP[p["name"]]=[p,dict(old[1],Memory=p["memory_limit"],**({"Devices":None} if CF["lose"] else {})),[]]; s.ok({"name":p["name"]}); return True
+    if m in("start","stop","delete"):
+        DK.append((m,nm))
+        if m=="delete": assert DC[nm][1]!="running"; DC.pop(nm); CP.pop(nm,None)
+        else: DC[nm][1]="running" if m=="start" else "exited"
+        if m=="start" and CF["run"]==nm: DC[nm][1]="exited"
+        s.ok(); return True
+    return False
 def extra(s,q,a,m):
     if a=="SYNO.Core.ExternalDevice.Storage.USB" and "usb" in PLUG: PLUG["n"]=PLUG.get("n",0)+1; assert json.loads(q["additional"])==["all"]; return s.ok({"devices":PLUG["usb"]})
     if a in X4: return extras(s,q,a[5:],m)
@@ -569,19 +587,26 @@ def extra(s,q,a,m):
         if PULL["n"]>3: IMGS[0].update(id="sha:new",upgradable=False)
         return s.ok({"images":IMGS,"total":len(IMGS)})
     if n=="Docker.Project":
+        if m=="get": return s.ok({"id":"p1","name":"media","share_path":"/docker/media","content":COMP[0]})
+        if m=="update": COMP[0]=q["content"] if q["content"][0]!='"' else json.loads(q["content"]); DK.append(("update",COMP[0])); return s.ok()
+        if m=="build_stream" and "broken" in COMP[0]: DK.append(("build","p1")); return s.out(b"Error response from daemon: Bind mount failed: '/volume1/docker/x' does not exist\nExit Code: 1\n","text/plain")
         if m=="build_stream": DK.append(("build",json.loads(q["id"]))); return s.out(b" Container web Recreated\nExit Code: 0\n","text/plain")
         return s.ok({"p1":{"id":"p1","name":"media","containerIds":["id-"+PROJ[0]] if PROJ[0] else [],"status":"RUNNING"}})
+    if n=="Docker.Container" and CP and conts(s,m,q): return
     if n=="Docker.Container" and m=="get": return s.ok({"details":{},"profile":{"name":q["name"],"port_bindings":[{"container_port":8096,"host_port":8096,"type":"tcp"},{"container_port":1900,"host_port":1900,"type":"udp"}]}})
     if n=="Docker.Container" and m in("stop","start","delete"):
         DK.append((m,json.loads(q["name"]),q.get("preserve_profile")))
         if m=="delete": assert q["preserve_profile"]=="true" and q["force"]=="false"; return s.ok()
-    if n=="Core.DSMNotify": assert q["action"]=='"load"',q; return s.ok({"items":[dict(time=int(now-900),level="NOTIFICATION_WARN",title="IPBlocked",className="SYNO.SDS.MailPlusServer.Instance",isEncoded=False,msg=['{"%IP%":"186.239.41.74","%HOSTNAME%":"SA6400","%APP%":"MailPlus Server","DESKTOP_NOTIFY_CLASSNAME":"x"}']),dict(time=int(now-9000),level="NOTIFICATION_INFO",title="UPSConnected",className="",msg=['{"%HOSTNAME%":"SA6400"}']),dict(time=int(now-99000),level="NOTIFICATION_ERROR",title="VolLow",className="",msg=['{"%VOL%":"%_V% 1","%_V%":"dsm:volume:volume","%HOSTNAME%":"<b>SA</b>"}']),dict(time=int(now-199000),level="NOTIFICATION_INFO",title="Скрипт отработал",className="",msg=["Скопировано 5 файлов"])]})
+    if n=="Core.DSMNotify": assert q["action"]=='"load"',q; return s.ok({"items":NOTES or [dict(time=int(now-900),level="NOTIFICATION_WARN",title="IPBlocked",className="SYNO.SDS.MailPlusServer.Instance",isEncoded=False,msg=['{"%IP%":"186.239.41.74","%HOSTNAME%":"SA6400","%APP%":"MailPlus Server","DESKTOP_NOTIFY_CLASSNAME":"x"}']),dict(time=int(now-9000),level="NOTIFICATION_INFO",title="UPSConnected",className="",msg=['{"%HOSTNAME%":"SA6400"}']),dict(time=int(now-99000),level="NOTIFICATION_ERROR",title="VolLow",className="",msg=['{"%VOL%":"%_V% 1","%_V%":"dsm:volume:volume","%HOSTNAME%":"<b>SA</b>"}']),dict(time=int(now-199000),level="NOTIFICATION_INFO",title="Скрипт отработал",className="",msg=["Скопировано 5 файлов"])]})
     if n=="Core.DSMNotify.Strings":
         p=json.loads(q["pkgName"]); return s.ok({"UPSConnected":dict(title="x",msg="ИБП подключен к %HOSTNAME%",level="i"),"VolLow":dict(title="x",msg="%VOL% на %HOSTNAME%: мало места. %PRE_APP_LINK%Открыть%POST_APP_LINK%<br>",level="e")} if p=="dsm" and "rus" in q["lang"] else {"IPBlocked":dict(title="x",msg="IP-адрес [%IP%] заблокирован на %HOSTNAME% через %APP%",level="w")} if p=="SynologyPhotos" else {})
     if n=="Core.SyslogClient.Log" and q.get("logtype")=="connection": return s.ok({"items":[{"time":"2026/12/25 00:01:00","descr":"User [anna] from [192.168.1.44] signed in to [DSM] successfully via [password].","level":"info","who":"anna"},{"time":"2026/12/24 23:00:00","descr":"User [admin] from [203.0.113.7] failed to sign in to [DSM] via [password] due to authorization failure.","level":"warn","who":"admin"}],"total":2})
     if n.endswith("Browse.Folder"): assert json.loads(q["id"])==1; return s.ok({"folder":{"id":1,"name":"/Camera","parent":0}})
     return old6(s,q,a,m)
 PROJ=[""]
+COMP=["services:\n  web:\n    image: nginx\n"]
+CP={} # name: [profile, HostConfig, mounts]; filled by the test of container settings
+CF={"make":"","run":"","lose":False}
 
 # ---- 8.9: Surveillance Station, only where a test asks for it
 import mock_cam
