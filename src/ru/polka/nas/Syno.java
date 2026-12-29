@@ -157,7 +157,7 @@ public class Syno {
             if (home != null && !atHome()) try { checkHome(); if (atHome()) return true; } catch (IOException e) { }
             String at; HttpURLConnection c; try { at = way(); c = conn(at, HELLO, false); } catch (IOException e) { return false; }
             try { c.setConnectTimeout(4000); c.setReadTimeout(6000); return parse(c, "SYNO.API.Info").has("SYNO.API.Auth"); }
-            catch (IOException e) { String was = route; if (!left(e, at) && was.equals(route)) return false; } finally { c.disconnect(); }
+            catch (IOException e) { String was = route; homeSaid = 0; if (!left(e, at) && was.equals(route)) return homeSaid > 0; } finally { c.disconnect(); }
         }
         return false;
     }
@@ -172,7 +172,7 @@ public class Syno {
     /** The phone is on another network: what was found before may not hold there. */
     /** Counts the changes of the network: what was proved in one of them says nothing about another. */
     volatile int nets;
-    public void fresh() { nets++; barred = 0; tls = null; tlsBad = 0; if (route.equals(quick)) route = base; quick = null; quickBad = 0; }
+    public void fresh() { homeSaid = spareAt = 0; nets++; barred = 0; tls = null; tlsBad = 0; if (route.equals(quick)) route = base; quick = null; quickBad = 0; }
     public boolean relayed() { return relay && route.equals(quick); }
     /** home, main, quick (QuickConnect, straight to the NAS) or relay (through a server of Synology). */
     public String via() { return atHome() ? "home" : route.equals(quick) ? relay ? "relay" : "quick" : "main"; }
@@ -181,7 +181,7 @@ public class Syno {
     /** Set while passwords and keys are being sent: then only https will do. */
     private final ThreadLocal<Boolean> safe = new ThreadLocal<Boolean>();
 
-    public void home(String url, String pin) { nets++; barred = 0; tls = null; tlsBad = 0; proved = false; route = rest(); home = url; homePin = pin; }
+    public void home(String url, String pin) { homeSaid = spareAt = 0; nets++; barred = 0; tls = null; tlsBad = 0; proved = false; route = rest(); home = url; homePin = pin; }
     /** Whether what is said now is encrypted on its way. */
     boolean secure() { return route.startsWith("https:"); }
     boolean hasHome() { return home != null; }
@@ -214,12 +214,21 @@ public class Syno {
         } catch (IOException e) { homeBad = e; route = rest(); if (route.equals(quick) && !only) strayed = System.currentTimeMillis(); throw map(e); }
         finally { c.disconnect(); }
     }
+    private volatile long homeSaid; private long spareAt; private int spared; private final Object asking = new Object();
+    /** Asks the home address once more before it is left. Three times in twenty seconds at most: a home where only this question gets an answer is of no use. */
+    private boolean stands(String h) {
+        synchronized (asking) {
+            long now = System.currentTimeMillis(); if (!route.equals(h)) return false; if (now - homeSaid < 2000) return true; if (now - spareAt > 20000) { spareAt = now; spared = 0; } if (++spared > 3) return false;
+            HttpURLConnection c = null; try { c = conn(h, HELLO, false); c.setConnectTimeout(1500); c.setReadTimeout(2500); if (!parse(c, "SYNO.API.Info").has("SYNO.API.Auth")) return false; homeSaid = System.currentTimeMillis(); return true; } catch (IOException x) { return false; } finally { if (c != null) c.disconnect(); }
+        }
+    }
     /** This address does not answer: go on over the next one. True if the request surely was not sent, so it may be repeated. */
     private boolean left(IOException e, String used) {
         // A cancelled transfer or a missing file on the phone is no reason to leave the home network.
         if (e instanceof ApiError || e instanceof Halt || e instanceof SizeError || e instanceof FileNotFoundException) return false;
         String m = String.valueOf(e.getMessage()).toLowerCase(Locale.ROOT); boolean unsent = e instanceof ConnectException || e instanceof NoRouteToHostException || e instanceof UnknownHostException || (e instanceof SocketTimeoutException && m.contains("connect"));
         if (used.equals(tls)) { tls = null; tlsBad = System.currentTimeMillis(); return unsent; }
+        if (used.equals(home) && !(e instanceof CertError) && !(e instanceof SSLException) && stands(used)) return unsent; // one request that broke off is no reason to leave a home that answers
         if (used.equals(home)) { if (route.equals(used)) route = rest(); strayed = System.currentTimeMillis(); return unsent; }
         if (used.equals(quick)) { quick = null; if (route.equals(used)) route = base; return unsent; }
         if (qc == null || only || !unsent) return false;
