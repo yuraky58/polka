@@ -4374,7 +4374,7 @@
 "сначала старые": "oldest first",
 "снимки": "snapshots",
 "снимок {0}": "snapshot {0}",
-"сняты телефоном {0}, не вышло {1}{2}{3}": "taken by the phone {0}, failed {1}{2}{3}",
+"сняты телефоном {0}, из целого файла {1}, не вышло {2}{3}{4}": "taken by the phone {0}, from a whole file {1}, failed {2}{3}{4}",
 "снять через {0} {1}": "unblock after {0} {1}",
 "сообщество": "community",
 "спецвыпуски": "specials",

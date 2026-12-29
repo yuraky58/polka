@@ -23,10 +23,10 @@ final class Plus {
         if (m.equals("camMove")) { Cams.move(s, a.getInt("id"), a.getString("way"), a.getBoolean("on")); return null; }
         if (m.equals("camSpot")) { Cams.spot(s, a.getInt("id"), a.getInt("spot")); return null; }
         if (m.equals("voice")) return Voice.last;
-        if (m.equals("frame")) { Pics.frame(c, s, new File(c.getCacheDir(), "thumbs"), a.isNull("space") ? null : a.getString("space"), a.getString("key"), a.getString("id")); return null; }
+        if (m.equals("frame")) { Pics.frame(c, s, new File(c.getCacheDir(), "thumbs"), a.isNull("space") ? null : a.getString("space"), a.getString("key"), a.getString("id"), a.optBoolean("any")); return null; }
         if (m.equals("full")) return Full.get(c, nas, s, a);
         if (m.equals("fullStop")) { Full.stop(); return null; }
-        if (m.equals("frames")) return new JSONObject().put("made", Pics.made).put("failed", Pics.failed).put("why", Pics.why);
+        if (m.equals("frames")) return new JSONObject().put("made", Pics.made).put("whole", Pics.whole).put("failed", Pics.failed).put("why", Pics.why);
         if (m.equals("camLive")) { if (a.has("q")) Cams.Live.choose(a.getInt("id"), a.getInt("q")); return Cams.Live.state(a.getInt("id")).put("sound", Heard.state(a.getInt("id"))); }
         if (m.equals("camSound")) { Heard.set(c, s, a.getInt("id"), a.getBoolean("on")); return null; }
         if (m.equals("camRecs")) return Cams.records(s, a.getInt("id"), a.getLong("from"), a.getLong("to"), TimeZone.getDefault());
