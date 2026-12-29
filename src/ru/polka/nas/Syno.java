@@ -329,6 +329,7 @@ public class Syno {
     private JSONObject post(String at, String cgi, String api, byte[] body) throws IOException {
         HttpURLConnection c = conn(at, "/webapi/" + cgi, true); track(c);
         try {
+            if (api.endsWith("Package.Server")) { done(c); c.setReadTimeout(180000); } // DSM asks every source by itself first
             if (api.endsWith("LetsEncrypt")) { done(c); c.setReadTimeout(600000); } // DSM answers when the certificate is ready
             c.setRequestMethod("POST"); c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
