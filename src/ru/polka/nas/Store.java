@@ -53,13 +53,25 @@ final class Store {
     } }
     /** Another main address for the same NAS and account: everything that hangs on its id stays. */
     void main(String id, String url, String pin, Syno s) throws Exception { synchronized (LOCK) { JSONObject o = find(id); if (o == null) return; o.put("url", url); o.remove("pin"); if (pin != null) o.put("pin", pin); o.remove("qc"); if (s.quickId() != null) o.put("qc", s.quickId()); if (o.has("home") && s.homePin() != null) o.put("homePin", s.homePin());
-        String dev = s.device(); if (o.has("pass") && dev != null) o.put("device", seal(dev)); put(o, false); live.put(id, s); Qbit q = bits.get(id); if (q != null) q.nas = s; } }
+        String dev = s.device(); if (o.has("pass") && dev != null) o.put("device", seal(dev)); put(o, false); s.im = null; link(o, s); live.put(id, s); Qbit q = bits.get(id); if (q != null) q.nas = s; } }
     void quick(String id, String qc) throws JSONException { synchronized (LOCK) { JSONObject o = find(id); if (o == null) return; o.remove("qc"); if (qc != null) o.put("qc", qc); put(o, false); } }
     /** qBittorrent of this NAS; its password is sealed like the one of DSM. */
     private static final Map<String, Qbit> bits = new ConcurrentHashMap<String, Qbit>();
     void qbit(String id, String url, String user, String pass, String pin) throws Exception { Qbit q = null; JSONObject b = null; if (url != null) { q = new Qbit(url, user, pass, pin); q.nas = live.get(id); q.version(); b = new JSONObject().put("url", url).put("user", user).put("pass", seal(pass)); if (pin != null) b.put("pin", pin); }
         synchronized (LOCK) { JSONObject o = find(id); if (o == null) return; if (b == null) { o.remove("qb"); bits.remove(id); } else { o.put("qb", b); bits.put(id, q); } put(o, false); } }
     Qbit qbit(String id) throws IOException { synchronized (LOCK) { Qbit q = bits.get(id); if (q != null) { q.nas = live.get(id); return q; } JSONObject o = find(id), b = o == null ? null : o.optJSONObject("qb"); String pw = b == null ? null : unseal(b.optString("pass")); if (pw == null) throw new IOException("QB unset"); q = new Qbit(b.optString("url"), b.optString("user"), pw, b.has("pin") ? b.optString("pin") : null); q.nas = live.get(id); bits.put(id, q); return q; } }
+    /** Immich of this NAS: two addresses and a key, which is sealed like the password of DSM. */
+    private static Immich imMake(JSONObject b) throws IOException { String k = b == null ? null : unseal(b.optString("key")); if (k == null) return null; return new Immich(b.optString("url"), b.optString("home"), k, b.has("pin") ? b.optString("pin") : null, b.has("homePin") ? b.optString("homePin") : null); }
+    private static Syno link(JSONObject o, Syno s) { if (s != null && s.im == null && o != null && o.has("im")) try { Immich i = imMake(o.optJSONObject("im")); if (i != null) { i.nas = s; s.im = i; } } catch (IOException e) { } return s; }
+    /** Kept only when it has answered by every address as one and the same account. key null: the one that is there. */
+    JSONObject immich(String id, String url, String home, String key, String pin, String homePin) throws Exception {
+        Syno s = syno(id); JSONObject old = find(id) == null ? null : find(id).optJSONObject("im"); if (key == null) { key = old == null ? null : unseal(old.optString("key")); if (key == null) throw new IOException("IM key"); }
+        Immich a = new Immich(url, null, key, pin, null); a.nas = s; JSONObject who = a.who(); String at = "";
+        if (home != null && home.length() > 0) { Immich b = new Immich(home, null, key, homePin, null); b.nas = s; at = b.base; if (!b.who().getString("id").equals(who.getString("id"))) throw new IOException("IM other"); }
+        JSONObject b = new JSONObject().put("url", a.base).put("home", at).put("key", seal(key)).put("user", who.optString("name")).put("uid", who.getString("id")).put("version", who.optString("version")); if (pin != null) b.put("pin", pin); if (homePin != null) b.put("homePin", homePin);
+        synchronized (LOCK) { JSONObject o = find(id); if (o == null) return who; put(o.put("im", b), false); s.im = null; link(o, s); } return who;
+    }
+    void immichDrop(String id) throws JSONException { synchronized (LOCK) { JSONObject o = find(id); if (o == null) return; o.remove("im"); put(o, false); Syno s = live.get(id); if (s != null) s.im = null; } }
     /** Sonarr, Radarr, Lidarr and Seerr of this NAS: any number, each with an id of its own. Keys and passwords are sealed like the one of DSM. */
     private static final Map<String, Arr> arrs = new ConcurrentHashMap<String, Arr>();
     private static JSONObject arrOf(JSONObject o, String sv) { JSONArray l = o == null ? null : o.optJSONArray("arr"); for (int i = 0; l != null && i < l.length(); i++) if (l.optJSONObject(i).optString("id").equals(sv)) return l.optJSONObject(i); return null; }
@@ -88,7 +100,7 @@ final class Store {
         for (int i = 0; i < a.length(); i++) {
             JSONObject x = a.getJSONObject(i);
             b.put(new JSONObject().put("id", x.getString("id")).put("url", x.getString("url")).put("user", x.getString("user")).put("name", x.optString("name"))
-                .put("model", x.optString("model")).put("macs", x.optJSONArray("macs")).put("home", x.optString("home")).put("qc", x.optString("qc")).put("qb", x.has("qb") ? new JSONObject().put("url", x.getJSONObject("qb").optString("url")).put("user", x.getJSONObject("qb").optString("user")) : JSONObject.NULL).put("arr", arrOpen(x)).put("signed", live.containsKey(x.getString("id")) || x.has("pass")));
+                .put("model", x.optString("model")).put("macs", x.optJSONArray("macs")).put("home", x.optString("home")).put("qc", x.optString("qc")).put("qb", x.has("qb") ? new JSONObject().put("url", x.getJSONObject("qb").optString("url")).put("user", x.getJSONObject("qb").optString("user")) : JSONObject.NULL).put("arr", arrOpen(x)).put("im", x.has("im") ? new JSONObject().put("url", x.getJSONObject("im").optString("url")).put("home", x.getJSONObject("im").optString("home")).put("user", x.getJSONObject("im").optString("user")).put("version", x.getJSONObject("im").optString("version")) : JSONObject.NULL).put("signed", live.containsKey(x.getString("id")) || x.has("pass")));
         }
         return b;
     }
@@ -102,11 +114,11 @@ final class Store {
         String dev = s.login(otp); JSONObject now = find(o.getString("id")); if (now != null) o = now; // something may have been saved while the NAS was answering
         o.remove("pass"); o.remove("device"); if (pin != null) o.put("pin", pin);
         if (keep) { o.put("pass", seal(pass)); if (dev != null) o.put("device", seal(dev)); }
-        String id = o.getString("id"); put(o, false); live.put(id, s); current(id);
+        String id = o.getString("id"); put(o, false); link(o, s); live.put(id, s); current(id);
         return id;
     }
     /** An address and an account stay in the list, the password goes away. */
-    Syno forget(String id) throws JSONException { dropKey(id); synchronized (LOCK) { JSONObject o = find(id); if (o != null) { o.remove("pass"); o.remove("device"); o.remove("qb"); o.remove("arr"); put(o, false); } bits.remove(id); arrGone(id); return live.remove(id); } }
+    Syno forget(String id) throws JSONException { dropKey(id); synchronized (LOCK) { JSONObject o = find(id); if (o != null) { o.remove("pass"); o.remove("device"); o.remove("qb"); o.remove("arr"); o.remove("im"); put(o, false); } bits.remove(id); arrGone(id); return live.remove(id); } }
 
     Syno syno(String id) throws IOException { synchronized (LOCK) {
         Syno s = live.get(id); if (s != null) return s;
@@ -114,7 +126,7 @@ final class Store {
         if (pw == null) throw new Syno.ApiError(400, "SYNO.API.Auth");
         s = new Syno(o.optString("url"), o.optString("user"), pw, o.has("device") ? unseal(o.optString("device")) : null, o.has("pin") ? o.optString("pin") : null);
         if (o.has("home")) { s.home(o.optString("home"), o.optString("homePin", null)); s.demand(o.optBoolean("homeSure")); } if (o.has("qc")) s.quick(o.optString("qc"));
-        live.put(id, s); return s;
+        link(o, s); live.put(id, s); return s;
     } }
 
     private static String unseal(String s) {

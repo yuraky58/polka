@@ -21,7 +21,7 @@ Videos, music, photos and PDFs open next to the list, without downloading. A ful
 
 ## Photos
 
-Pictures go to the NAS right after you take them. Timeline, albums, people, memories, a map and a duplicate finder.
+Pictures go to the NAS right after you take them. Timeline, albums, people, memories, a map and a duplicate finder. The photos can live in Synology Photos, in Immich (version 2 or later) or in both, and the automatic upload can go to either.
 
 <img src="docs/en/3-photos.jpg" alt="Photo timeline and a map of trips" width="100%">
 
@@ -84,7 +84,7 @@ SHA-256 fingerprint of the official build’s signing certificate:
 EB:10:03:19:7C:2D:7A:FD:65:4C:EF:E5:78:D1:3C:52:52:67:BA:EF:28:09:A0:A6:21:C3:F3:A8:D5:B3:D6:D4
 ```
 
-To check: `apksigner verify --print-certs Polka-8.32.19.apk`
+To check: `apksigner verify --print-certs Polka-8.33.apk`
 
 </details>
 

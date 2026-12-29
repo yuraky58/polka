@@ -24,7 +24,7 @@ final class Full {
             f.getParentFile().mkdirs(); File t = File.createTempFile("full", null, f.getParentFile());
             try {
                 if (phone > 0) { InputStream i = c.getContentResolver().openInputStream(Pics.media(phone, false)); if (i == null) throw new FileNotFoundException(); Pics.copy(i, new FileOutputStream(t)); }
-                else { OutputStream o = new FileOutputStream(t); Syno.Progress p = new Syno.Progress() { public void at(long d) throws IOException { if (!n.equals(want)) throw new IOException("STOPPED"); if (d > MOST) throw new IOException("BIG"); } }; try { if (space == null) s.download(id, o, p); else s.downloadPhoto(space, Long.parseLong(id), key, o, p); } finally { o.close(); } }
+                else { OutputStream o = new FileOutputStream(t); Syno.Progress p = new Syno.Progress() { public void at(long d) throws IOException { if (!n.equals(want)) throw new IOException("STOPPED"); if (d > MOST) throw new IOException("BIG"); } }; try { if (space == null) s.download(id, o, p); else s.downloadPhoto(space, id, key, o, p); } finally { o.close(); } }
                 if (t.length() == 0) throw new IOException("EMPTY"); if (!t.renameTo(f)) throw new IOException("STORAGE");
             } finally { t.delete(); }
             sweep(f);

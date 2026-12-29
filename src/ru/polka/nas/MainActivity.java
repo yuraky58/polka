@@ -215,7 +215,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
             }
             case "switch": store.current(a.getString("id")); pool.execute(new Runnable() { public void run() { route(); } }); return state();
             case "name": for (Iterator<String> i = a.keys(); i.hasNext(); ) { String k = i.next(); if (k.equals("name") || k.equals("model") || k.equals("macs")) store.set(a.getString("id"), k, a.get(k)); } return state();
-            case "leave": { String id = a.getString("id"); int n = 0, k = 0; JSONArray l = Pairs.list(this); for (int i = 0; i < l.length(); i++) if (id.equals(l.optJSONObject(i).optString("nas"))) n++; l = Offline.list(this); for (int i = 0; i < l.length(); i++) if (id.equals(l.optJSONObject(i).optString("nas"))) k++; JSONObject no = store.find(id), cb = Contacts.json(this); return new JSONObject().put("photos", id.equals(Backup.prefs(this).getString("nas", "")) && Backup.prefs(this).getBoolean("on", false)).put("contacts", id.equals(cb.optString("nas")) && cb.optBoolean("on")).put("ssh", store.ownKey(id) != null).put("qbit", no != null && no.has("qb")).put("arr", no == null || no.optJSONArray("arr") == null ? 0 : no.optJSONArray("arr").length()).put("pairs", n).put("offline", k).put("edits", Edits.waiting(this, id)).put("transfers", Transfers.left(id)); }
+            case "leave": { String id = a.getString("id"); int n = 0, k = 0; JSONArray l = Pairs.list(this); for (int i = 0; i < l.length(); i++) if (id.equals(l.optJSONObject(i).optString("nas"))) n++; l = Offline.list(this); for (int i = 0; i < l.length(); i++) if (id.equals(l.optJSONObject(i).optString("nas"))) k++; JSONObject no = store.find(id), cb = Contacts.json(this); return new JSONObject().put("photos", id.equals(Backup.prefs(this).getString("nas", "")) && Backup.prefs(this).getBoolean("on", false)).put("contacts", id.equals(cb.optString("nas")) && cb.optBoolean("on")).put("ssh", store.ownKey(id) != null).put("qbit", no != null && no.has("qb")).put("immich", no != null && no.has("im")).put("arr", no == null || no.optJSONArray("arr") == null ? 0 : no.optJSONArray("arr").length()).put("pairs", n).put("offline", k).put("edits", Edits.waiting(this, id)).put("transfers", Transfers.left(id)); }
             case "remove": case "logout": {
                 String id = a.getString("id");
                 if (id.equals(Backup.prefs(this).getString("nas", "")) && Backup.prefs(this).getBoolean("on", false)) Backup.configure(this, Backup.json(this).put("on", false), id);
@@ -363,7 +363,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
             case "peek": case "play": {
                 JSONObject o = a.getJSONObject("item"); Stream.Entry e = new Stream.Entry(); e.api = need(); e.mime = OpenProvider.mime(o.getString("name")); e.size = o.optLong("size"); e.ver = 2;
                 if (o.has("rec")) { e.name = Cams.REC; e.ver = 6; e.method = "Stream"; e.params = Cams.play(o.getJSONObject("rec")); }
-                else if (o.has("space")) { e.name = o.getString("space") + ".Download"; e.ver = 1; e.params = Syno.photoParams(o.getLong("unit"), o.optString("key")); }
+                else if (o.has("space")) { e.name = o.getString("space") + ".Download"; e.ver = 1; if (Immich.SPACE.equals(o.getString("space")) && !a.optBoolean("orig")) { e.name = "IMMICH.Play"; e.mime = "video/mp4"; e.size = 0; } e.params = Syno.photoParams(o.optString("unit"), o.optString("key")); }
                 else { e.name = "SYNO.FileStation.Download"; e.params = Syno.fileParams(o.getString("path")); }
                 if (m.equals("peek")) { final String u; final Stream.Entry it = e; synchronized (this) { int no = a.getInt("id"); if (no < peekNo) throw new IOException("OLD"); peekNo = no; u = Stream.peek(e, Transfers.clean(o.getString("name"))); } final int n = a.getInt("id"), from = a.optInt("at"); final boolean film = a.optBoolean("film"), phone = a.optBoolean("phone"), soft = a.optBoolean("soft");
                     runOnUiThread(new Runnable() { public void run() { if (isDestroyed() || n != peekNo) return; if (phone) peek.open(n, it, film, from, soft); else peek.close(); } }); return u; }
@@ -403,7 +403,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
             case "text": { // DSM answers some long jobs with their output instead of JSON
                 Map<String, String> p = new LinkedHashMap<String, String>(); JSONObject q = a.getJSONObject("params"); for (Iterator<String> i = q.keys(); i.hasNext(); ) { String k = i.next(); p.put(k, q.getString(k)); } return new JSONObject().put("text", need().text(a.getString("api"), a.getInt("version"), a.getString("method"), p));
             }
-            case "free": Free.scan(getApplicationContext(), need(), a.getInt("days"), a.getBoolean("camera")); askNotes(); return Free.json();
+            case "free": Free.scan(getApplicationContext(), need(), a.getInt("days"), a.getBoolean("camera"), "im".equals(a.optString("in"))); askNotes(); return Free.json();
             case "freeStop": Free.stop = true; return null;
             case "freeDelete": {
                 final android.app.PendingIntent p = Free.request(this, a.getBoolean("trash")); if (p == null) return Free.json();
@@ -427,6 +427,12 @@ public class MainActivity extends Activity implements Transfers.Listener {
             case "qbSet": store.qbit(store.currentId(), a.isNull("url") ? null : a.getString("url"), a.optString("user"), a.optString("pass"), a.isNull("pin") ? null : a.getString("pin")); return state();
             case "qb": { Qbit q = store.qbit(store.currentId()); String what = a.getString("m");
                 if (what.equals("list")) return q.list(); if (what.equals("link")) q.add(a.getString("url"), null, null, a.optString("dir")); else if (what.equals("file")) q.add(null, picked.get(a.getInt("item")).getString("name"), bytes(a.getInt("item"), 10 << 20), a.optString("dir")); else q.act(what, a.getString("hash"), a.optBoolean("files")); return null; }
+            case "im": return need().im().call(a.getString("m"), a.getString("p"), a.optJSONObject("q"), a.isNull("b") ? null : a.get("b"));
+            case "imSet": { String url = a.getString("url"), home = a.optString("home"), pin = a.isNull("pin") ? null : a.getString("pin"), homePin = a.isNull("homePin") ? null : a.getString("homePin"), key = a.isNull("key") ? null : a.getString("key"); JSONObject was = store.find(store.currentId()).optJSONObject("im"); // the same address keeps the certificate that was agreed to
+                if (was != null) { if (pin == null && was.has("pin") && Immich.clean(url).equals(was.optString("url"))) pin = was.getString("pin"); if (homePin == null && was.has("homePin") && home.length() > 0 && Immich.clean(home).equals(was.optString("home"))) homePin = was.getString("homePin"); }
+                try { Immich.greet(url, pin); } catch (Syno.CertError e) { return new JSONObject().put("cert", "pin").put("fp", e.fp); } if (home.length() > 0) try { Immich.greet(home, homePin); } catch (Syno.CertError e) { return new JSONObject().put("cert", "homePin").put("fp", e.fp); }
+                if (a.optString("mail").length() > 0) key = Immich.keyFor(url, pin, need(), a.getString("mail"), a.getString("pass")); JSONObject who; try { who = store.immich(store.currentId(), url, home, key, pin, homePin); } catch (IOException e) { if (a.optString("mail").length() == 0 || home.length() == 0) throw e; store.immich(store.currentId(), url, "", key, pin, null); return state().put("bad", Errors.of(e)); /* the key is made already: the second address can be mended later */ } return state().put("who", who); }
+            case "imDrop": { String id = store.currentId(); if (id.equals(Backup.prefs(this).getString("nas", "")) && !"ds".equals(Backup.prefs(this).getString("where", "ds"))) { JSONObject b = Backup.json(this); boolean both = "both".equals(b.optString("where")); Backup.configure(this, b.put("where", "ds").put("on", both && b.optBoolean("on")), id); } store.immichDrop(id); return state(); }
             case "arr": return store.arr(store.currentId(), a.getString("id")).call(a.getString("m"), a.getString("p"), a.optJSONObject("q"), a.isNull("b") ? null : a.get("b"));
             case "arrSet": { String url = a.getString("url"), key = a.isNull("key") ? null : a.getString("key"), kind = a.getString("kind"), from = a.optString("from");
                 if (from.length() > 0) { final ByteArrayOutputStream o = new ByteArrayOutputStream(); need().download(from + (kind.equals("seerr") ? "/settings.json" : "/config.xml"), o, new Syno.Progress() { public void at(long d) throws IOException { if (d > 1 << 20) throw new IOException("ARR nokey"); } }); String[] k = Arr.keyOf(kind, new String(o.toByteArray(), "UTF-8")); key = k[0]; if (new java.net.URL(url).getPath().length() < 2) url = url.replaceAll("/+$", "") + k[1]; }
@@ -468,7 +474,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 for (int i = 0; i < l.length(); i++) {
                     JSONObject o = l.getJSONObject(i); Transfers.T t = new Transfers.T();
                     t.kind = m.equals("download") ? "down" : m; t.api = need(); t.name = o.getString("name"); t.path = o.optString("path"); t.nas = store.currentId();
-                    if (o.has("space")) { t.space = o.getString("space"); t.unit = o.getLong("unit"); t.key = o.optString("key"); }
+                    if (o.has("space")) { t.space = o.getString("space"); t.unit = o.optString("unit"); t.key = o.optString("key"); }
                     t.dir = o.optBoolean("dir"); t.size = t.dir ? -1 : o.optLong("size", -1);
                     Transfers.add(this, t);
                 }
@@ -786,7 +792,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
     }
     private InputStream thumb(Uri u, boolean photo) throws Exception {
         String size = u.getQueryParameter("s"), id = u.getQueryParameter("p"), key = u.getQueryParameter("t"); // for photos: id is the unit, key the cache key
-        String space = !photo ? null : "team".equals(u.getQueryParameter("x")) ? "SYNO.FotoTeam" : "SYNO.Foto";
+        String space = !photo ? null : "im".equals(u.getQueryParameter("x")) ? Immich.SPACE : "team".equals(u.getQueryParameter("x")) ? "SYNO.FotoTeam" : "SYNO.Foto";
         Syno nas = need(); File dir = new File(getCacheDir(), "thumbs");
         try { return new FileInputStream(Thumbs.get(nas, dir, space, size, key, id)); }
         catch (IOException e) {
@@ -799,7 +805,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
         try {
             OutputStream o = new FileOutputStream(t);
             Syno.Progress max = new Syno.Progress() { public void at(long d) throws IOException { if (d > 80000000L) throw new IOException("BIG"); } };
-            try { if (space == null) nas.download(id, o, max); else nas.downloadPhoto(space, Long.parseLong(id), key, o, max); } finally { o.close(); }
+            try { if (space == null) nas.download(id, o, max); else nas.downloadPhoto(space, id, key, o, max); } finally { o.close(); }
             BitmapFactory.Options b = new BitmapFactory.Options(); b.inJustDecodeBounds = true; BitmapFactory.decodeFile(t.getPath(), b);
             b.inSampleSize = Math.max(1, Integer.highestOneBit(Math.max(1, Math.max(b.outWidth, b.outHeight) / 2048))); b.inJustDecodeBounds = false;
             Bitmap m = BitmapFactory.decodeFile(t.getPath(), b); if (m == null) throw new IOException("NOT_IMAGE");

@@ -33,7 +33,7 @@ final class Backup {
         SharedPreferences p = prefs(c);
         return new JSONObject().put("on", p.getBoolean("on", false)).put("nas", p.getString("nas", "")).put("wifi", p.getBoolean("wifi", true)).put("charge", p.getBoolean("charge", false))
             .put("src", src(p)).put("dirs", new JSONArray(dirs(p))).put("last", p.getLong("last", 0)).put("sent", p.getInt("sent", 0)).put("had", p.getInt("had", 0)).put("failed", bad(p).size())
-            .put("error", p.getString("error", "")).put("allowed", allowed(c)).put("always", p.getBoolean("always", false)).put("team", p.getBoolean("team", false)).put("dest", p.getString("dest", "")).put("lay", p.getString("lay", Dirs.PHONE)).put("exempt", ((PowerManager) c.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(c.getPackageName())).put("running", running.get()).put("done", done).put("total", total).put("name", current);
+            .put("error", p.getString("error", "")).put("allowed", allowed(c)).put("always", p.getBoolean("always", false)).put("team", p.getBoolean("team", false)).put("where", p.getString("where", "ds")).put("dest", p.getString("dest", "")).put("lay", p.getString("lay", Dirs.PHONE)).put("exempt", ((PowerManager) c.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(c.getPackageName())).put("running", running.get()).put("done", done).put("total", total).put("name", current);
     }
     /** Where the pictures come from: the camera, every folder or those that were chosen. */
     private static String src(SharedPreferences p) { return p.getString("src", p.getBoolean("camera", true) ? Dirs.CAMERA : Dirs.ALL); }
@@ -51,11 +51,11 @@ final class Backup {
         JSONArray r = new JSONArray(); for (Map.Entry<String, long[]> e : l) r.put(new JSONObject().put("path", e.getKey()).put("n", e.getValue()[0]).put("bytes", e.getValue()[1]).put("id", e.getValue()[2]).put("video", e.getValue()[3] == 1)); return r;
     }
     static void configure(Context c, JSONObject a, String nas) throws JSONException {
-        synchronized (CHOICE) { SharedPreferences p = prefs(c); boolean on = a.getBoolean("on"), was = p.getBoolean("on", false), team = p.getBoolean("team", false);
-        SharedPreferences.Editor e = p.edit().putBoolean("on", on).putBoolean("wifi", a.getBoolean("wifi")).putBoolean("charge", a.getBoolean("charge")).putString("src", a.getString("src")).putStringSet("dirs", strings(a.optJSONArray("dirs"))).putBoolean("always", a.optBoolean("always")).putBoolean("team", a.optBoolean("team")).putString("dest", Dirs.dest(a.optString("dest"))).putString("lay", a.optString("lay", Dirs.PHONE)); boolean moved = !Dirs.dest(a.optString("dest")).equals(p.getString("dest", "")) || !a.optString("lay", Dirs.PHONE).equals(p.getString("lay", Dirs.PHONE));
+        synchronized (CHOICE) { SharedPreferences p = prefs(c); String where = a.optString("where", "ds"); if (!where.matches("ds|im|both")) where = "ds"; boolean on = a.getBoolean("on"), anew = a.optBoolean("anew"), was = p.getBoolean("on", false) && !anew, team = p.getBoolean("team", false);
+        SharedPreferences.Editor e = p.edit().putBoolean("on", on).putBoolean("wifi", a.getBoolean("wifi")).putBoolean("charge", a.getBoolean("charge")).putString("src", a.getString("src")).putStringSet("dirs", strings(a.optJSONArray("dirs"))).putBoolean("always", a.optBoolean("always")).putBoolean("team", a.optBoolean("team")).putString("where", where).putString("dest", Dirs.dest(a.optString("dest"))).putString("lay", a.optString("lay", Dirs.PHONE)); boolean moved = !Dirs.dest(a.optString("dest")).equals(p.getString("dest", "")) || !a.optString("lay", Dirs.PHONE).equals(p.getString("lay", Dirs.PHONE)) || !where.equals(p.getString("where", "ds"));
         boolean other = !a.getString("src").equals(src(p)) || !strings(a.optJSONArray("dirs")).equals(dirs(p)); if (other) e.putLong("base", p.getLong("mark", 0)); // another choice of folders is for what comes next...
         Set<String> old = strings(a.optJSONArray("fill")), fresh = strings(a.optJSONArray("late")); if (on && was) e.putStringSet("fill", Dirs.add(Dirs.drop(fill(p), fresh), old, old.isEmpty() ? 0 : newest(c))).putStringSet("late", Dirs.late(Dirs.less(late(p), old), fresh, System.currentTimeMillis() / 1000)); // ...unless the old ones are wanted too
-        if (on && !was) { long m = a.getBoolean("old") ? 0 : newest(c); e.putLong("mark", m).putLong("base", m).remove("seen").remove("fill").remove("late"); e.putString("nas", nas).putInt("sent", 0).putInt("had", 0).remove("bad").putLong("since", 0).putLong("added", 0).putString("version", MediaStore.getVersion(c)).putString("error", ""); }
+        if (on && !was) { long m = anew || a.getBoolean("old") ? 0 : newest(c); e.putLong("mark", m).putLong("base", m).remove("seen").remove("fill").remove("late"); e.putString("nas", nas).putInt("sent", 0).putInt("had", 0).remove("bad").putLong("since", 0).putLong("added", 0).putString("version", MediaStore.getVersion(c)).putString("error", ""); }
         e.commit(); if (other || !old.isEmpty() || !fresh.isEmpty() || on && !was || a.optBoolean("team") != team || moved) chosen++; if (!on) stop = true; }
         schedule(c); Watcher.keep(c);
     }
@@ -151,7 +151,7 @@ final class Backup {
             Syno s = new Store(c).syno(p.getString("nas", ""));
             try { s.checkHome(); } catch (IOException e) { /* not at home */ }
             Set<String> held = new HashSet<String>(); 
-            final String space = p.getBoolean("team", false) ? "SYNO.FotoTeam" : "SYNO.Foto"; final String dest = p.getString("dest", ""), lay = p.getString("lay", Dirs.PHONE); int refused = 0;
+            final String space = p.getBoolean("team", false) ? "SYNO.FotoTeam" : "SYNO.Foto"; final String dest = p.getString("dest", ""), lay = p.getString("lay", Dirs.PHONE); int refused = 0; final String where = p.getString("where", "ds"); if (!where.equals("ds")) s.im(); // no connection to Immich: say so before anything is sent
             while (q != null && q.moveToNext()) {
                 if (stop) break; if (mine != chosen) { asked = true; break; } // other folders or another place: start again with them
                 String dir = q.isNull(6) ? "" : q.getString(6);
@@ -160,15 +160,16 @@ final class Backup {
                 long id = q.getLong(0); current = String.valueOf(q.getString(1)); String key;
                 picture(c, id, q.getInt(4) == 3);
                 String to = dest.isEmpty() ? null : Dirs.place(dest, lay, dir, q.getLong(7) > 0 ? q.getLong(7) : q.getLong(3) * 1000, TimeZone.getDefault());
-                try { key = send(c, s, space, to, id, current, q.getLong(2), q.getLong(3) * 1000, q.getInt(4) == 3) ? "sent" : "had"; }
+                boolean put = false; long at0 = bytes; try { if (!where.equals("im")) put = send(c, s, space, to, id, current, q.getLong(2), q.getLong(3) * 1000, q.getInt(4) == 3); bytes = at0; if (!where.equals("ds")) put |= send(c, s, Immich.SPACE, null, id, current, q.getLong(2), q.getLong(3) * 1000, q.getInt(4) == 3); key = put ? "sent" : "had"; }
                 catch (FileNotFoundException e) { if (!allowed(c)) throw new IOException("PERMISSION"); key = there(c, id) ? "bad" : null; } // null: deleted meanwhile
                 catch (Syno.ApiError e) {
                     // A fault of one file must not hold up the rest; a fault of the NAS or the account must.
                     if (e.api.equals("SYNO.API.Auth") || (e.code >= 102 && e.code <= 107) || e.code == 119 || e.code == 150 || e.code == 402 || e.code == 415 || e.code == 416) throw e;
                     if (sentNow == 0 && ++refused >= 3) throw e; // not three bad pictures in a row, but no right to put them there
                     key = "bad";
-                } catch (IOException e) {
-                    if (stop || readable(c, id, q.getInt(4) == 3)) throw e; // the network, not the file
+                } catch (Immich.Bad e) { if (!e.why.matches("type|big|differs") && sentNow == 0 && ++refused >= 3) throw e; key = "bad"; }
+                catch (IOException e) {
+                    if (stop || String.valueOf(e.getMessage()).startsWith("IM ") || readable(c, id, q.getInt(4) == 3)) throw e; // the network, not the file
                     key = "bad";
                 }
                 Set<String> bad = bad(p); if ("bad".equals(key)) { bad.add(String.valueOf(id)); p.edit().putLong("badSince", Math.min(q.getLong(5), p.getLong("badSince", Long.MAX_VALUE))).commit(); } else bad.remove(String.valueOf(id));

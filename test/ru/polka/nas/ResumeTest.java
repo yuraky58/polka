@@ -24,7 +24,7 @@ public class ResumeTest {
     long had = x.length(); first[0] = -1; s.resume("SYNO.FileStation.Download", 2, Syno.fileParams(p), to, b.length, d -> { if (first[0] < 0) first[0] = d; }); byte[] g = java.nio.file.Files.readAllBytes(x.toPath()); ok(first[0] == had && Arrays.equals(g, b), "and goes on from there");
     s.resume("SYNO.FileStation.Download", 2, Syno.fileParams(p), to, b.length, np); ok(x.length() == b.length, "a complete one is not fetched again");
     byte[] nw = "0123456789".getBytes(); s.upload(f, "big.mkv", 10, 0, true, () -> new ByteArrayInputStream(nw), np); s.resume("SYNO.FileStation.Download", 2, Syno.fileParams(p), to, b.length, np); ok(Arrays.equals(java.nio.file.Files.readAllBytes(x.toPath()), nw), "the file on the NAS has changed: from the start");
-    s.resume("SYNO.Foto.Download", 1, Syno.photoParams(5, "k"), to, 10, np); ok(x.length() == 10 || x.length() == 8, "photos too");
+    s.resume("SYNO.Foto.Download", 1, Syno.photoParams("5", "k"), to, 10, np); ok(x.length() == 10 || x.length() == 8, "photos too");
     // speed
     long w = 0; for (int i = 0; i < 20; i++) w = Throttle.book(65536, 1000, 1 << 20); ok(w >= 950 && w <= 1050, "20 pieces at 1 MB/s take a second and a quarter less a quarter: " + w); ok(Throttle.book(65536, 60000, 1 << 20) == 0, "after a rest no debt");
     Throttle.perSecond = 1 << 20; Throttle.awayOnly = true; ok(!Throttle.on(true) && Throttle.on(false), "at home without a limit"); Throttle.awayOnly = false; ok(Throttle.on(true), "or everywhere"); Throttle.perSecond = 0; ok(!Throttle.on(false), "off");

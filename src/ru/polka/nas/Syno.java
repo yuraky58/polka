@@ -39,6 +39,8 @@ public class Syno {
     /** QuickConnect: the ID (null when not used), whether there is no other address at all, and what was found for it. */
     private volatile String qc, tld = "to", quick; private volatile boolean relay; private final boolean only; private volatile long quickAt, quickBad, strayed;
     private final Object seeking = new Object();
+    /** Immich of this NAS, when the person has connected one: photos of the space IMMICH come from there. */
+    volatile Immich im; Immich im() throws IOException { Immich i = im; if (i == null) throw new IOException("IM unset"); return i; }
     private JSONObject info;
     private long infoAt;
 
@@ -562,6 +564,7 @@ public class Syno {
         return open(api, ver, method, params, null);
     }
     public HttpURLConnection open(String api, int ver, String method, Map<String, String> params, String range) throws IOException {
+        if (api.startsWith("IMMICH.")) return im().open(api, params, range);
         for (int i = 0; ; i++) {
             String at = way(), s = have(at); if (s == null) continue;
             String path = cgi(api); StringBuilder q = new StringBuilder("/webapi/" + path + "?api=" + api + "&version=" + fit(api, ver) + "&method=" + method);
@@ -595,13 +598,13 @@ public class Syno {
         Map<String, String> p = new LinkedHashMap<String, String>();
         p.put("path", new JSONArray().put(path).toString()); p.put("mode", "download"); return p;
     }
-    static Map<String, String> photoParams(long unit, String key) {
-        Map<String, String> p = new LinkedHashMap<String, String>();
+    static Map<String, String> photoParams(String unit, String key) {
+        Map<String, String> p = new LinkedHashMap<String, String>(); if (Immich.id(unit)) { p.put("id", unit); return p; } if (!String.valueOf(unit).matches("\\d{1,18}")) throw new IllegalArgumentException("unit");
         p.put("unit_id", "[" + unit + "]"); if (key != null && key.length() > 0) p.put("cache_key", JSONObject.quote(key)); return p;
     }
     public void download(String path, OutputStream out, Progress pr) throws IOException { save("SYNO.FileStation.Download", 2, fileParams(path), out, pr); }
     /** space is SYNO.Foto (personal) or SYNO.FotoTeam (shared). */
-    public void downloadPhoto(String space, long unit, String key, OutputStream out, Progress pr) throws IOException {
+    public void downloadPhoto(String space, String unit, String key, OutputStream out, Progress pr) throws IOException {
         save(space + ".Download", 1, photoParams(unit, key), out, pr);
     }
     private void save(String api, int ver, Map<String, String> p, OutputStream out, Progress pr) throws IOException { save(api, ver, "download", p, out, pr); }
@@ -651,9 +654,10 @@ public class Syno {
         return !send("SYNO.FileStation.Upload", 2, true, p, name, size, src, pr).optBoolean("blSkip");
     }
     /** Puts a picture into Synology Photos. Returns false when Photos already had a file with this name there. */
-    public boolean uploadPhoto(String space, String name, long size, long mtime, String duplicate, Source src, Progress pr) throws IOException { return !"ignore".equals(photo(space, name, size, mtime, duplicate, src, pr).optString("action")); }
+    public boolean uploadPhoto(String space, String name, long size, long mtime, String duplicate, Source src, Progress pr) throws IOException { if (Immich.SPACE.equals(space)) return im().upload(name, size, mtime, src, pr); return !"ignore".equals(photo(space, name, size, mtime, duplicate, src, pr).optString("action")); }
     /** The same for the backup. Cameras start their numbers again, so a taken name may belong to another picture: then ours goes in beside it. */
     public boolean backupPhoto(String space, String name, long size, long mtime, Source src, Progress pr) throws IOException {
+        if (Immich.SPACE.equals(space)) return im().upload(name, size, mtime, src, pr);
         JSONObject r = photo(space, name, size, mtime, "ignore", src, pr); if (!"ignore".equals(r.optString("action"))) return true;
         long id = r.optLong("id"), have = -1; if (id <= 0) return false;
         try { Map<String, String> p = new LinkedHashMap<String, String>(); p.put("id", "[" + id + "]"); JSONArray l = call(space + ".Browse.Item", 1, "get", p).optJSONArray("list"); JSONObject o = l == null ? null : l.optJSONObject(0); if (o != null && name.equalsIgnoreCase(o.optString("filename"))) have = o.optLong("filesize", -1); } catch (ApiError e) { return false; }
