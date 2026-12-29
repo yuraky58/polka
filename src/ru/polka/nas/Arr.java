@@ -76,8 +76,7 @@ final class Arr {
             try {
                 if (body != null) send(c, body.getBytes("UTF-8")); int r = c.getResponseCode();
                 if (own && i == 0 && (r == 401 || r == 403)) { String me = p.equals("auth/me") ? "" : null; if (me != null || !alive()) { login(was); continue; } }
-                if (r / 100 == 3) throw new IOException("REDIRECT " + c.getHeaderField("Location")); if (r == 401) throw new IOException("ARR auth"); if (r == 403) throw new IOException(p.equals("auth/me") ? "ARR auth" : "ARR deny"); if (r == 502 || r == 503 || r == 504) throw new IOException("HTTP " + r);
-                byte[] b = all(c, BIG); if (r == 404 && !has(b)) throw new IOException("ARR none"); if (r / 100 != 2) throw new IOException("ARR say " + word(b, r));
+                if (r / 100 == 3) throw new IOException("REDIRECT " + c.getHeaderField("Location")); if (r == 401) throw new IOException("ARR auth"); if (r == 403) throw new IOException(p.equals("auth/me") ? "ARR auth" : "ARR deny"); byte[] b = all(c, BIG); /* 503 with words comes from the program itself: it runs, but its own source is away */ if ((r == 502 || r == 503 || r == 504) && !(has(b) && !word(b, r).startsWith("HTTP "))) throw new IOException("HTTP " + r); if (r == 404 && !has(b)) throw new IOException("ARR none"); if (r / 100 != 2) throw new IOException("ARR say " + word(b, r));
                 String t = new String(b, "UTF-8").trim(); if (t.length() == 0) return JSONObject.NULL; char f = t.charAt(0); if (f == '<') throw new IOException("ARR none"); return f == '{' ? new JSONObject(t) : f == '[' ? new JSONArray(t) : (Object) t;
             } catch (JSONException e) { throw new IOException("ARR none"); } catch (OutOfMemoryError e) { throw new IOException("ARR big"); } catch (IOException e) { throw net.map(e); } finally { c.disconnect(); }
         }

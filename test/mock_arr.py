@@ -67,6 +67,7 @@ def arr(S,m,p,q,b,raw):
     if p.startswith("system/backup/") and m=="DELETE": S["backup"]=[]; return 200,{}
     if p=="system/restart": S["restart"]=True; return 200,{}
     if p=="health": return 200,[dict(id=1,source="IndexerStatusCheck",type="warning",message="Indexers unavailable due to failures: Tracker",wikiUrl="https://wiki")] if k=="sonarr" else []
+    if p.endswith("/lookup") and "awaysource" in str(q): return 503,dict(message="Search failed. Name does not resolve",description="NzbDrone.Core...")
     if p=="diskspace": return 200,[dict(path="/data",label="",freeSpace=3500000000000,totalSpace=14000000000000)]
     if p=="queue/status": return 200,dict(totalCount=len(S["queue"]),errors=False,warnings=any(x["trackedDownloadStatus"]=="warning" for x in S["queue"]))
     if p=="queue/details": return 200,[x for x in S["queue"] if (str(x.get(iid))==g(iid) if g(iid) else str(x.get("albumId")) in q.get("albumIds",[]))]

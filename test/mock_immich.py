@@ -125,7 +125,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if g[2]=="thumbnail": 
                 if q.get("size","thumbnail") not in("thumbnail","preview","fullsize"): return bad("size")
                 return s.data(png(x["rgb"],*((250,190) if q.get("size")=="thumbnail" else (1440,1080))),"image/png")
-            if g[2]=="original": return s.er(404,"Not Found") if x.get("lost") else s.data(b"EDITED"+x["data"] if q.get("edited")=="true" and x.get("edit") else x["data"],"application/octet-stream")
+            if g[2]=="original": return (s.er(500,"Internal server error") if w.major==2 else s.er(404,"Not Found")) if x.get("lost") else s.data(b"EDITED"+x["data"] if q.get("edited")=="true" and x.get("edit") else x["data"],"application/octet-stream")
             if g[2]=="video/playback": return s.data(b"PLAY"+x["data"]*40,"video/mp4") if x["vid"] else s.er(404,"Asset not found or asset is not a video")
         if p=="people":
             if m=="PUT":
@@ -171,7 +171,7 @@ class H(http.server.BaseHTTPRequestHandler):
             c={}; [c.setdefault(x["city"][0],x) for x in w.a if x["city"] and not x["trash"]]; return s.out([w.see(x) for x in c.values()])
         if p=="map/markers": return s.out([dict(id=x["id"],lat=x["city"][2],lon=x["city"][3],city=x["city"][0],state=None,country=x["city"][1]) for x in sorted(w.a,key=lambda x:x["t"],reverse=True) if x["city"] and not x["trash"]])
         if p=="memories":
-            if "for" in q and not re.match(r"\d{4}-\d\d-\d\dT",q["for"]): return bad("for")
+            if "for" in q and not re.match(r"\d{4}-\d\d-\d\d$",q["for"]): return bad("for")
             now=D.datetime.now(); o=[]
             for k in (1,3): l=w.a[k*9:k*9+5]; o.append(dict(id=str(uuid.uuid4()),type="on_this_day",data=dict(year=now.year-k),memoryAt="%d-%02d-%02dT00:00:00.000Z"%(now.year-k,now.month,now.day),isSaved=False,assets=[w.see(x) for x in l],createdAt="",updatedAt="",ownerId=ME))
             return s.out(o)
