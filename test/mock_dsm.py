@@ -178,7 +178,7 @@ T4=4000787030016; T2=2000398934016
 def dk(i,m,z,t,pool,st="normal",sm="normal"): return dict(id=f"sata{i}",name=f"Drive {i}",longName=f"Диск {i}",vendor="Seagate",model=m,size_total=str(z),temp=t,status=st,smart_status=sm,used_by=pool,serial=f"TEST{i:04}",firm="SC60",unc=0)
 DISKS=[dk(1,"ST4000VN006",T4,33,"reuse_1"),dk(2,"ST2000VN004",T2,35,"reuse_1"),dk(3,"ST4000VN006",T4,34,"reuse_1"),dk(4,"ST2000VN004",T2,36,"reuse_1"),dk(5,"ST4000VN006",T4,34,"reuse_1"),dk(6,"ST2000VN004",T2,37,"reuse_1"),dk(7,"ST4000VN006",T4,31,"reuse_1"),dk(8,"ST4000VN006",T4,30,"", "not_use"),dk(9,"ST2000VN004",T2,32,"","not_use"),dk(10,"ST2000VN004",T2,38,"","normal","warning"),dk(11,"MG08ACA16T",16000900661248,41,"reuse_2"),dk(12,"MG08ACA16T",16000900661248,42,"reuse_2"),dict(id="nvme0n1",name="M.2 Drive 1",model="SK hynix",size_total="256060514304",temp=44,status="normal",smart_status="normal",used_by="reuse_3")]
 def cat(i,n,v,**k): return dict(dict(id=i,dname=n,version=v,desc=n+" для NAS",link="https://example.com/"+i+".spk",md5="ab"*16,size=12345678,deppkgs=None,conflictpkgs=None,qinst=True,qupgrade=True,maintainer="Synology Inc.",changelog="<ol><li>Исправлены ошибки.</li><li>Стало быстрее.</li></ol>"),**k)
-PEND={}; CAT=dict(slow=0,off=False,fail=0,vol=True,deny="",same="",dl={},syno=[cat("SynologyPhotos","Synology Photos","1.8.2",deppkgs={"ContainerManager":{}}),cat("ContainerManager","Container Manager","24.0.2",is_security_version=True),cat("HyperBackup","Hyper Backup","4.1.2"),cat("WebDAVServer","WebDAV Server","2.4.10"),cat("NoteStation","Note Station","2.7.0",deppkgs={"NodeX":{}}),cat("NodeX","Node X","20.1"),cat("Mail","Mail Server","1.7",qinst=False)],other=[cat("tvh","Tvheadend","4.3",maintainer="SynoCommunity")]); PT={}; PLOG=[]
+EXV=[]; PEND={}; CAT=dict(slow=0,off=False,fail=0,vol=True,deny="",same="",dl={},syno=[cat("SynologyPhotos","Synology Photos","1.8.2",deppkgs={"ContainerManager":{}}),cat("ContainerManager","Container Manager","24.0.2",is_security_version=True),cat("HyperBackup","Hyper Backup","4.1.2"),cat("WebDAVServer","WebDAV Server","2.4.10"),cat("NoteStation","Note Station","2.7.0",deppkgs={"NodeX":{}}),cat("NodeX","Node X","20.1"),cat("Mail","Mail Server","1.7",qinst=False)],other=[cat("tvh","Tvheadend","4.3",maintainer="SynoCommunity")]); PT={}; PLOG=[]
 PK={"SynologyPhotos":["Synology Photos","1.8.2","running"],"FileStation":["File Station","1.4.1","running"],"ContainerManager":["Container Manager","24.0.2","running"],"HyperBackup":["Hyper Backup","4.1.2","stop"]}
 DC={"adguard":["adguard/adguardhome:latest","running"],"jellyfin":["jellyfin/jellyfin:latest","running"],"test-db":["postgres:16","exited"]}
 CERTIN={}
@@ -411,6 +411,7 @@ def extra(s,q,a,m):
         J("additional"); return s.ok({"packages":[dict(id=k,name=v[0],version=v[1],additional={"status":v[2],"startable":k!="FileStation","install_type":"system" if k=="FileStation" else "","is_uninstall_pages":k=="HyperBackup","installed_info":{"path":"/volume1/@appstore/"+k}}) for k,v in PK.items()]})
     if n=="Core.Package.Server":
         if CAT["fail"]: return s.er(CAT["fail"])
+        time.sleep(CAT.get("wait",0) if J("blloadothers") else CAT.get("wait1",0))
         if J("blloadothers") and CAT.get("noother"): return s.er(117)
         return s.ok({"packages":CAT["other"] if J("blloadothers") else CAT["syno"],"beta_packages":[]})
     if n=="Core.Package.Setting.Volume": return s.ok({"default_vol":"/volume1"}) if CAT["vol"] else s.er(4501)
@@ -434,7 +435,7 @@ def extra(s,q,a,m):
         if m=="install" and "url" in q and J("name") in [x["id"] for x in CAT["other"]] and q.get("is_syno")!="false": PLOG.append(("nosyno",J("name"))); return s.er(4501) # as DSM does
         if m=="install" and "url" in q: i=J("name"); x=cat[i]; assert J("is_syno") is (i not in [y["id"] for y in CAT["other"]]) and J("beta") is False and J("type")==x.get("type",0) and J("operation")=="install",q; assert J("url")==x["link"] and J("checksum")==x["md5"] and J("filesize")==x["size"] and J("blqinst") is False; PT[pre+i]=[0,"dl"]; PLOG.append(("download",i)); return s.ok({"progress":1e-05,"taskid":pre+i})
         if m=="install" and CAT["deny"]==J("path").split(pre)[1]: return s.er(4521)
-        if m=="install": i=J("path").split(pre)[1]; assert J("check_codesign") is (i not in [x["id"] for x in CAT["other"]]) and J("extra_values")=="{}"; PLOG.append((m,i,J("volume_path"))); PK[i]=[cat[i]["dname"],cat[i]["version"],"running"]; return s.ok({"packageName":cat[i]["dname"],"worker_message":[]})
+        if m=="install": i=J("path").split(pre)[1]; assert J("check_codesign") is (i not in [x["id"] for x in CAT["other"]]) and (J("extra_values")=="{}" or CAT["dl"].get("install_pages")); EXV.append(json.loads(J("extra_values"))); PLOG.append((m,i,J("volume_path"))); PK[i]=[cat[i]["dname"],cat[i]["version"],"running"]; return s.ok({"packageName":cat[i]["dname"],"worker_message":[]})
         if m=="status":
             k=J("task_id"); 
             if k not in PT: return s.ok(dict(finished=True,installing=False,success=False,taskid=k)) if CAT.get("false") else s.er(4500)

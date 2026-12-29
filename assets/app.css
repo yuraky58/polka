@@ -411,3 +411,5 @@ label.f:not(.r):not(.rng)>span{display:block}.fgroup label.f:not(.r){margin:10px
 p.pre{white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
 button.f.memo{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left}
 .pgr .mt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sh .wzt{white-space:pre-line;overflow-wrap:anywhere}
+.sh form .fgroup{margin-left:0;margin-right:0}
