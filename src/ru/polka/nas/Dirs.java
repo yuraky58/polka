@@ -6,6 +6,14 @@ import java.util.*;
 /** Which folders of the phone the photo backup takes. A folder that was added later may be gone through from its first picture; how far that has come is kept as "till:done:path". Pure Java. */
 final class Dirs {
     static final String CAMERA = "camera", ALL = "all", SOME = "dirs";
+    private static final java.util.regex.Pattern PICKER = java.util.regex.Pattern.compile("/picker[a-z_]*/\\d+/com\\.(?:google\\.)?android\\.providers\\.media\\.photopicker/media/(\\d{1,18})");
+    /** The photo picker of Android hides the name of a file and gives its number in the phone's own list instead: that number, or -1 when it is not of this phone. */
+    static long picked(String authority, String path) { java.util.regex.Matcher m = PICKER.matcher(path == null ? "" : path); return "media".equals(authority) && m.matches() ? Long.parseLong(m.group(1)) : -1; }
+    /** A name by the time of taking for a file whose own name is not known, the end of the number keeps two of one second apart. */
+    static String dated(String name, long when, boolean video, TimeZone z) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{5,})(\\.[A-Za-z0-9]{1,5})?").matcher(name == null ? "" : name); if (!m.matches() || when < 86400000L) return name;
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT); f.setTimeZone(z); return (video ? "VID_" : "IMG_") + f.format(new Date(when)) + "_" + m.group(1).substring(m.group(1).length() - 3) + (m.group(2) == null ? "" : m.group(2));
+    }
     static String quote(String s) { return "'" + s.replace("'", "''").replace("\0", "") + "'"; }
     /** A condition for the media list of Android, starting with " AND", or nothing. */
     static String sql(String src, Collection<String> dirs) {

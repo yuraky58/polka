@@ -518,7 +518,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
     }
     private JSONObject state() throws JSONException { return new JSONObject().put("list", store.open()).put("current", store.currentId()); }
     private Syno need() throws IOException { return store.syno(store.currentId()); }
-    @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { if (code == 8) emit("media", String.valueOf(Backup.allowed(this))); if (code == 9) emit("contacts", String.valueOf(Contacts.allowed(this))); }
+    @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { if (code == NAMES) { pick("photos"); return; } if (code == 8) emit("media", String.valueOf(Backup.allowed(this))); if (code == 9) emit("contacts", String.valueOf(Contacts.allowed(this))); }
     private static final String VLC = "org.videolan.vlc";
     private boolean vlc() { try { getPackageManager().getPackageInfo(VLC, 0); return true; } catch (android.content.pm.PackageManager.NameNotFoundException e) { return false; } }
     private void askNotes() {
@@ -619,7 +619,14 @@ public class MainActivity extends Activity implements Transfers.Listener {
         try { while ((n = in.read(t)) > 0) { b.write(t, 0, n); if (b.size() > max) throw new IOException("BIGKEY"); } } finally { in.close(); }
         return b.toByteArray();
     }
+    private static final int NAMES = 10;
+    private void askNames() {
+        final String[] p = Build.VERSION.SDK_INT >= 34 ? new String[] { "android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO", "android.permission.ACCESS_MEDIA_LOCATION", "android.permission.READ_MEDIA_VISUAL_USER_SELECTED" } : new String[] { "android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO", "android.permission.ACCESS_MEDIA_LOCATION" };
+        runOnUiThread(new Runnable() { public void run() { requestPermissions(p, NAMES); } });
+    }
     private void pick(final String kind) {
+        // Without access to the photos the picker tells only numbers instead of names. Asked for once, the choice opens whatever the answer is.
+        if (kind.equals("photos") && Build.VERSION.SDK_INT >= 33 && !Backup.allowed(this) && !app().getBoolean("askednames", false)) { app().edit().putBoolean("askednames", true).apply(); try { askNames(); return; } catch (RuntimeException e) { } }
         final Intent i; final int code;
         if (kind.equals("folder")) { i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE); code = FOLDER; } else if (kind.equals("tree")) { i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION); code = TREE; }
         else {
@@ -716,9 +723,17 @@ public class MainActivity extends Activity implements Transfers.Listener {
         Cursor c = getContentResolver().query(u, new String[] { "_display_name" }, null, null, null);
         try { return c != null && c.moveToFirst() && c.getString(0) != null ? Transfers.clean(c.getString(0)) : "folder"; } finally { if (c != null) c.close(); }
     }
+    /** The same file in the phone's own list, which knows its name and its place on the map; null when the app may not look there or it is another file. */
+    private Uri original(Uri u, long id, boolean video) {
+        Uri r = Pics.media(id, video); Cursor a = null, b = null;
+        try { a = getContentResolver().query(r, new String[] { "_size" }, null, null, null); b = getContentResolver().query(u, new String[] { "_size" }, null, null, null); return a != null && a.moveToFirst() && b != null && b.moveToFirst() && a.getLong(0) == b.getLong(0) ? r : null; }
+        catch (RuntimeException e) { return null; } finally { if (a != null) a.close(); if (b != null) b.close(); }
+    }
     private void add(Uri u, List<Integer> ids) throws Exception {
         // Only content:// is accepted: a file:// from another app could point into this app's own storage.
         if (!"content".equals(u.getScheme()) || "ru.polka.nas.open".equals(u.getAuthority())) return;
+        String kind = getContentResolver().getType(u); boolean film = kind != null && kind.startsWith("video/"), picked = "media".equals(u.getAuthority()) && String.valueOf(u.getPath()).startsWith("/picker");
+        long own = Dirs.picked(u.getAuthority(), u.getPath()); if (own >= 0) { Uri real = original(u, own, film); if (real != null) { u = real; picked = false; } }
         String name = null; long size = -1, mtime = 0;
         Cursor c = getContentResolver().query(u, null, null, null, null);
         if (c != null) try {
@@ -731,8 +746,9 @@ public class MainActivity extends Activity implements Transfers.Listener {
             }
         } finally { c.close(); }
         if (name == null) name = u.getLastPathSegment() == null ? "file" : u.getLastPathSegment();
+        if (picked) name = Dirs.dated(name, mtime, film, TimeZone.getDefault());
         if (size == 0) size = -1; // many providers say 0 when they mean "unknown"
-        put(u, name, "", size, mtime, getContentResolver().getType(u), ids);
+        put(u, name, "", size, mtime, kind, ids);
     }
     private void walk(Uri tree, String doc, String rel, List<Integer> ids) throws JSONException {
         Cursor c = getContentResolver().query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, doc),
