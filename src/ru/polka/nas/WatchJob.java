@@ -14,11 +14,12 @@ public class WatchJob extends JobService {
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("watch", Context.MODE_PRIVATE); }
     static JSONObject json(Context c) throws JSONException {
         SharedPreferences p = prefs(c);
-        return new JSONObject().put("on", p.getBoolean("on", false)).put("gone", p.getBoolean("gone", false)).put("copies", p.getBoolean("copies", true)).put("logins", p.getBoolean("logins", true)).put("arc", p.getBoolean("arc", true)).put("docker", p.getBoolean("docker", false)).put("pkgs", p.getBoolean("pkgs", true)).put("hist", p.getBoolean("hist", false)).put("cams", p.getBoolean("cams", false)).put("camsOften", p.getBoolean("camsOften", false)).put("last", p.getLong("last", 0)).put("allowed", android.os.Build.VERSION.SDK_INT < 33 || c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == 0);
+        return new JSONObject().put("on", p.getBoolean("on", false)).put("gone", p.getBoolean("gone", false)).put("copies", p.getBoolean("copies", true)).put("logins", p.getBoolean("logins", true)).put("arc", p.getBoolean("arc", true)).put("docker", p.getBoolean("docker", false)).put("pkgs", p.getBoolean("pkgs", true)).put("hist", p.getBoolean("hist", false)).put("cams", p.getBoolean("cams", false)).put("camsOften", p.getBoolean("camsOften", false)).put("dsm", p.getBoolean("dsm", true)).put("often", p.getBoolean("often", false)).put("last", p.getLong("last", 0)).put("allowed", android.os.Build.VERSION.SDK_INT < 33 || c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == 0);
     }
     static void configure(Context c, JSONObject a) {
-        SharedPreferences p = prefs(c); SharedPreferences.Editor e = p.edit(); boolean was = p.getBoolean("on", false); for (String k : new String[] { "on", "gone", "copies", "logins", "arc", "docker", "pkgs", "hist", "cams", "camsOften" }) if (a.has(k)) e.putBoolean(k, a.optBoolean(k));
-        if (was && a.has("on") && !a.optBoolean("on")) for (String k : p.getAll().keySet()) if (k.startsWith("seen:") || k.startsWith("miss:") || k.startsWith("log:") || k.startsWith("camat:")) e.remove(k);
+        SharedPreferences p = prefs(c); SharedPreferences.Editor e = p.edit(); boolean was = p.getBoolean("on", false); for (String k : new String[] { "on", "gone", "copies", "logins", "arc", "docker", "pkgs", "hist", "cams", "camsOften", "dsm", "often" }) if (a.has(k)) e.putBoolean(k, a.optBoolean(k));
+        if (was && a.has("on") && !a.optBoolean("on")) for (String k : p.getAll().keySet()) if (k.startsWith("seen:") || k.startsWith("miss:") || k.startsWith("log:") || k.startsWith("camat:") || k.startsWith("note:at:")) e.remove(k);
+        if (a.has("dsm")) for (String k : p.getAll().keySet()) if (k.startsWith("note:at:")) e.remove(k);
         if (a.has("cams")) for (String k : p.getAll().keySet()) if (k.startsWith("camat:")) e.remove(k); // counting starts anew
         e.commit(); schedule(c); Watcher.keep(c);
     }
@@ -33,7 +34,7 @@ public class WatchJob extends JobService {
         JobScheduler js = (JobScheduler) c.getSystemService(JOB_SCHEDULER_SERVICE); if (js.schedule(b.build()) != JobScheduler.RESULT_SUCCESS) js.schedule(new JobInfo.Builder(14, new ComponentName(c, WatchJob.class)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setMinimumLatency(ms).build());
     }
     @Override public boolean onStartJob(final JobParameters p) {
-        new Thread() { public void run() { try { if (p.getJobId() == Fresh.JOB) { Fresh.job(WatchJob.this); return; } look(WatchJob.this); Motion.sweep(WatchJob.this); } finally { StatusWidget.settled(WatchJob.this); jobFinished(p, false); } } }.start(); return true;
+        new Thread() { public void run() { try { if (p.getJobId() == Fresh.JOB) { Fresh.job(WatchJob.this); return; } look(WatchJob.this); Herald.sweep(WatchJob.this); Motion.sweep(WatchJob.this); } finally { StatusWidget.settled(WatchJob.this); jobFinished(p, false); } } }.start(); return true;
     }
     @Override public boolean onStopJob(JobParameters p) { return false; }
 

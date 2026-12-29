@@ -59,6 +59,7 @@ def handle(page,m,a):
     if m=="lang": AP['lang']['is']=a['is']; return None
     if m=="docsOpen": return None
     if m=="fullStop": return None
+    if m=="has": return {"yes":True,"max":IVER[0]}
     if m=="frame":
         FRM_.append(a)
         if FRM_[0]=="bad": raise Exception("pic")
@@ -152,11 +153,11 @@ def handle(page,m,a):
     if m=="look": return None
     if m=="api":
         if OFF[0]: raise Exception("timeout")
-        d=json.loads(http(dict(a["params"],api=a["api"],method=a["method"],_sid=st["sid"])))
+        d=json.loads(http(dict(a["params"],api=a["api"],method=a["method"],version=str(a.get("version",1)),_sid=st["sid"])))
         if not d["success"]: raise Exception("dsm:%d"%d["error"]["code"])
         return d["data"]
     return None
-FRM_=[]; FL=[]; PT=[]; FULLSIZE=[(4080,3072),""]; FP={}
+IVER=[7]; FRM_=[]; FL=[]; PT=[]; FULLSIZE=[(4080,3072),""]; FP={}
 def fullpic(w,h):
     if (w,h) not in FP:
         from PIL import Image,ImageDraw; im=Image.new("RGB",(w,h),"#d8d2c4"); d=ImageDraw.Draw(im)

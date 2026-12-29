@@ -413,3 +413,5 @@ button.f.memo{display:flex;justify-content:space-between;align-items:center;widt
 .pgr .mt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .sh .wzt{white-space:pre-line;overflow-wrap:anywhere}
 .sh form .fgroup{margin-left:0;margin-right:0}
+.vside{flex:none}.vside .ib.on svg{fill:#ff5470;stroke:#ff5470}
+.prow{padding-top:4px;margin-bottom:14px}.card.pale .cv{opacity:.35;filter:grayscale(1)}.card.pale .nm{color:var(--soft)}.card.pick .cv{box-shadow:0 0 0 3px var(--ground),0 0 0 6px var(--petrol)}.alshr{position:absolute;right:8px;bottom:8px;width:28px;height:28px;border-radius:50%;background:#000a;color:#fff;display:grid;place-items:center}.alshr svg{width:16px;height:16px}.shw{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -178,7 +178,7 @@ T4=4000787030016; T2=2000398934016
 def dk(i,m,z,t,pool,st="normal",sm="normal"): return dict(id=f"sata{i}",name=f"Drive {i}",longName=f"Диск {i}",vendor="Seagate",model=m,size_total=str(z),temp=t,status=st,smart_status=sm,used_by=pool,serial=f"TEST{i:04}",firm="SC60",unc=0)
 DISKS=[dk(1,"ST4000VN006",T4,33,"reuse_1"),dk(2,"ST2000VN004",T2,35,"reuse_1"),dk(3,"ST4000VN006",T4,34,"reuse_1"),dk(4,"ST2000VN004",T2,36,"reuse_1"),dk(5,"ST4000VN006",T4,34,"reuse_1"),dk(6,"ST2000VN004",T2,37,"reuse_1"),dk(7,"ST4000VN006",T4,31,"reuse_1"),dk(8,"ST4000VN006",T4,30,"", "not_use"),dk(9,"ST2000VN004",T2,32,"","not_use"),dk(10,"ST2000VN004",T2,38,"","normal","warning"),dk(11,"MG08ACA16T",16000900661248,41,"reuse_2"),dk(12,"MG08ACA16T",16000900661248,42,"reuse_2"),dict(id="nvme0n1",name="M.2 Drive 1",model="SK hynix",size_total="256060514304",temp=44,status="normal",smart_status="normal",used_by="reuse_3")]
 def cat(i,n,v,**k): return dict(dict(id=i,dname=n,version=v,desc=n+" для NAS",link="https://example.com/"+i+".spk",md5="ab"*16,size=12345678,deppkgs=None,conflictpkgs=None,qinst=True,qupgrade=True,maintainer="Synology Inc.",changelog="<ol><li>Исправлены ошибки.</li><li>Стало быстрее.</li></ol>"),**k)
-PEOPLE=[0]; FACES=[]; UNX=[]; EXV=[]; RUNS=[]; PEND={}; CAT=dict(slow=0,off=False,fail=0,vol=True,deny="",same="",dl={},syno=[cat("SynologyPhotos","Synology Photos","1.8.2",deppkgs={"ContainerManager":{}}),cat("ContainerManager","Container Manager","24.0.2",is_security_version=True),cat("HyperBackup","Hyper Backup","4.1.2"),cat("WebDAVServer","WebDAV Server","2.4.10"),cat("NoteStation","Note Station","2.7.0",deppkgs={"NodeX":{}}),cat("NodeX","Node X","20.1"),cat("Mail","Mail Server","1.7",qinst=False)],other=[cat("tvh","Tvheadend","4.3",maintainer="SynoCommunity")]); PT={}; PLOG=[]
+FAV=set(); PPL=[]; PLG=[]; ALC=[]; PEOPLE=[0]; FACES=[]; UNX=[]; EXV=[]; RUNS=[]; PEND={}; CAT=dict(slow=0,off=False,fail=0,vol=True,deny="",same="",dl={},syno=[cat("SynologyPhotos","Synology Photos","1.8.2",deppkgs={"ContainerManager":{}}),cat("ContainerManager","Container Manager","24.0.2",is_security_version=True),cat("HyperBackup","Hyper Backup","4.1.2"),cat("WebDAVServer","WebDAV Server","2.4.10"),cat("NoteStation","Note Station","2.7.0",deppkgs={"NodeX":{}}),cat("NodeX","Node X","20.1"),cat("Mail","Mail Server","1.7",qinst=False)],other=[cat("tvh","Tvheadend","4.3",maintainer="SynoCommunity")]); PT={}; PLOG=[]
 PK={"SynologyPhotos":["Synology Photos","1.8.2","running"],"FileStation":["File Station","1.4.1","running"],"ContainerManager":["Container Manager","24.0.2","running"],"HyperBackup":["Hyper Backup","4.1.2","stop"]}
 DC={"adguard":["adguard/adguardhome:latest","running"],"jellyfin":["jellyfin/jellyfin:latest","running"],"test-db":["postgres:16","exited"]}
 CERTIN={}
@@ -366,6 +366,10 @@ def extra(s,q,a,m):
                 else: d.append(dict(year=k[0],month=k[1],day=k[2],item_count=1))
             return s.ok({"section":[{"offset":0,"limit":len(PHOTOS),"list":d}]})
         if n=="Browse.Item" and m=="get" and J("id")[0]>=900000: u=UP[J("id")[0]-900000]; return s.ok({"list":[{"id":J("id")[0],"filename":u[0],"filesize":u[1]}]})
+        if n=="Browse.Item" and m=="set_favorite": assert q["version"]=="7" and isinstance(J("favorite"),bool),q; [(FAV.add if J("favorite") else FAV.discard)(i) for i in J("id")]; return s.ok()
+        if n=="Browse.Item" and m=="list_with_filter":
+            assert ("favorite" in q)==(q["version"]=="7") and J("sort_by")=="takentime",q; src=[p for p in PHOTOS if p["id"] in FAV] if "favorite" in q else [p for p in PHOTOS if J("item_type")==[-2] and p["type"]=="video"]; o,l=J("offset"),J("limit"); return s.ok({"list":src[o:o+l]})
+        if n=="Browse.Item" and m=="get" and J("additional")==["favorite"]: return s.ok({"list":[{"id":J("id")[0],"additional":{"favorite":J("id")[0] in FAV}}]})
         if n=="Browse.Item":
             if m=="delete": ids=J("id"); PHOTOS[:]=[p for p in PHOTOS if p["id"] not in ids]; return s.ok()
             if m=="get": return s.ok({"list":[dict(next(p for p in PHOTOS if p["id"]==J("id")[0]),additional={"resolution":{"width":4096,"height":3072},"exif":{"camera":"OnePlus 13","aperture":"F1.6","iso":"100","exposure_time":"1/250","focal_length":"6 mm"},"address":{"city":"Суздаль","country":"Россия"},"person":[],"tag":[]})]})
@@ -374,8 +378,19 @@ def extra(s,q,a,m):
             return s.ok({"list":src[o:o+l]})
         if n=="Search.Search": J("keyword"); o,l=J("offset"),J("limit"); return s.ok({"list":PHOTOS[100:130][o:o+l]})
         th=lambda i:{"thumbnail":{"cache_key":f"{i}_1","unit_id":i,"sm":"ready"}}
-        if n=="Browse.Album": return s.ok({"list":[dict(id=i,name=x,item_count=40+i,passphrase="",type="normal",additional=th(80000+i*61)) for i,x in enumerate(["Суздаль, осень","Мотосезон","Дача","Ремонт","Новый год"])]})
-        if n=="Browse.Person": return s.ok({"list":[dict(id=i,name=x,item_count=120+i,additional={"thumbnail":{"cache_key":f"{81000+i*47}_1"}}) for i,x in enumerate(["Аня","Папа","","Миша"]+[""]*PEOPLE[0])]})
+        if n=="Browse.Album" and m=="set_cover": ALC.append((J("id"),J("id_item"))); return s.ok()
+        if n=="Browse.Album":
+            sh={1:dict(privacy_type="private",permission=[dict(name="anna",role="view"),dict(name="misha",role="download"),dict(name="family",role="view",type="group")]),2:dict(privacy_type="public-view",permission=[],enable_password=True)} if "sharing_info" in q.get("additional","") else {}
+            assert not sh or q["version"]=="2",q; return s.ok({"list":[dict(id=i,name=x,item_count=40+i,passphrase="",type="normal",shared=i in(1,2),additional=dict(th(80000+i*61),sharing_info=sh.get(i,{}))) for i,x in enumerate(["Суздаль, осень","Мотосезон","Дача","Ремонт","Новый год"])]})
+        if n=="Browse.Person":
+            if not PPL: PPL.extend(dict(id=i,name=x,item_count=120+i,show=True,cover=81000+i*47) for i,x in enumerate(["Аня","Папа","","Миша"]))
+            if m!="list": PLG.append((m,{k:v for k,v in q.items() if k not in("api","method","_sid","additional")}))
+            who=lambda i:next(p for p in PPL if p["id"]==i)
+            if m=="set": who(J("id"))["name"]=J("name"); return s.ok()
+            if m=="show": [who(i).update(show=J("show")) for i in J("id")]; return s.ok()
+            if m=="set_cover": who(J("id"))["cover"]=J("photo_id"); return s.ok()
+            if m=="merge": assert q["version"]=="2"; t=who(J("target_id")); t["name"]=J("name"); [(t.update(item_count=t["item_count"]+who(i)["item_count"]),PPL.remove(who(i))) for i in J("merged_id")]; return s.ok({"person":t})
+            l=[p for p in PPL+[dict(id=4+i,name="",item_count=124+i,show=True,cover=81188+i*47) for i in range(PEOPLE[0])] if p["show"] or q.get("show_hidden")=="true"]; o=J("offset"); return s.ok({"list":[dict(p,additional={"thumbnail":{"cache_key":f"{p['cover']}_1"}}) for p in l[o:o+J("limit")]]})
         if n=="Browse.Geocoding": return s.ok({"list":[dict(id=1,name="Суздаль",item_count=88,additional=th(82000))]})
         if n=="Browse.NormalAlbum": assert J("name") and isinstance(J("item"),list); return s.ok({"album":{"id":9}})
         if n=="Download" and "norange" in str(q.get("cache_key","")):
@@ -414,9 +429,9 @@ def extra(s,q,a,m):
         J("additional"); return s.ok({"packages":[dict(id=k,name=v[0],version=v[1],additional={"status":v[2],"startable":k!="FileStation","install_type":"system" if k=="FileStation" else "","is_uninstall_pages":k=="HyperBackup","installed_info":{"path":"/volume1/@appstore/"+k}}) for k,v in PK.items()]})
     if n=="Core.Package.Server":
         if CAT["fail"]: return s.er(CAT["fail"])
-        time.sleep(CAT.get("wait",0) if J("blloadothers") else CAT.get("wait1",0))
-        if J("blloadothers") and CAT.get("noother"): return s.er(117)
-        return s.ok({"packages":CAT["other"] if J("blloadothers") else CAT["syno"],"beta_packages":[]})
+        pass
+        if json.loads(q.get("blloadothers","false")) and CAT.get("noother"): return s.er(117)
+        return s.ok({"packages":CAT["other"] if json.loads(q.get("blloadothers","false")) else CAT["syno"],"beta_packages":[]})
     if n=="Core.Package.Setting.Volume": return s.ok({"default_vol":"/volume1"}) if CAT["vol"] else s.er(4501)
     if n=="Core.Package.Uninstallation": UNX.append(q.get("extra_values")); PLOG.append((m,J("id"))); PK.pop(J("id")); return s.ok({"message":"","worker_message":[]})
     if n=="Core.Package.Installation.Download": i=J("taskid")[len("@SYNOPKG_DOWNLOAD_"):]; return s.ok(dict(id=i,filename="/volume1/@tmp/synopkg/x/"+J("taskid"),install_type="",install_reboot=False,status="non_installed",**CAT["dl"]))

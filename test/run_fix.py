@@ -21,10 +21,11 @@ def go(pg,ck,W,T,B,D,back,ev,shot,errs):
     # sizes back and forth: the picture between the fingers stays, tiles are moved and not built anew
     E("while(layers.length)layers[layers.length-1].close()"); go_(4000); W(600); ys=lambda i:E("i=>{const n=document.querySelector(`.tile[data-i='${i}']`);if(!n)return null;const r=n.getBoundingClientRect();return r.top+r.height/2}",i); i=E("+[...document.querySelectorAll('.tile')].find(e=>{const r=e.getBoundingClientRect();return r.top<430&&r.bottom>430}).dataset.i"); E("i=>{window.kept=document.querySelector(`.tile[data-i='${i}']`)}",i); y0=ys(i); x0=E("i=>{const r=document.querySelector(`.tile[data-i='${i}']`).getBoundingClientRect();return r.left+r.width/2}",i); c=[]
     for a,b in ((70,42),(42,75),(75,42),(42,110),(110,50),(50,75)):
+        x0=E("i=>{const n=document.querySelector(`.tile[data-i='${i}']`);if(!n)return null;const r=n.getBoundingClientRect();return r.left+r.width/2}",i) or x0
         P("Start",[(x0-a if x0-a>4 else 4,430),(x0+a,430)])
         for k in range(1,9): z=a+(b-a)*k/8; P("Move",[(max(4,x0-z),430),(x0+z,430)]); W(20)
         P("End"); W(450); c.append((cols(),round(ys(i)-y0) if ys(i) is not None else None))
-    ck(all(v is not None and abs(v)<70 for _,v in c) and len({q for q,_ in c})>1,f"the picture between the fingers stays in place: {c}"); ck(E("kept.isConnected"),"its tile is the same one"); E("F.grid.cols(3)"); W(300)
+    ck(all(v is not None and abs(v)<100 for _,v in c) and max(v for _,v in c)-min(v for _,v in c)<20 and len({q for q,_ in c})>1,f"the picture between the fingers stays in place: {c}"); ck(E("kept.isConnected"),"its tile is the same one"); E("F.grid.cols(3)"); W(300)
     # music
     M.add("/Документы/Музыка",True); [M.add("/Документы/Музыка/"+n,False,5000000,1) for n in ["01 Вступление.mp3","02 Дорога.flac","10 Финал.mp3"]]
     E("musicPage()"); W(300); ck("Музыку ещё не слушали" in txt() and "Выбрать папку" in txt(),"no music yet: says what to do"); shot("fix_mus0"); E("closeAll()"); E("playDir({path:'/Документы/Музыка'})"); W(700); E("musicPage()"); W(500); q=lambda:pg.locator(".mrow").count(); ck(q()>1,f"a queue of {q()}"); top=lambda:E("document.querySelector('.mqh').getBoundingClientRect().top")

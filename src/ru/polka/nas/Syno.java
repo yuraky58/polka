@@ -344,6 +344,8 @@ public class Syno {
         return i == null ? ver : Math.max(i.optInt("minVersion", 1), Math.min(ver, i.optInt("maxVersion", ver)));
     }
     public boolean has(String api) throws IOException { cgi("SYNO.API.Auth"); return info.has(api); }
+    /** The newest version of an API that this NAS knows, 0 when it has none. */
+    public int max(String api) throws IOException { cgi("SYNO.API.Auth"); JSONObject i = info.optJSONObject(api); return i == null ? 0 : i.optInt("maxVersion", 1); }
 
     private synchronized String cgi(String api) throws IOException {
         // Asked again for an unknown API: a package may have been installed since

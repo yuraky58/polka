@@ -226,7 +226,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 if (!Transfers.needs("/open/")) wipe(OpenProvider.root(this), Long.MAX_VALUE); wipe(new File(getCacheDir(), "full"), Long.MAX_VALUE); Cams.forget(); if (s != null) { Stream.drop(s); Cast.stop(); s.logout(); }
                 return state();
             }
-            case "has": return new JSONObject().put("yes", need().has(a.getString("api")));
+            case "has": return new JSONObject().put("yes", need().has(a.getString("api"))).put("max", need().max(a.getString("api")));
             case "thumbTest": {
                 File dir = new File(getCacheDir(), "thumbs"); String space = a.isNull("space") ? null : a.getString("space");
                 return new JSONObject().put("bytes", Thumbs.get(need(), dir, space, a.getString("size"), a.getString("key"), a.getString("id")).length());
@@ -310,7 +310,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
             case "live": return Status.live(this);
             case "liveDemo": askNotes(); Status.demo(this); return null;
             case "liveOpen": runOnUiThread(new Runnable() { public void run() { Status.settings(MainActivity.this); } }); return null;
-            case "watchNow": return new JSONObject().put("found", WatchJob.look(this));
+            case "watchNow": return new JSONObject().put("found", WatchJob.look(this) + Herald.sweep(this));
             case "ssh": {
                 Ssh old = ssh; ssh = null; if (old != null) old.close();
                 Syno s = need(); if (s.relayed()) throw new IOException("QUICK ssh"); String id = store.currentId(); JSONObject o = store.find(id); final Semaphore room = new Semaphore(8); ttyRoom = room;
