@@ -4,11 +4,16 @@
 const dset = (api, method, data, secret, version = 99) => native('set', { api: 'SYNO.' + api, version, method, data: data || {}, secret: !!secret });
 const adminErr = e => e && e.say ? e.say : e === 'dsm:105' ? _t('Этой учётной записи не хватает прав: нужен администратор DSM.') : e === 'dsm:102' ? _t('На этом NAS такого раздела нет.') : /^dsm:(103|104|101|114|120)$/.test(e) ? _t`NAS не понял запрос: в этой версии DSM раздел устроен иначе. Откройте его в «Открыть DSM». Код ${String(e).slice(4)}.` : err(e);
 
+/* What is typed and not saved is never dropped without a question. A page has such text while its bar with «Сохранить» is shown; one without that bar sets its own dirty(). calm: the bar holds no work of a person. */
+const barred = el => { const b = el.querySelector('.savebar:not([hidden])'); return !!b && !b.calm; };
+let onward = null; // where the person was going: after «Закрыть» the way goes on
+async function unsaved(go) { const next = onward; if (!await ask(_t('Закрыть без сохранения?'), _t('Изменения на этой странице пропадут.'), _t('Закрыть'), 'del')) return; go(); if (next) next(); }
+const goOn = fn => { const run = () => { onward = run; try { fn(); } finally { onward = null; } }; run(); };
 /* A page over the tabs. render(body, api) fills it; api.reload() asks the NAS again. */
 function pageOver(title, load, render, add) {
-  const host = h('div', { className: 'scroll' }), api = { close() { const i = layers.indexOf(api); if (i < 0) return; layers.splice(i, 1); el.remove(); bars(); }, reload, data: null }; let my = 0;
+  const host = h('div', { className: 'scroll' }), api = { close(sure) { const i = layers.indexOf(api); if (i < 0) return; if (sure !== true && api.dirty()) return unsaved(() => api.close(true)); layers.splice(i, 1); el.remove(); bars(); }, reload, data: null, dirty: () => barred(el) }; let my = 0;
   async function reload(quiet) { const id = ++my; api.wait = true; if (!quiet && !api.pulled) host.replaceChildren(h('div', { className: 'spin' })); try { const d = load ? await load() : null; if (id !== my) return; api.wait = api.net = false; api.data = d; host.replaceChildren(...[render(d, api)].flat(Infinity).filter(Boolean), h('div', { style: { height: 'calc(28px + var(--sb))' } })); } catch (e) { if (id !== my) return; api.wait = false; api.net = comes(e); host.replaceChildren(h('div', { className: 'empty' }, h('b', null, _t('Не удалось открыть')), adminErr(e), h('div', { className: 'btns' }, h('button', { className: 'btn', on: { click: () => reload() } }, _t('Повторить')), !(e && e.own) && h('button', { className: 'btn', on: { click: fullDsm } }, _t('Открыть DSM'))))); } }
-  const el = h('div', { className: 'spage', role: 'dialog', 'aria-label': title }, h('div', { className: 'top in' }, ib('back', _t('Назад'), () => api.close()), h('h1', null, title), add && ib('plus', add[0], () => add[1](api)), load && again(() => reload())), host);
+  const el = h('div', { className: 'spage', role: 'dialog', 'aria-label': title }, h('div', { className: 'top in' }, ib('back', _t('Назад'), () => api.close()), h('h1', null, title), add && ib('plus', add[0], () => add[1](api)), load && again(() => { if (api.dirty()) unsaved(() => reload()); else reload(); })), host);
   api.el = el; dock(api); $('#layer').append(el); fitTitle(el); reload(); return api;
 }
 const fullDsm = async () => { toast(_t('Открываем DSM')); try { await native('dsm'); } catch (e) { toast(err(e)); } };

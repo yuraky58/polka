@@ -145,7 +145,8 @@ const pageOf = e => { const s = e && e.closest && e.closest('.shade'); if (s) re
 ['pointerdown', 'keydown'].forEach(n => document.addEventListener(n, e => { from = pageOf(e.target); }, true));
 /* Closes everything above the given depth. False when a page wants to ask first (unsaved scans): its question is then on the screen. */
 function shut(k) { while (layers.length > k) { const l = layers[layers.length - 1]; l.close(); if (layers.includes(l)) return false; } return true; }
-function dock(api) { if (D.wide) shut((from ? layers.indexOf(from) : -1) + 1); layers.push(api); }
+/* A page with unsaved work is left under the new one. */
+function dock(api) { if (D.wide) { const k = (from ? layers.indexOf(from) : -1) + 1; let l; while (layers.length > k && !((l = layers[layers.length - 1]).dirty && l.dirty()) && shut(layers.length - 1)); } layers.push(api); }
 const closeAll = () => shut(0);
 /* Rows of a sheet to be dragged by the handles; the arrow keys do the same. face(x): what a row holds, keep(l): the new order. */
 function dragList(s, face, name, keep) {

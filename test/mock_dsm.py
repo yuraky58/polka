@@ -337,7 +337,7 @@ def conts(s,m,q):
     nm=q.get("name","").strip('"')
     if m=="get":
         if nm not in CP: return False
-        p,hc,mt=CP[nm]; s.ok({"profile":p,"details":{"HostConfig":hc,"Config":{"Cmd":["x"]},"Mounts":mt}}); return True
+        p,hc,mt=CP[nm]; s.ok({"profile":p,"details":{"HostConfig":hc,"Config":{"Cmd":["x"],**({} if CF.get("soft") and nm.endswith("-polka") else {"Labels":{"traefik.enable":"true","org.opencontainers.image.version":nm}})},"NetworkSettings":{"Networks":{"lan":{"IPAMConfig":{} if CF.get("soft") and nm.endswith("-polka") else {"IPv4Address":"172.20.0.5"},"Aliases":[nm,"0123456789ab"]}}},"Mounts":mt}}); return True
     if m=="create":
         p=json.loads(q["profile"]); DK.append(("create",p["name"])); assert p["name"] not in DC,p["name"]; assert "id" not in p and json.loads(q["is_run_instantly"]) is False
         if CF["make"] and (CF["make"]=="all" or not p["name"].endswith("-polka")): s.er(1202); return True
@@ -639,7 +639,7 @@ def extra(s,q,a,m):
 PROJ=[""]
 COMP=["services:\n  web:\n    image: nginx\n"]
 CP={} # name: [profile, HostConfig, mounts]; filled by the test of container settings
-CF={"make":"","run":"","lose":False}
+CF={"make":"","run":"","lose":False,"soft":False}
 
 # ---- 8.9: Surveillance Station, only where a test asks for it
 import mock_cam
