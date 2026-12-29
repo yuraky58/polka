@@ -44,7 +44,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
         super.onCreate(b);
         store = new Store(this);
         Transfers.ui = this; Transfers.load(this); for (Uri u : Backup.MEDIA) getContentResolver().registerContentObserver(u, true, gallery);
-        final Context app = getApplicationContext(); new Thread() { public void run() { OpenProvider.sweep(app); for (String k : new String[] { "tiles", "thumbs" }) wipe(new File(app.getCacheDir(), k), System.currentTimeMillis() - 30L * 86400000L); } }.start();
+        final Context app = getApplicationContext(); new Thread() { public void run() { OpenProvider.sweep(app); for (String k : new String[] { "tiles", "thumbs", "full" }) wipe(new File(app.getCacheDir(), k), System.currentTimeMillis() - (k.equals("full") ? 2L : 30L) * 86400000L); } }.start();
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
@@ -223,7 +223,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 if (store.ownKey(id) != null) { final String n = id; final int port = a.optInt("port", 22); final Context c = getApplicationContext(); Thread t = new Thread() { public void run() { try { Shade.key(c, n, "drop", port, null, null); } catch (Exception e) { /* its line stays there, without the key it opens nothing */ } } }; t.start(); try { t.join(6000); } catch (InterruptedException e) { } } // takes the line of this phone off the NAS while it still can
                 Syno s = store.forget(id); final Syno gone = s; runOnUiThread(new Runnable() { public void run() { if (gone != null && !MusicService.list.isEmpty() && MusicService.list.get(0).api == gone) MusicService.command("stop", 0); } }); if (m.equals("remove")) store.remove(id);
                 DocsProvider.changed(this); StatusWidget.draw(this);
-                if (!Transfers.needs("/open/")) wipe(OpenProvider.root(this), Long.MAX_VALUE); Cams.forget(); if (s != null) { Stream.drop(s); Cast.stop(); s.logout(); }
+                if (!Transfers.needs("/open/")) wipe(OpenProvider.root(this), Long.MAX_VALUE); wipe(new File(getCacheDir(), "full"), Long.MAX_VALUE); Cams.forget(); if (s != null) { Stream.drop(s); Cast.stop(); s.logout(); }
                 return state();
             }
             case "has": return new JSONObject().put("yes", need().has(a.getString("api")));
@@ -754,6 +754,8 @@ public class MainActivity extends Activity implements Transfers.Listener {
             String p = u.getPath();
             if (p.equals("/thumb") || p.equals("/photo")) return res("image/jpeg", thumb(u, p.equals("/photo")));
             if (p.equals("/arr")) return cover(u);
+            if (p.equals("/full")) { Object[] o = Full.whole(getApplicationContext(), u.getQueryParameter("n")); return res((String) o[0], (InputStream) o[1]); }
+            if (p.equals("/part")) return fresh(Full.part(getApplicationContext(), u.getQueryParameter("n"), Integer.parseInt(u.getQueryParameter("x")), Integer.parseInt(u.getQueryParameter("y")), Integer.parseInt(u.getQueryParameter("w")), Integer.parseInt(u.getQueryParameter("h")), Integer.parseInt(u.getQueryParameter("o"))));
             if (p.equals("/cam")) return fresh(Cams.shot(need(), Integer.parseInt(u.getQueryParameter("id")), "small".equals(u.getQueryParameter("s")) ? 2 : 1));
             if (p.equals("/recpic")) return fresh(Cams.past(need(), Integer.parseInt(u.getQueryParameter("id")), Long.parseLong(u.getQueryParameter("t")), Integer.parseInt(u.getQueryParameter("a")), Integer.parseInt(u.getQueryParameter("m"))));
             if (p.equals("/live")) return fresh(Cams.Live.next(need(), Integer.parseInt(u.getQueryParameter("id")), u.getQueryParameter("q") == null ? 0 : Integer.parseInt(u.getQueryParameter("q"))));

@@ -58,6 +58,11 @@ def handle(page,m,a):
     if m in("lock","docs"): AP[m]=a["on"]; return AP
     if m=="lang": AP['lang']['is']=a['is']; return None
     if m=="docsOpen": return None
+    if m=="fullStop": return None
+    if m=="full":
+        FL.append(a); w,h=FULLSIZE[0]
+        if FULLSIZE[1]: raise Exception(FULLSIZE[1])
+        z=1 if max(w,h)<=4500 else 2 if max(w,h)//4<2251 else 4; return dict(n="%040x"%(w*100000+len(FL)),w=w,h=h,bw=w//z,parts=z>1)
     if m=="docsTest": return 1
     if m=="offAdd": OF["list"].append(dict(id="z",nas=CUR[0],path=a["path"],last=int(time.time()*1000),files=12,bytes=48e6,failed=0,error="")); return OF
     if m=="offRemove": OF["list"][:]=[o for o in OF["list"] if o["path"]!=a["path"]]; return OF
@@ -147,12 +152,25 @@ def handle(page,m,a):
         if not d["success"]: raise Exception("dsm:%d"%d["error"]["code"])
         return d["data"]
     return None
+FL=[]; PT=[]; FULLSIZE=[(4080,3072),""]; FP={}
+def fullpic(w,h):
+    if (w,h) not in FP:
+        from PIL import Image,ImageDraw; im=Image.new("RGB",(w,h),"#d8d2c4"); d=ImageDraw.Draw(im)
+        for i in range(0,w,24): d.line((i,0,i,h),fill="#222" if i%240 else "#c02020",width=2 if i%240 else 8)
+        for i in range(0,h,24): d.line((0,i,w,i),fill="#2a4a8a" if i%240 else "#208040",width=2 if i%240 else 8)
+        FP[(w,h)]=im
+    return FP[(w,h)]
 def main():
   with sync_playwright() as p:
     b=p.chromium.launch(); c=b.new_context(viewport={"width":412,"height":892},device_scale_factor=2,has_touch=True,locale="ru-RU"); pg=c.new_page(); pg.set_default_timeout(6000); errs=[]
     pg.on("pageerror",lambda e:(errs.append(str(e)+str(getattr(e,"stack",""))[:300]),print("PAGE",str(e),str(getattr(e,"stack",""))[:300]))); pg.on("console",lambda m:errs.append(m.text) if m.type=="error" and "404" not in m.text else None)
     def route(r):
         u=U.urlsplit(r.request.url); q=dict(U.parse_qsl(u.query))
+        if u.path in("/full","/part"):
+            import io; from PIL import Image; w,h=FULLSIZE[0]; im=fullpic(w,h); PT.append(q)
+            if u.path=="/part": x,y,k,l,o=[int(q[z]) for z in "xywho"]; assert x>=0 and y>=0 and x+k<=w and y+l<=h,q; im=im.crop((x,y,x+k,y+l)); im=im.resize((o,max(1,l*o//k)))
+            elif w>4500: im=im.resize((w//4,h//4))
+            b=io.BytesIO(); im.save(b,"JPEG",quality=90); return r.fulfill(body=b.getvalue(),content_type="image/jpeg")
         if u.path=="/thumb":
             return r.fulfill(body=http(dict(api="SYNO.FileStation.Thumb",method="get",path=json.dumps(q["p"]),_sid=st["sid"])),content_type="image/jpeg")
         if u.path in("/scan","/flat"):
