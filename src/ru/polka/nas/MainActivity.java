@@ -361,7 +361,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
             case "sceneAt": { final int n = a.getInt("id"), no = a.optInt("n"); JSONArray l = a.getJSONArray("r"); final int[] to = new int[12]; for (int i = 0; i < 12; i++) to[i] = l.getInt(i); runOnUiThread(new Runnable() { public void run() { scene.move(n, no, to); } }); return null; }
             case "peekAt": { final int n = a.getInt("id"), no = a.optInt("n"); JSONArray l = a.getJSONArray("r"); final int[] to = new int[8]; for (int i = 0; i < 8; i++) to[i] = l.getInt(i); runOnUiThread(new Runnable() { public void run() { peek.move(n, no, to); } }); return null; }
             case "peek": case "play": {
-                JSONObject o = a.getJSONObject("item"); Stream.Entry e = new Stream.Entry(); e.api = need(); e.mime = OpenProvider.mime(o.getString("name")); e.ver = 2;
+                JSONObject o = a.getJSONObject("item"); Stream.Entry e = new Stream.Entry(); e.api = need(); e.mime = OpenProvider.mime(o.getString("name")); e.size = o.optLong("size"); e.ver = 2;
                 if (o.has("rec")) { e.name = Cams.REC; e.ver = 6; e.method = "Stream"; e.params = Cams.play(o.getJSONObject("rec")); }
                 else if (o.has("space")) { e.name = o.getString("space") + ".Download"; e.ver = 1; e.params = Syno.photoParams(o.getLong("unit"), o.optString("key")); }
                 else { e.name = "SYNO.FileStation.Download"; e.params = Syno.fileParams(o.getString("path")); }

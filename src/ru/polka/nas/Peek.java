@@ -51,8 +51,8 @@ final class Peek implements TextureView.SurfaceTextureListener, SurfaceHolder.Ca
     }
     static Feed.Door door(final Stream.Entry e) { return new Feed.Door() { public Feed.Piece open(long from) throws IOException {
         final HttpURLConnection c = e.api.open(e.name, e.ver, e.method, e.params, "bytes=" + from + "-"); boolean ok = false;
-        try { String r = c.getHeaderField("Content-Range"), l = c.getHeaderField("Content-Length"); boolean part = c.getResponseCode() == 206; long all = part && r != null && r.matches(".*/\\d+") ? Long.parseLong(r.substring(r.lastIndexOf('/') + 1)) : !part && l != null ? Long.parseLong(l.trim()) : -1;
-            if (all < 0 || !part && from > 0) throw new FileNotFoundException("no ranges"); Feed.Piece p = new Feed.Piece(c.getInputStream(), all, new Closeable() { public void close() { c.disconnect(); } }); ok = true; return p;
+        try { boolean part = c.getResponseCode() == 206; long all = Stream.all(c, part, e);
+            if (all <= 0) throw new FileNotFoundException("no size"); InputStream in = c.getInputStream(); if (!part) Stream.skip(in, from); Feed.Piece p = new Feed.Piece(in, all, new Closeable() { public void close() { c.disconnect(); } }); ok = true; return p;
         } finally { if (!ok) c.disconnect(); } } }; }
     private boolean told; private float rate = 1;
     /** Whether the player of the phone has found no sound in the film. Cameras often write it in a format that Android leaves out. */

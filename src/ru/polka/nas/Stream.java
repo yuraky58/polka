@@ -9,12 +9,17 @@ import java.util.concurrent.*;
 
 /** Lets a video player read a NAS file piece by piece: a loopback-only HTTP relay with unguessable addresses. */
 final class Stream {
-    static final class Entry { Syno api; String name, method = "download"; int ver; Map<String, String> params; String mime; File file; volatile long at; /** It is for a player of another app. */ boolean away; /** How often it was asked for. */ volatile int asked; }
+    static final class Entry { Syno api; String name, method = "download"; int ver; Map<String, String> params; String mime; File file; volatile long at; /** It is for a player of another app. */ boolean away; /** How often it was asked for. */ volatile int asked; /** Of the file, when the list has told it. */ long size; }
     static int MOST = 64; // of the addresses given out; those not used for the longest time go first
     private static final ExecutorService crew = new ThreadPoolExecutor(0, 48, 20, TimeUnit.SECONDS, new SynchronousQueue<Runnable>(), new ThreadFactory() { public Thread newThread(Runnable r) { Thread t = new Thread(r, "stream"); t.setDaemon(true); return t; } });
     private static void hand(final Socket k, final Map<String, Entry> m) { try { crew.execute(new Runnable() { public void run() { serve(k, m); } }); } catch (RejectedExecutionException e) { try { k.close(); } catch (IOException x) { } } }
     private static final Map<String, Entry> entries = new ConcurrentHashMap<String, Entry>();
     private static ServerSocket server;
+
+    /** Photos may answer with the whole file whatever part of it is asked for. Then what comes before the part is read and thrown away. */
+    static void skip(InputStream in, long n) throws IOException { byte[] b = new byte[65536]; while (n > 0) { int k = in.read(b, 0, (int) Math.min(b.length, n)); if (k < 0) throw new EOFException(); n -= k; } }
+    /** How long the file is: 0 if nobody knows. */
+    static long all(HttpURLConnection c, boolean part, Entry e) { String r = c.getHeaderField("Content-Range"), l = c.getHeaderField("Content-Length"); if (part) return r != null && r.matches(".*/\\d+") ? Long.parseLong(r.substring(r.lastIndexOf('/') + 1)) : 0; return l != null && l.trim().matches("\\d+") ? Long.parseLong(l.trim()) : e.size; }
 
     /** A film in another player lives only as long as this process does. */
     static volatile long seen; private static final java.util.concurrent.atomic.AtomicInteger guests = new java.util.concurrent.atomic.AtomicInteger(); static long PAUSED = 1800000L, GONE = 180000L;
@@ -81,23 +86,25 @@ final class Stream {
                 out.write(((cut ? "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes " + from + "-" + to + "/" + z : "HTTP/1.1 200 OK") + "\r\nContent-Type: " + e.mime + "\r\nContent-Length: " + (to - from + 1) + "\r\nAccept-Ranges: bytes\r\ntransferMode.dlna.org: Interactive\r\n" + (tv ? "contentFeatures.dlna.org: " + dlna(e.mime) + "\r\n" : "") + "Connection: close\r\n\r\n").getBytes("ISO-8859-1")); if (q[0].equals("HEAD")) return;
                 RandomAccessFile f = new RandomAccessFile(e.file, "r"); try { f.seek(from); byte[] b = new byte[65536]; long left = to - from + 1; int n; while (left > 0 && (n = f.read(b, 0, (int) Math.min(b.length, left))) > 0) { out.write(b, 0, n); left -= n; } } finally { f.close(); } out.flush(); return; }
             c = e.api.open(e.name, e.ver, e.method, e.params, range == null ? "bytes=0-" : range);
-            boolean part = c.getResponseCode() == 206;
+            boolean part = c.getResponseCode() == 206, own = false; long left = -1, at = 0, whole = part ? 0 : all(c, false, e);
+            if (!part && whole > 0) { own = true; long to = whole - 1; java.util.regex.Matcher m = java.util.regex.Pattern.compile("bytes=(\\d+)-(\\d*)").matcher(range == null ? "" : range); boolean cut = m.matches() && Long.parseLong(m.group(1)) < whole; if (cut) { at = Long.parseLong(m.group(1)); if (m.group(2).length() > 0) to = Math.min(to, Long.parseLong(m.group(2))); } left = to - at + 1;
+                out.write(((cut ? "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes " + at + "-" + to + "/" + whole : "HTTP/1.1 200 OK") + "\r\nContent-Type: " + e.mime + "\r\nContent-Length: " + left + "\r\nAccept-Ranges: bytes\r\n" + (entries == open ? "transferMode.dlna.org: Streaming\r\ncontentFeatures.dlna.org: " + dlna(e.mime) + "\r\n" : "") + "Connection: close\r\n\r\n").getBytes("ISO-8859-1")); if (q[0].equals("HEAD")) return; }
+            String len = own ? String.valueOf(left) : c.getHeaderField("Content-Length"), cr = c.getHeaderField("Content-Range"); if (!own) {
             StringBuilder h = new StringBuilder(part && range != null ? "HTTP/1.1 206 Partial Content\r\n" : "HTTP/1.1 200 OK\r\n");
             h.append("Content-Type: ").append(e.mime).append("\r\nConnection: close\r\n"); if (entries == open) h.append("transferMode.dlna.org: Streaming\r\ncontentFeatures.dlna.org: ").append(dlna(e.mime)).append("\r\n");
             if (part) h.append("Accept-Ranges: bytes\r\n");
-            String len = c.getHeaderField("Content-Length"), cr = c.getHeaderField("Content-Range");
             if (len != null) h.append("Content-Length: ").append(len).append("\r\n");
             if (part && range != null && cr != null) h.append("Content-Range: ").append(cr).append("\r\n");
             out.write(h.append("\r\n").toString().getBytes("ISO-8859-1"));
             if (q[0].equals("HEAD")) return;
-            long left = len == null ? -1 : Long.parseLong(len), at = 0; if (part && cr != null && cr.matches("bytes \\d+-.*")) at = Long.parseLong(cr.substring(6, cr.indexOf('-')));
-            byte[] b = new byte[65536]; InputStream src = c.getInputStream();
+            left = len == null ? -1 : Long.parseLong(len); } if (part && cr != null && cr.matches("bytes \\d+-.*")) at = Long.parseLong(cr.substring(6, cr.indexOf('-')));
+            byte[] b = new byte[65536]; InputStream src = c.getInputStream(); if (own) skip(src, at);
             for (int tries = 0; ; ) { // when the phone changes networks, the film goes on from the same byte
-                int n; try { n = src.read(b); } catch (IOException x) { n = -1; }
+                int n; try { n = left == 0 ? -1 : src.read(b, 0, left > 0 ? (int) Math.min(b.length, left) : b.length); } catch (IOException x) { n = -1; }
                 if (n > 0) { out.write(b, 0, n); e.at = System.currentTimeMillis(); if (entries == open) used = System.currentTimeMillis(); else if (e.away) seen = System.currentTimeMillis(); at += n; left -= n; tries = 0; continue; }
                 if (len == null || left <= 0) break;
                 for (;;) { c.disconnect(); if (++tries > 6) return; try { Thread.sleep(tries * 700L); } catch (InterruptedException x) { return; }
-                    try { c = e.api.open(e.name, e.ver, e.method, e.params, "bytes=" + at + "-" + (at + left - 1)); if (c.getResponseCode() != 206) return; src = c.getInputStream(); break; } catch (Syno.ApiError x) { return; } catch (IOException x) { } }
+                    try { c = e.api.open(e.name, e.ver, e.method, e.params, "bytes=" + at + "-" + (at + left - 1)); if (c.getResponseCode() != 206) { if (!own) return; src = c.getInputStream(); skip(src, at); break; } src = c.getInputStream(); break; } catch (Syno.ApiError x) { return; } catch (IOException x) { } }
             }
             out.flush();
         } catch (IOException e) { /* the player seeks by dropping the connection */ }

@@ -60,9 +60,9 @@ def handle(page,m,a):
     if m=="docsOpen": return None
     if m=="fullStop": return None
     if m=="frame":
-        FR.append(a)
-        if FR[0]=="bad": raise Exception("pic")
-        FR[0].add(a["id"]); return None
+        FRM_.append(a)
+        if FRM_[0]=="bad": raise Exception("pic")
+        FRM_[0].add(a["id"]); return None
     if m=="full":
         FL.append(a); w,h=FULLSIZE[0]
         if FULLSIZE[1]: raise Exception(FULLSIZE[1])
@@ -156,7 +156,7 @@ def handle(page,m,a):
         if not d["success"]: raise Exception("dsm:%d"%d["error"]["code"])
         return d["data"]
     return None
-FR=[]; FL=[]; PT=[]; FULLSIZE=[(4080,3072),""]; FP={}
+FRM_=[]; FL=[]; PT=[]; FULLSIZE=[(4080,3072),""]; FP={}
 def fullpic(w,h):
     if (w,h) not in FP:
         from PIL import Image,ImageDraw; im=Image.new("RGB",(w,h),"#d8d2c4"); d=ImageDraw.Draw(im)
@@ -183,7 +183,7 @@ def main():
             if not fl: d.polygon([(90,90),(500,120),(540,720),(60,690)],fill="#e6e2d6")
             for y in range(12): d.rectangle((60 if fl else 130,60+y*(58 if fl else 44)+(0 if fl else 100),(540 if fl else 450)-(y%4)*40,70+y*(58 if fl else 44)+(0 if fl else 100)),fill="#222" if fl else "#6a6660")
             o=io.BytesIO(); im.save(o,"JPEG"); return r.fulfill(body=o.getvalue(),content_type="image/jpeg")
-        if u.path=="/photo" and FR and q.get("v") and (FR[0]=="bad" or q["p"] not in FR[0]): return r.fulfill(status=404)
+        if u.path=="/photo" and FRM_ and q.get("v") and (FRM_[0]=="bad" or q["p"] not in FRM_[0]): return r.fulfill(status=404)
         if u.path=="/photo":
             st["ph"]=st.get("ph",0)+1; return r.fulfill(body=http(dict(api="SYNO."+("FotoTeam" if q["x"]=="team" else "Foto")+".Thumbnail",method="get",id=q["p"],cache_key=json.dumps(q["t"]),type='"unit"',size=json.dumps(q["s"]),_sid=st["sid"])),content_type="image/jpeg")
         if u.path=="/note": return r.fulfill(body=http(dict(api="SYNO.NoteStation.Note",method="download",object_id=json.dumps(q["id"]),file_id=json.dumps(q["file"]),format='"raw"',_sid=st["sid"])),content_type="image/jpeg")

@@ -36,6 +36,11 @@ public class SynoTest {
     ByteArrayOutputStream pd = new ByteArrayOutputStream(); s.downloadPhoto("SYNO.FotoTeam", 5, "5_1", pd, np); ok(pd.toString().equals("JPEGDATA"), "photo download");
     ok(s.has("SYNO.Foto.Thumbnail") && !s.has("SYNO.Nope"), "API presence");
     Stream.Entry e = new Stream.Entry(); e.api = s; e.name = "SYNO.FileStation.Download"; e.ver = 2; e.params = Syno.fileParams(dir + "/" + name); e.mime = "video/mp4";
+    { /* a NAS that gives the whole file whatever is asked for */ byte[] w = new byte[700000]; for (int i = 0; i < w.length; i++) w[i] = (byte) ((i * 7 + i / 251) % 256);
+      for (String k : new String[] { "norange", "norange_nolen" }) { Stream.Entry g = new Stream.Entry(); g.api = s; g.name = "SYNO.Foto.Download"; g.ver = 1; g.params = Syno.photoParams(5, k); g.mime = "video/mp4"; g.size = w.length; String at = Stream.add(g, "a.mp4");
+        java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(at).openConnection(); h.setRequestProperty("Range", "bytes=650000-"); ok(h.getResponseCode() == 206 && "bytes 650000-699999/700000".equals(h.getHeaderField("Content-Range")) && java.util.Arrays.equals(h.getInputStream().readAllBytes(), java.util.Arrays.copyOfRange(w, 650000, 700000)), "the end of a film is given all the same: " + k);
+        h = (java.net.HttpURLConnection) new java.net.URL(at).openConnection(); h.setRequestProperty("Range", "bytes=10-19"); ok(h.getResponseCode() == 206 && h.getInputStream().readAllBytes().length == 10, "and a few bytes: " + k); h = (java.net.HttpURLConnection) new java.net.URL(at).openConnection(); ok(h.getResponseCode() == 200 && "bytes".equals(h.getHeaderField("Accept-Ranges")) && java.util.Arrays.equals(h.getInputStream().readAllBytes(), w), "and all of it: " + k);
+      } }
     String url = Stream.add(e, "\u0432\u0438\u0434\u0435\u043e 1.mp4"); ok(url.startsWith("http://127.0.0.1:"), "relay address is local");
     java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection(); c.setRequestProperty("Range", "bytes=1000-1999");
     ok(c.getResponseCode() == 206 && c.getHeaderField("Content-Range").equals("bytes 1000-1999/" + b.length) && Arrays.equals(c.getInputStream().readAllBytes(), Arrays.copyOfRange(b, 1000, 2000)), "relay serves a range");

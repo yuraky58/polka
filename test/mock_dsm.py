@@ -378,6 +378,14 @@ def extra(s,q,a,m):
         if n=="Browse.Person": return s.ok({"list":[dict(id=i,name=x,item_count=120+i,additional=th(81000+i*47)) for i,x in enumerate(["Аня","Папа","","Миша"])]})
         if n=="Browse.Geocoding": return s.ok({"list":[dict(id=1,name="Суздаль",item_count=88,additional=th(82000))]})
         if n=="Browse.NormalAlbum": assert J("name") and isinstance(J("item"),list); return s.ok({"album":{"id":9}})
+        if n=="Download" and "norange" in str(q.get("cache_key","")):
+            b=bytes((i*7+i//251)%256 for i in range(700000)); s.send_response(200); s.send_header("Content-Type","video/mp4")
+            if "nolen" in q["cache_key"]: s.send_header("Connection","close"); s.close_connection=True
+            else: s.send_header("Content-Length",str(len(b)))
+            s.end_headers()
+            try: s.wfile.write(b)
+            except OSError: pass
+            return
         if n=="Download": J("unit_id"); return ranged(s,b"0123456789") if s.headers.get("Range") else s.out(b"JPEGDATA","image/jpeg",{"Content-Disposition":"attachment"})
         if n=="Upload.Item":
             nm,d=q["_f"]; assert J("name")==nm and J("folder")==["PhotoLibrary"] and J("duplicate") in("ignore","rename","overwrite")
