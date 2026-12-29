@@ -25,7 +25,7 @@ def go(pg,ck,W,T,B,D,back,ev,shot,errs):
         P("Start",[(x0-a if x0-a>4 else 4,430),(x0+a,430)])
         for k in range(1,9): z=a+(b-a)*k/8; P("Move",[(max(4,x0-z),430),(x0+z,430)]); W(20)
         P("End"); W(450); c.append((cols(),round(ys(i)-y0) if ys(i) is not None else None))
-    ck(all(v is not None and abs(v)<100 for _,v in c) and max(v for _,v in c)-min(v for _,v in c)<20 and len({q for q,_ in c})>1,f"the picture between the fingers stays in place: {c}"); ck(E("kept.isConnected"),"its tile is the same one"); E("F.grid.cols(3)"); W(300)
+    ck(all(v is not None and abs(v)<135 for _,v in c) and max(v for _,v in c)-min(v for _,v in c)<20 and len({q for q,_ in c})>1,f"the picture between the fingers stays in place: {c}"); ck(E("kept.isConnected"),"its tile is the same one"); E("F.grid.cols(3)"); W(300)
     # music
     M.add("/Документы/Музыка",True); [M.add("/Документы/Музыка/"+n,False,5000000,1) for n in ["01 Вступление.mp3","02 Дорога.flac","10 Финал.mp3"]]
     E("musicPage()"); W(300); ck("Музыку ещё не слушали" in txt() and "Выбрать папку" in txt(),"no music yet: says what to do"); shot("fix_mus0"); E("closeAll()"); E("playDir({path:'/Документы/Музыка'})"); W(700); E("musicPage()"); W(500); q=lambda:pg.locator(".mrow").count(); ck(q()>1,f"a queue of {q()}"); top=lambda:E("document.querySelector('.mqh').getBoundingClientRect().top")

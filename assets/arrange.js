@@ -13,7 +13,7 @@ const slotName = k => k === 'arc' ? KNAME[arcKind()] || 'ARC' : SLOT[k][1], slot
 /* The colour goes with the button, not with the place. */
 const hueOf = k => { const n = Object.keys(SLOT).indexOf(k); return n % 5 ? 'c' + n % 5 : 'c0'; };
 const gridBtn = k => { const t = slotName(k), hot = k === 'term' || k === 'said' && S.watch.on; return h('button', { className: hueOf(k) + (hot ? ' hi' : ''), [TABS[k] ? 'data-off' : 'data-g']: k, on: { click: slotGo(k) } }, ic(SLOT[k][0]), t.length > 9 ? h('span', { className: 'long8' }, t) : t); };
-const gridCard = () => h('div', { className: 'card2 acts8 util' }, gridKeys().map(gridBtn), h('button', { 'data-g': 'edit', className: 'more8', on: { click: () => arrangeSheet() } }, ic('pen'), _t('Изменить')));
+const gridCard = () => { const l = gridKeys(); return l.length > 0 && h('div', { className: 'card2 acts8 util' }, l.map(gridBtn)); };
 const offCard = () => { const l = gridKeys().filter(k => TABS[k]); return l.length > 0 && h('div', { className: 'dash' }, h('div', { className: 'card2 acts8 util' }, l.map(gridBtn))); };
 
 function arrangeSheet() {
@@ -57,6 +57,18 @@ function arrangeSheet() {
     read(); show(); s.set(h('h2', null, _t('Расстановка')), h('p', null, _t('Удержите значок и перетащите. Или нажмите на него, а потом на новое место.')), area, h('div', { className: 'btns' }, back, h('button', { className: 'btn go', on: { click: () => s.close() } }, _t('Готово'))));
   });
 }
+/* ---- the bar stays when a page lies over a tab ----
+   Not where the whole screen is wanted: the terminal, reading and writing, pictures, the television. Nor while the keyboard is up. */
+let slotSoon = null; const slotOpen = k => { slotSoon = { k, at: Date.now() }; SLOT[k][3](); }; // some pages come only after the NAS has answered
+const typing = () => { const a = document.activeElement; return !!a && a.matches('input:not([type=checkbox]):not([type=range]),textarea,[contenteditable=true]') && innerHeight < (D.tall[innerWidth] || 0) - 120; };
+function pageBar() {
+  if (slotSoon && layers[0]) { if (Date.now() - slotSoon.at < 2500 && !layers[0].slot) layers[0].slot = slotSoon.k; slotSoon = null; }
+  const l = layers.map(x => x.el).filter(e => e && e.matches && e.matches('.spage,.tpage')), t = l[l.length - 1], on = !!t && !D.wide && S.signed && t.matches('.spage:not(.reader):not(.npage):not(.top_):not(.finder)') && !typing(); let e = $('#pbar'); document.documentElement.classList.toggle('dk', on);
+  if (!on) { if (e) e.remove(); return; } const cur = (layers[0] || {}).slot || '', now = barNow().includes(cur) ? cur : S.tab, key = J([barNow(), now, S.act, arcKind()]); if (e && e.key === key) return;
+  const go = k => { if (k === now) { if (k === cur) { if (layers.length > 1) shut(1); else { const x = layers[0].el.querySelector('.scroll'); if (x) x.scrollTo({ top: 0, behavior: 'smooth' }); } } else closeAll(); } else if (TABS[k]) tab(k); else if (closeAll()) slotOpen(k); };
+  const n = mainDock(); n.id = 'pbar'; n.key = key; n.querySelectorAll('[data-t]').forEach(b => { const k = b.dataset.t, x = b.cloneNode(true); x.classList.toggle('on', k === now); if (k === now) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); x.addEventListener('click', () => go(k)); b.replaceWith(x); });
+  if (e) e.replaceWith(n); else $('#layer').after(n); }
+['focusin', 'focusout'].forEach(n => document.addEventListener(n, () => setTimeout(pageBar, 60))); addEventListener('resize', () => pageBar());
 /* A long press on the bar or on the buttons opens this; the tap that ends it does nothing. */
 { let timer = 0, held = false, x = 0, y = 0; const mine = e => e.target.closest && e.target.closest('.tabs,.util'), stop = () => clearTimeout(timer), open = () => { held = true; stop(); buzz('tick'); arrangeSheet(); };
   document.addEventListener('pointerdown', e => { stop(); held = false; if (!mine(e) || e.button) return; x = e.clientX; y = e.clientY; timer = setTimeout(open, 500); }, true);
