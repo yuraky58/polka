@@ -11,6 +11,8 @@ Polka collects no statistics, shows no ads and has no server of its own. The dev
 | Your NAS | always | user name, password, your files and requests to DSM |
 | `global.quickconnect.to` and Synology servers | only if you sign in through QuickConnect | your QuickConnect ID, and the traffic itself when it goes through the relay |
 | Your qBittorrent | only if you connected it | its user name, password and your commands |
+| Your Sonarr, Radarr, Lidarr, Seerr and TorrServer | only if you connected them | the API key or the login and password, and your commands |
+| `image.tmdb.org`, `imagetmdb.com`, `artworks.thetvdb.com`, `assets.fanart.tv`, `images.lidarr.audio`, `imagecache.lidarr.audio` | only if the service itself did not give the cover | the address of the picture. There is no key and nothing about you in the request |
 | `github.com`, `api.github.com`, `raw.githubusercontent.com` | when you open the ARC section, and when checking for its updates is on | an ordinary page request, with no data about the NAS |
 | `api.github.com` | once a day, only if you agreed to hear about new versions of Polka, and when you tap Check | an ordinary request for the latest version, with no data about you or the NAS |
 | `tile.openstreetmap.org` | only if you agreed to the detailed map | the numbers of the map tiles you look at |
@@ -20,7 +22,7 @@ Like any website, these addresses can see your IP.
 ## What is stored on the phone
 
 - The numbers of cameras you asked not to report motion for. Camera pictures are not kept on the phone until you tap Snapshot or Download yourself.
-- The NAS address, the user name and, if you chose Remember, the password. The password is encrypted with a key from the Android Keystore, and so is the qBittorrent password.
+- The NAS address, the user name and, if you chose Remember, the password. The password is encrypted with a key from the Android Keystore, and so are the qBittorrent password and the keys and passwords of media services. Covers are kept in the thumbnail cache.
 - The SSH key, if you created one. Its private part stays in the Android Keystore and never leaves the phone, only the public part is written to the NAS. When you sign out of the NAS, the key is deleted from the phone.
 - A cache of thumbnails, lists and notes, and the folders marked as available offline.
 - The last 200 notifications about the NAS, including the addresses of sign-ins. You can clear them on the Notifications page.

@@ -215,7 +215,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
             }
             case "switch": store.current(a.getString("id")); pool.execute(new Runnable() { public void run() { route(); } }); return state();
             case "name": for (Iterator<String> i = a.keys(); i.hasNext(); ) { String k = i.next(); if (k.equals("name") || k.equals("model") || k.equals("macs")) store.set(a.getString("id"), k, a.get(k)); } return state();
-            case "leave": { String id = a.getString("id"); int n = 0, k = 0; JSONArray l = Pairs.list(this); for (int i = 0; i < l.length(); i++) if (id.equals(l.optJSONObject(i).optString("nas"))) n++; l = Offline.list(this); for (int i = 0; i < l.length(); i++) if (id.equals(l.optJSONObject(i).optString("nas"))) k++; JSONObject no = store.find(id), cb = Contacts.json(this); return new JSONObject().put("photos", id.equals(Backup.prefs(this).getString("nas", "")) && Backup.prefs(this).getBoolean("on", false)).put("contacts", id.equals(cb.optString("nas")) && cb.optBoolean("on")).put("ssh", store.ownKey(id) != null).put("qbit", no != null && no.has("qb")).put("pairs", n).put("offline", k).put("edits", Edits.waiting(this, id)).put("transfers", Transfers.left(id)); }
+            case "leave": { String id = a.getString("id"); int n = 0, k = 0; JSONArray l = Pairs.list(this); for (int i = 0; i < l.length(); i++) if (id.equals(l.optJSONObject(i).optString("nas"))) n++; l = Offline.list(this); for (int i = 0; i < l.length(); i++) if (id.equals(l.optJSONObject(i).optString("nas"))) k++; JSONObject no = store.find(id), cb = Contacts.json(this); return new JSONObject().put("photos", id.equals(Backup.prefs(this).getString("nas", "")) && Backup.prefs(this).getBoolean("on", false)).put("contacts", id.equals(cb.optString("nas")) && cb.optBoolean("on")).put("ssh", store.ownKey(id) != null).put("qbit", no != null && no.has("qb")).put("arr", no == null || no.optJSONArray("arr") == null ? 0 : no.optJSONArray("arr").length()).put("pairs", n).put("offline", k).put("edits", Edits.waiting(this, id)).put("transfers", Transfers.left(id)); }
             case "remove": case "logout": {
                 String id = a.getString("id");
                 if (id.equals(Backup.prefs(this).getString("nas", "")) && Backup.prefs(this).getBoolean("on", false)) Backup.configure(this, Backup.json(this).put("on", false), id);
@@ -427,6 +427,17 @@ public class MainActivity extends Activity implements Transfers.Listener {
             case "qbSet": store.qbit(store.currentId(), a.isNull("url") ? null : a.getString("url"), a.optString("user"), a.optString("pass"), a.isNull("pin") ? null : a.getString("pin")); return state();
             case "qb": { Qbit q = store.qbit(store.currentId()); String what = a.getString("m");
                 if (what.equals("list")) return q.list(); if (what.equals("link")) q.add(a.getString("url"), null, null, a.optString("dir")); else if (what.equals("file")) q.add(null, picked.get(a.getInt("item")).getString("name"), bytes(a.getInt("item"), 10 << 20), a.optString("dir")); else q.act(what, a.getString("hash"), a.optBoolean("files")); return null; }
+            case "arr": return store.arr(store.currentId(), a.getString("id")).call(a.getString("m"), a.getString("p"), a.optJSONObject("q"), a.isNull("b") ? null : a.get("b"));
+            case "arrSet": { String url = a.getString("url"), key = a.isNull("key") ? null : a.getString("key"), kind = a.getString("kind"), from = a.optString("from");
+                if (from.length() > 0) { final ByteArrayOutputStream o = new ByteArrayOutputStream(); need().download(from + (kind.equals("seerr") ? "/settings.json" : "/config.xml"), o, new Syno.Progress() { public void at(long d) throws IOException { if (d > 1 << 20) throw new IOException("ARR nokey"); } }); String[] k = Arr.keyOf(kind, new String(o.toByteArray(), "UTF-8")); key = k[0]; if (new java.net.URL(url).getPath().length() < 2) url = url.replaceAll("/+$", "") + k[1]; }
+                JSONObject who = store.arrSet(store.currentId(), a.isNull("id") ? null : a.getString("id"), kind, a.getString("name"), url, key, a.optString("user"), a.isNull("pass") ? null : a.getString("pass"), a.optBoolean("jelly"), a.isNull("pin") ? null : a.getString("pin")); return state().put("who", who); }
+            case "arrFile": return store.arr(store.currentId(), a.getString("id")).upload(picked.get(a.getInt("item")).getString("name"), bytes(a.getInt("item"), 10 << 20));
+            case "arrPlay": { final String url = store.arr(store.currentId(), a.getString("id")).film(a.getString("hash"), a.getInt("index")), title = a.optString("name"); final boolean list = a.getInt("index") == 0, in = a.optBoolean("vlc") && vlc();
+                if (list && !in) throw new IOException("ARR vlc"); final Intent i = in ? new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(url), list ? "audio/x-mpegurl" : "video/*").setPackage(VLC).putExtra("title", title) : new Intent(this, PlayerActivity.class).putExtra("url", url);
+                runOnUiThread(new Runnable() { public void run() { try { startActivity(i); } catch (ActivityNotFoundException e) { startActivity(new Intent(MainActivity.this, PlayerActivity.class).putExtra("url", url)); } } }); return null; }
+            case "arrName": store.arrName(store.currentId(), a.getString("id"), a.getString("name")); return state();
+            case "arrDrop": store.arrDrop(store.currentId(), a.getString("id")); return state();
+            case "arrRing": return new JSONObject().put("on", Arr.rings(a.getString("kind"), a.getString("host"), a.getInt("port")));
             case "torrent": {
                 Map<String, String> f = new LinkedHashMap<String, String>(); if (a.optString("dest").length() > 0) f.put("destination", a.getString("dest"));
                 need().form("SYNO.DownloadStation.Task", 3, "create", false, f, new Syno.Part("file", picked.get(a.getInt("item")).getString("name"), "application/x-bittorrent", bytes(a.getInt("item"), 10 << 20))); return null;
@@ -742,6 +753,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
         try {
             String p = u.getPath();
             if (p.equals("/thumb") || p.equals("/photo")) return res("image/jpeg", thumb(u, p.equals("/photo")));
+            if (p.equals("/arr")) return cover(u);
             if (p.equals("/cam")) return fresh(Cams.shot(need(), Integer.parseInt(u.getQueryParameter("id")), "small".equals(u.getQueryParameter("s")) ? 2 : 1));
             if (p.equals("/recpic")) return fresh(Cams.past(need(), Integer.parseInt(u.getQueryParameter("id")), Long.parseLong(u.getQueryParameter("t")), Integer.parseInt(u.getQueryParameter("a")), Integer.parseInt(u.getQueryParameter("m"))));
             if (p.equals("/live")) return fresh(Cams.Live.next(need(), Integer.parseInt(u.getQueryParameter("id")), u.getQueryParameter("q") == null ? 0 : Integer.parseInt(u.getQueryParameter("q"))));
@@ -761,6 +773,14 @@ public class MainActivity extends Activity implements Transfers.Listener {
             String mime = p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "text/javascript" : p.endsWith(".css") ? "text/css" : "font/woff2";
             return res(mime, getAssets().open(p.substring(1)));
         } catch (Exception e) { return none; }
+    }
+    /** A poster from Sonarr and the like, kept in the cache by the service and its address there. */
+    private WebResourceResponse cover(Uri u) throws Exception {
+        String sv = u.getQueryParameter("i"), at = u.getQueryParameter("p"), far = u.getQueryParameter("f"); boolean big = "large".equals(u.getQueryParameter("s")); Arr a = store.arr(store.currentId(), sv);
+        File f = new File(new File(getCacheDir(), "thumbs"), "arr_" + Arr.mark(sv, at == null ? "" : at, far == null ? "" : far, big ? "1" : "0")); byte[] b;
+        if (f.exists()) { f.setLastModified(System.currentTimeMillis()); InputStream in = new FileInputStream(f); try { ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] t = new byte[32768]; int n; while ((n = in.read(t)) > 0) o.write(t, 0, n); b = o.toByteArray(); } finally { in.close(); } }
+        else { b = a.picture(at == null ? "" : at, far, big); f.getParentFile().mkdirs(); File t = File.createTempFile("arr", null, getCacheDir()); boolean ok = false; try { OutputStream o = new FileOutputStream(t); try { o.write(b); } finally { o.close(); } ok = t.renameTo(f); } finally { if (!ok) t.delete(); } }
+        return res(Arr.image(b), new ByteArrayInputStream(b));
     }
     private InputStream thumb(Uri u, boolean photo) throws Exception {
         String size = u.getQueryParameter("s"), id = u.getQueryParameter("p"), key = u.getQueryParameter("t"); // for photos: id is the unit, key the cache key

@@ -5,7 +5,7 @@
 <h1 align="center">Polka</h1>
 
 <p align="center">Files, photos, notes and NAS management in one app.<br>
-For Synology and XPEnology. Android 10 or newer, no Google services needed, about 1.4 MB, no ads. Available in English and Russian.</p>
+For Synology and XPEnology. Android 10 or newer, no Google services needed, about 1.5 MB, no ads. Available in English and Russian.</p>
 
 <p align="center"><a href="../../releases/latest"><b>Download APK</b></a> &nbsp;|&nbsp; <a href="PRIVACY.en.md">Privacy</a> &nbsp;|&nbsp; <a href="../../issues">Report a problem</a></p>
 
@@ -49,6 +49,10 @@ Disks, containers, virtual machines, processes, backups, an SSH terminal (passwo
 
 <img src="docs/en/7-control.jpg" alt="Disks, containers and backups" width="100%">
 
+## Media services
+
+Sonarr, Radarr, Lidarr, Seerr and TorrServer in one section. Polka finds their containers on the NAS by itself, and an address with any port can be entered by hand. Library, search and adding, choosing a release, queue, calendar, missing items, history, manual import, indexers, download clients and quality profiles. Seerr has the catalog and requests, TorrServer has torrent playback and its settings. The services search and download by your own rules, Polka only controls them.
+
 ## Cameras
 
 The card appears by itself if Surveillance Station runs on the NAS. Live view, snapshots, recordings by day, camera control and motion notifications. You can change the order of cameras, and those that do not work move to the bottom by themselves. Timeline: drag along the day, and the recording plays from the chosen moment. Live quality can be changed on the go, and the size, frame rate and speed are shown under the picture. Over https, sound and video are encrypted away from home too. Polka does not learn about motion instantly, it checks every 15 minutes or every minute.
@@ -80,13 +84,14 @@ SHA-256 fingerprint of the official build’s signing certificate:
 EB:10:03:19:7C:2D:7A:FD:65:4C:EF:E5:78:D1:3C:52:52:67:BA:EF:28:09:A0:A6:21:C3:F3:A8:D5:B3:D6:D4
 ```
 
-To check: `apksigner verify --print-certs Polka-8.31.1.apk`
+To check: `apksigner verify --print-certs Polka-8.32.apk`
 
 </details>
 
 ## Good to know beforehand
 
 - Tested by a few people on their own NAS and phones, so not every model and DSM version has been seen.
+- Media services were tested on simulations built from their official API descriptions, not on live servers yet. Feedback is very welcome.
 - Cameras: video and sound were tested on a real H.265 camera. Camera control and motion notifications were tested only on a simulation so far. Feedback is very welcome.
 - Management through ARC Control was not fully tested on a live system. Update the loader at your own risk and take a settings snapshot first.
 - Photos and the system part of DSM have no official description of their requests. Something may stop working after a major DSM update.

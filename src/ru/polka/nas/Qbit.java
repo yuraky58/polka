@@ -11,17 +11,8 @@ final class Qbit {
     final String base; private final String user, pass; private final Syno net; private volatile String cookie, api;
     Qbit(String base, String user, String pass, String pin) throws IOException { this.base = base; this.user = user; this.pass = pass; net = new Syno(base, "", "", null, pin); }
 
-    /** Whose qBittorrent this is, and when that NAS was last seen at the same address. */
-    volatile Syno nas; private volatile long sure; private volatile int net_;
-    /** Over plain http the password goes only where the NAS itself has just answered: in a foreign network somebody else may have its home address. */
-    private void near() throws IOException {
-        Syno s = nas; if (s == null || !base.regionMatches(true, 0, "http://", 0, 7) || net_ == s.nets && System.currentTimeMillis() - sure < 30000 && sure > 0) return; int now = s.nets;
-        String me = new URL(base).getHost(), home = s.homeAt();
-        if (home != null && me.equalsIgnoreCase(new URL(home).getHost())) { try { s.checkHome(); } catch (IOException e) { throw new IOException("QB away"); } if (!s.atHome()) throw new IOException("QB away"); }
-        else if (s.base.startsWith("https:") && me.equalsIgnoreCase(new URL(s.base).getHost())) { try { s.hello(); } catch (IOException e) { throw new IOException("QB away"); } }
-        else return; // another machine: nothing to compare it with, the person was warned when adding it
-        net_ = now; sure = System.currentTimeMillis();
-    }
+    /** Whose qBittorrent this is. */
+    volatile Syno nas; private final Near near = new Near();
     private HttpURLConnection open(String path) throws IOException {
         HttpURLConnection c = net.conn(base, "/api/v2/" + path, false); c.setConnectTimeout(8000); c.setReadTimeout(25000);
         c.setRequestProperty("Referer", base + "/"); String k = cookie; if (k != null && k.length() > 0) c.setRequestProperty("Cookie", k); return c; // it answers only to requests that seem to come from its own page
@@ -42,7 +33,7 @@ final class Qbit {
             cookie = k.toString();
         } catch (IOException e) { throw net.map(e); } finally { c.disconnect(); }
     }
-    private String call(String path, String type, byte[] b) throws IOException { near();
+    private String call(String path, String type, byte[] b) throws IOException { near.check(nas, base, "QB");
         for (int i = 0; ; i++) {
             if (cookie == null) login(null); String was = cookie; HttpURLConnection c = open(path);
             try {

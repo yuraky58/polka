@@ -3,7 +3,7 @@
 /* ---- where the buttons live ----
    Every button has one place: on the bar, on the NAS tab, or put away. So nothing is shown twice, and what leaves one place turns up in another.
    bar: chosen for the bar, grid: the order on the NAS tab, gone: put away. Until something is moved they are not written, and all is as before. */
-const GRIDWAS = ['term', 'conts', 'procs', 'pkgs', 'loads', 'shares', 'tasks', 'conn', 'log', 'arc', 'space', 'past', 'cmds', 'said', 'info', 'power'];
+const GRIDWAS = ['term', 'conts', 'procs', 'pkgs', 'loads', 'media', 'shares', 'tasks', 'conn', 'log', 'arc', 'space', 'past', 'cmds', 'said', 'info', 'power'];
 const listOf = k => { const l = mem.get(k, null); return Array.isArray(l) ? [...new Set(l)].filter(x => SLOT[x]) : null; };
 const gridKeys = () => {
   const saved = listOf('grid'), off = listOf('gone') || [], on = barNow(), l = saved || GRIDWAS.filter(k => !(skin().skip || []).includes(k));

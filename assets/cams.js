@@ -24,14 +24,16 @@ function camShot(c, big) {
   return box;
 }
 /* One after another, only what is on the screen, as long as the place is there and nothing lies over it. */
-async function camRound(list, seen, rest) { for (;;) { for (const b of list) { if (!b.isConnected && b.was) return; b.was = b.was || b.isConnected; if (!seen() || document.hidden || !b.isConnected) continue; const r = b.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) continue; await b.fresh(); } await new Promise(r => setTimeout(r, S.via === 'relay' ? rest * 3 : rest)); if (!list.some(b => b.isConnected)) return; } }
+async function camRound(list, seen, rest) { for (;;) { for (const b of list) { if (!b.isConnected && b.was) return; b.was = b.was || b.isConnected; if (!seen() || document.hidden || !b.isConnected) continue; const r = b.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) continue; await b.fresh(); } await new Promise(r => setTimeout(r, list.some(b => !b.at && !b.classList.contains('bad') && !b.classList.contains('dead')) ? 900 : S.via === 'relay' ? rest * 3 : rest)); if (!list.some(b => b.isConnected)) return; } }
 
 /* ---- the card ---- */
 async function camsLoad() { const me = S.cur; if (N.camFor !== me) { N.cams = N.camCard = null; N.camFor = me; } let l; try { l = (await native('cams')).list; } catch (e) { if (S.cur !== me || comes(e)) return; l = []; } if (S.cur !== me || J(l) === J(N.cams)) return; N.cams = l; N.camCard = null; if (S.tab === 'nas' && !S.up) draw(); }
 /* The same element however often the NAS page is drawn: its pictures must not blink. */
 function camCard() { const l = N.camFor === S.cur && N.cams; if (!l || !l.length) return null; if (N.camCard) return N.camCard;
   const on = camSort(l).filter(camOk), sh = (on.length ? on : l).slice(0, 2).map(c => camShot(c)); const e = N.camCard = h('button', { className: 'card2 camc', on: { click: () => camsPage() } }, h('h3', null, _t('Камеры'), h('span', { className: on.length < l.length ? 'alarm' : '' }, on.length < l.length ? _t`Работают ${on.length} из ${l.length}` : _t`${l.length} в сети`)), h('div', { className: 'cg' + (sh.length < 2 ? ' one' : '') }, sh));
-  setTimeout(() => camRound(sh, () => S.tab === 'nas' && !S.up && !layers.length, 20000)); return e; }
+  setTimeout(() => camRound(sh, () => S.tab === 'nas' && !S.up && !under(e), 20000)); return e; }
+/* Does something lie over it? On a wide screen a page opens beside the NAS and covers nothing. */
+const under = e => { if (!layers.length) return false; const r = e.getBoundingClientRect(), y = Math.max(r.top, 0) / 2 + Math.min(r.bottom, innerHeight) / 2, x = document.elementFromPoint(r.left + r.width / 2, y); return !x || !e.contains(x); };
 
 /* ---- all cameras ---- */
 function camsPage() {

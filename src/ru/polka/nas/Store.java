@@ -60,9 +60,26 @@ final class Store {
     void qbit(String id, String url, String user, String pass, String pin) throws Exception { Qbit q = null; JSONObject b = null; if (url != null) { q = new Qbit(url, user, pass, pin); q.nas = live.get(id); q.version(); b = new JSONObject().put("url", url).put("user", user).put("pass", seal(pass)); if (pin != null) b.put("pin", pin); }
         synchronized (LOCK) { JSONObject o = find(id); if (o == null) return; if (b == null) { o.remove("qb"); bits.remove(id); } else { o.put("qb", b); bits.put(id, q); } put(o, false); } }
     Qbit qbit(String id) throws IOException { synchronized (LOCK) { Qbit q = bits.get(id); if (q != null) { q.nas = live.get(id); return q; } JSONObject o = find(id), b = o == null ? null : o.optJSONObject("qb"); String pw = b == null ? null : unseal(b.optString("pass")); if (pw == null) throw new IOException("QB unset"); q = new Qbit(b.optString("url"), b.optString("user"), pw, b.has("pin") ? b.optString("pin") : null); q.nas = live.get(id); bits.put(id, q); return q; } }
+    /** Sonarr, Radarr, Lidarr and Seerr of this NAS: any number, each with an id of its own. Keys and passwords are sealed like the one of DSM. */
+    private static final Map<String, Arr> arrs = new ConcurrentHashMap<String, Arr>();
+    private static JSONObject arrOf(JSONObject o, String sv) { JSONArray l = o == null ? null : o.optJSONArray("arr"); for (int i = 0; l != null && i < l.length(); i++) if (l.optJSONObject(i).optString("id").equals(sv)) return l.optJSONObject(i); return null; }
+    private static Arr arrMake(JSONObject b) throws IOException { String k = b.has("key") ? unseal(b.optString("key")) : "", pw = b.has("pass") ? unseal(b.optString("pass")) : ""; if (k == null || pw == null) throw new IOException("ARR unset"); return new Arr(b.optString("kind"), b.optString("url"), k, b.optString("user"), pw, b.optBoolean("jelly"), b.has("pin") ? b.optString("pin") : null); }
+    /** Tries the service first and keeps it only when it has answered as what it is said to be. sv: null for a new one. key and pass null: as before. */
+    JSONObject arrSet(String id, String sv, String kind, String name, String url, String key, String user, String pass, boolean jelly, String pin) throws Exception {
+        JSONObject was = arrOf(find(id), sv), b = new JSONObject().put("id", was == null ? UUID.randomUUID().toString() : sv).put("kind", kind).put("name", name).put("url", url).put("user", user).put("jelly", jelly); if (pin != null) b.put("pin", pin);
+        if (key != null && key.length() > 0) b.put("key", seal(key)); else if (key == null && was != null && was.has("key")) b.put("key", was.get("key")); if (pass != null && pass.length() > 0) b.put("pass", seal(pass)); else if (pass == null && was != null && was.has("pass")) b.put("pass", was.get("pass"));
+        if (pin == null && was != null && was.has("pin") && was.optString("url").equals(url)) b.put("pin", was.get("pin")); Arr a = arrMake(b); a.nas = live.get(id); JSONObject who = a.who(); b.put("version", who.optString("version"));
+        synchronized (LOCK) { JSONObject o = find(id); if (o == null) return who; JSONArray l = o.optJSONArray("arr"), n = new JSONArray(); boolean done = false; for (int i = 0; l != null && i < l.length(); i++) if (l.getJSONObject(i).optString("id").equals(b.getString("id"))) { n.put(b); done = true; } else n.put(l.get(i)); if (!done) n.put(b); put(o.put("arr", n), false); arrs.put(id + b.getString("id"), a); }
+        return who.put("id", b.getString("id"));
+    }
+    void arrName(String id, String sv, String name) throws JSONException { synchronized (LOCK) { JSONObject o = find(id), b = arrOf(o, sv); if (b != null) { b.put("name", name); put(o, false); } } }
+    void arrDrop(String id, String sv) throws JSONException { Arr old = arrs.get(id + sv); if (old != null) old.bye(); synchronized (LOCK) { arrs.remove(id + sv); JSONObject o = find(id); JSONArray l = o == null ? null : o.optJSONArray("arr"), n = new JSONArray(); if (l == null) return; for (int i = 0; i < l.length(); i++) if (!l.getJSONObject(i).optString("id").equals(sv)) n.put(l.get(i)); if (n.length() > 0) o.put("arr", n); else o.remove("arr"); put(o, false); } }
+    Arr arr(String id, String sv) throws IOException { synchronized (LOCK) { Arr a = arrs.get(id + sv); if (a == null) { JSONObject b = arrOf(find(id), sv); if (b == null) throw new IOException("ARR unset"); a = arrMake(b); arrs.put(id + sv, a); } a.nas = live.get(id); return a; } }
+    private static void arrGone(String id) { for (String k : new ArrayList<String>(arrs.keySet())) if (k.startsWith(id)) arrs.remove(k); }
+    private static JSONArray arrOpen(JSONObject x) throws JSONException { JSONArray l = x.optJSONArray("arr"), n = new JSONArray(); for (int i = 0; l != null && i < l.length(); i++) { JSONObject b = l.getJSONObject(i); n.put(new JSONObject().put("id", b.optString("id")).put("kind", b.optString("kind")).put("name", b.optString("name")).put("url", b.optString("url")).put("user", b.optString("user")).put("jelly", b.optBoolean("jelly")).put("byKey", b.has("key")).put("version", b.optString("version"))); } return n; }
     String password(String id) { JSONObject o = find(id); return o == null || !o.has("pass") ? null : unseal(o.optString("pass")); }
     void remove(String id) throws JSONException {
-        put(new JSONObject().put("id", id), true); live.remove(id); bits.remove(id);
+        put(new JSONObject().put("id", id), true); live.remove(id); bits.remove(id); arrGone(id);
         JSONArray a = list(); if (id.equals(currentId())) current(a.length() > 0 ? a.getJSONObject(0).getString("id") : "");
     }
     /** What the UI may know: no secrets. */
@@ -71,7 +88,7 @@ final class Store {
         for (int i = 0; i < a.length(); i++) {
             JSONObject x = a.getJSONObject(i);
             b.put(new JSONObject().put("id", x.getString("id")).put("url", x.getString("url")).put("user", x.getString("user")).put("name", x.optString("name"))
-                .put("model", x.optString("model")).put("macs", x.optJSONArray("macs")).put("home", x.optString("home")).put("qc", x.optString("qc")).put("qb", x.has("qb") ? new JSONObject().put("url", x.getJSONObject("qb").optString("url")).put("user", x.getJSONObject("qb").optString("user")) : JSONObject.NULL).put("signed", live.containsKey(x.getString("id")) || x.has("pass")));
+                .put("model", x.optString("model")).put("macs", x.optJSONArray("macs")).put("home", x.optString("home")).put("qc", x.optString("qc")).put("qb", x.has("qb") ? new JSONObject().put("url", x.getJSONObject("qb").optString("url")).put("user", x.getJSONObject("qb").optString("user")) : JSONObject.NULL).put("arr", arrOpen(x)).put("signed", live.containsKey(x.getString("id")) || x.has("pass")));
         }
         return b;
     }
@@ -89,7 +106,7 @@ final class Store {
         return id;
     }
     /** An address and an account stay in the list, the password goes away. */
-    Syno forget(String id) throws JSONException { dropKey(id); synchronized (LOCK) { JSONObject o = find(id); if (o != null) { o.remove("pass"); o.remove("device"); o.remove("qb"); put(o, false); } bits.remove(id); return live.remove(id); } }
+    Syno forget(String id) throws JSONException { dropKey(id); synchronized (LOCK) { JSONObject o = find(id); if (o != null) { o.remove("pass"); o.remove("device"); o.remove("qb"); o.remove("arr"); put(o, false); } bits.remove(id); arrGone(id); return live.remove(id); } }
 
     Syno syno(String id) throws IOException { synchronized (LOCK) {
         Syno s = live.get(id); if (s != null) return s;

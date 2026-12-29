@@ -18,6 +18,7 @@ final class Errors {
         if (e instanceof javax.net.ssl.SSLException) return m.toLowerCase(java.util.Locale.ROOT).matches("(?s).*(connection (closed|reset|abort)|closed by|i/o error|broken pipe|software caused|socket (is )?closed|remote host terminated|peer shut down).*") ? "net" : "tls";
         if (m.startsWith("CAM ")) return "cam:" + m.substring(4).trim();
         if (m.startsWith("QB ")) return "qb:" + m.substring(3);
+        if (m.startsWith("ARR ")) return "arr:" + m.substring(4);
         if (m.startsWith("QUICK ")) return "quick:" + m.substring(6);
         if (m.matches("HTTP 50[0234]")) return "busy";
         if (m.startsWith("SSHALG ")) return "sshalg:" + m.substring(7); if (m.equals("SSHDROP")) return "sshdrop"; if (m.startsWith("SSHBAD ")) return "sshbad:" + m.substring(7);
