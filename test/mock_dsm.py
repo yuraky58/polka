@@ -504,7 +504,7 @@ FWR=lambda **k:dict(dict(name="",enable=True,log=False,policy="allow",port_group
 FW={"on":True,"name":"default","odd":False,"p":{"name":"default","global":{"policy":"none","rules":[FWR(name="Дом",source_ip="192.168.1.0/24",source_ip_group="netmask"),FWR(name="Polka",port_group="custom",ports="5001",protocol="tcp"),FWR(name="Общие папки",port_group="service",ports="cifs,afp",protocol="tcp")]},"eth0":{"policy":"drop","rules":[]},"pppoe":{"policy":"allow","rules":[]}}}
 import copy
 FKEYS={"name","enable","log","policy","port_group","ports","port_direction","protocol","source_ip","source_ip_group"}
-X5=["SYNO.SDS.Backup.Client.Common.Log","SYNO.Backup.Task","SYNO.Backup.Target","SYNO.Core.Share.Snapshot","SYNO.Core.Security.Firewall","SYNO.Core.Security.Firewall.Profile","SYNO.Core.Security.Firewall.Profile.Apply","SYNO.Core.Certificate.LetsEncrypt","SYNO.Core.DDNS.Record"]
+X5=["SYNO.SDS.Backup.Client.Common.Log","SYNO.Backup.Task","SYNO.Backup.Target","SYNO.Core.Share.Snapshot","SYNO.Core.Security.Firewall","SYNO.Core.Security.Firewall.Profile","SYNO.Core.Security.Firewall.Rules.Serv","SYNO.Core.Security.Firewall.Profile.Apply","SYNO.Core.Certificate.LetsEncrypt","SYNO.Core.DDNS.Record"]
 for x in X5:
     if x not in EXTRA: EXTRA.append(x)
 JSONF|={x for x in X5 if "Firewall" in x or "LetsEnc" in x}
@@ -536,6 +536,8 @@ def extra(s,q,a,m):
     if n=="Core.Security.Firewall":
         if m=="set": FW["on"]=J("enable_firewall"); assert J("profile_name")==FW["name"]; return s.ok()
         return s.ok({"enable_firewall":FW["on"],"profile_name":FW["name"]})
+    if n=="Core.Security.Firewall.Rules.Serv":
+        assert m=="list"; return s.ok({"services":[dict(service_id=i,display_name=t,port_info=[dict(port_id="445",status="allow")]) for i,t in (("cifs","SMB"),("afp","AFP"),("mail_imaps","MailPlus Server (IMAPS)"),("qbittorrent","qBittorrent"))]} if not FW.get("nolist") else {"x":1})
     if n=="Core.Security.Firewall.Profile":
         if m=="get": assert J("name")=="default"; return s.ok({"name":"default","rules":[],"adapterPolicyMap":{}} if FW["odd"] else FW["p"])
         p=J("profile"); assert p["name"]=="default" and J("profile_applying") is False
