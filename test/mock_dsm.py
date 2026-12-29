@@ -411,6 +411,7 @@ def extra(s,q,a,m):
         J("additional"); return s.ok({"packages":[dict(id=k,name=v[0],version=v[1],additional={"status":v[2],"startable":k!="FileStation","install_type":"system" if k=="FileStation" else "","is_uninstall_pages":k=="HyperBackup","installed_info":{"path":"/volume1/@appstore/"+k}}) for k,v in PK.items()]})
     if n=="Core.Package.Server":
         if CAT["fail"]: return s.er(CAT["fail"])
+        if J("blloadothers") and CAT.get("noother"): return s.er(117)
         return s.ok({"packages":CAT["other"] if J("blloadothers") else CAT["syno"],"beta_packages":[]})
     if n=="Core.Package.Setting.Volume": return s.ok({"default_vol":"/volume1"}) if CAT["vol"] else s.er(4501)
     if n=="Core.Package.Uninstallation": PLOG.append((m,J("id"))); PK.pop(J("id")); return s.ok({"message":"","worker_message":[]})
@@ -418,6 +419,7 @@ def extra(s,q,a,m):
     if n=="Core.Package.Installation":
         pre="@SYNOPKG_DOWNLOAD_"; cat={x["id"]:x for x in CAT["syno"]+CAT["other"]}
         if m=="get_queue": return s.ok({"queue":[{"pkg":i} for i in PEND],"paused_pkgs":[]})
+        if m=="check" and CAT.get("nocheck"): return s.er(4511)
         if m=="check": return s.ok({"volume_list":[{"mount_point":"/volume1","size_free":"8000000000000"},{"mount_point":"/volume2","size_free":"900000000000"}],"volume_path":"/volume1"})
         if m=="delete": PLOG.append((m,J("path"))); return s.ok()
         if m=="upgrade" and "task_id" in q:
@@ -429,6 +431,7 @@ def extra(s,q,a,m):
             if CAT["deny"]==i: return s.er(4532)
             PT[pre+i]=[0,"up"]; return s.ok({"progress":1e-05,"taskid":pre+i})
         if m=="install" and "url" in q: i=J("name"); x=cat[i]; assert J("url")==x["link"] and J("checksum")==x["md5"] and J("filesize")==x["size"] and J("blqinst") is False; PT[pre+i]=[0,"dl"]; PLOG.append(("download",i)); return s.ok({"progress":1e-05,"taskid":pre+i})
+        if m=="install" and CAT["deny"]==J("path").split(pre)[1]: return s.er(4521)
         if m=="install": i=J("path").split(pre)[1]; assert J("check_codesign") is (i not in [x["id"] for x in CAT["other"]]) and J("extra_values")=="{}"; PLOG.append((m,i,J("volume_path"))); PK[i]=[cat[i]["dname"],cat[i]["version"],"running"]; return s.ok({"packageName":cat[i]["dname"],"worker_message":[]})
         if m=="status":
             k=J("task_id"); 
