@@ -32,7 +32,7 @@ final class Backup {
     static JSONObject json(Context c) throws JSONException {
         SharedPreferences p = prefs(c);
         return new JSONObject().put("on", p.getBoolean("on", false)).put("nas", p.getString("nas", "")).put("wifi", p.getBoolean("wifi", true)).put("charge", p.getBoolean("charge", false))
-            .put("src", src(p)).put("dirs", new JSONArray(dirs(p))).put("last", p.getLong("last", 0)).put("sent", p.getInt("sent", 0)).put("had", p.getInt("had", 0)).put("failed", bad(p).size())
+            .put("src", src(p)).put("dirs", new JSONArray(dirs(p))).put("last", p.getLong("last", 0)).put("sent", p.getInt("sent", 0)).put("had", p.getInt("had", 0)).put("bin", p.getInt("bin", 0)).put("failed", bad(p).size())
             .put("error", p.getString("error", "")).put("allowed", allowed(c)).put("always", p.getBoolean("always", false)).put("team", p.getBoolean("team", false)).put("where", p.getString("where", "ds")).put("dest", p.getString("dest", "")).put("lay", p.getString("lay", Dirs.PHONE)).put("exempt", ((PowerManager) c.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(c.getPackageName())).put("running", running.get()).put("done", done).put("total", total).put("name", current);
     }
     /** Where the pictures come from: the camera, every folder or those that were chosen. */
@@ -55,7 +55,7 @@ final class Backup {
         SharedPreferences.Editor e = p.edit().putBoolean("on", on).putBoolean("wifi", a.getBoolean("wifi")).putBoolean("charge", a.getBoolean("charge")).putString("src", a.getString("src")).putStringSet("dirs", strings(a.optJSONArray("dirs"))).putBoolean("always", a.optBoolean("always")).putBoolean("team", a.optBoolean("team")).putString("where", where).putString("dest", Dirs.dest(a.optString("dest"))).putString("lay", a.optString("lay", Dirs.PHONE)); boolean moved = !Dirs.dest(a.optString("dest")).equals(p.getString("dest", "")) || !a.optString("lay", Dirs.PHONE).equals(p.getString("lay", Dirs.PHONE)) || !where.equals(p.getString("where", "ds"));
         boolean other = !a.getString("src").equals(src(p)) || !strings(a.optJSONArray("dirs")).equals(dirs(p)); if (other) e.putLong("base", p.getLong("mark", 0)); // another choice of folders is for what comes next...
         Set<String> old = strings(a.optJSONArray("fill")), fresh = strings(a.optJSONArray("late")); if (on && was) e.putStringSet("fill", Dirs.add(Dirs.drop(fill(p), fresh), old, old.isEmpty() ? 0 : newest(c))).putStringSet("late", Dirs.late(Dirs.less(late(p), old), fresh, System.currentTimeMillis() / 1000)); // ...unless the old ones are wanted too
-        if (on && !was) { long m = anew || a.getBoolean("old") ? 0 : newest(c); e.putLong("mark", m).putLong("base", m).remove("seen").remove("fill").remove("late"); e.putString("nas", nas).putInt("sent", 0).putInt("had", 0).remove("bad").putLong("since", 0).putLong("added", 0).putString("version", MediaStore.getVersion(c)).putString("error", ""); }
+        if (on && !was) { long m = anew || a.getBoolean("old") ? 0 : newest(c); e.putLong("mark", m).putLong("base", m).remove("seen").remove("fill").remove("late"); e.putString("nas", nas).putInt("sent", 0).putInt("had", 0).remove("bin").remove("bad").putLong("since", 0).putLong("added", 0).putString("version", MediaStore.getVersion(c)).putString("error", ""); }
         e.commit(); if (other || !old.isEmpty() || !fresh.isEmpty() || on && !was || a.optBoolean("team") != team || moved) chosen++; if (!on) stop = true; }
         schedule(c); Watcher.keep(c);
     }
@@ -160,7 +160,7 @@ final class Backup {
                 long id = q.getLong(0); current = String.valueOf(q.getString(1)); String key;
                 picture(c, id, q.getInt(4) == 3);
                 String to = dest.isEmpty() ? null : Dirs.place(dest, lay, dir, q.getLong(7) > 0 ? q.getLong(7) : q.getLong(3) * 1000, TimeZone.getDefault());
-                boolean put = false; long at0 = bytes; try { if (!where.equals("im")) put = send(c, s, space, to, id, current, q.getLong(2), q.getLong(3) * 1000, q.getInt(4) == 3); bytes = at0; if (!where.equals("ds")) put |= send(c, s, Immich.SPACE, null, id, current, q.getLong(2), q.getLong(3) * 1000, q.getInt(4) == 3); key = put ? "sent" : "had"; }
+                boolean put = false, bin = false; long at0 = bytes; try { if (!where.equals("im")) put = send(c, s, space, to, id, current, q.getLong(2), q.getLong(3) * 1000, q.getInt(4) == 3); bytes = at0; if (!where.equals("ds")) put |= send(c, s, Immich.SPACE, null, id, current, q.getLong(2), q.getLong(3) * 1000, q.getInt(4) == 3); if (!where.equals("ds")) bin = Boolean.TRUE.equals(Immich.binned.get()); key = put ? "sent" : "had"; }
                 catch (FileNotFoundException e) { if (!allowed(c)) throw new IOException("PERMISSION"); key = there(c, id) ? "bad" : null; } // null: deleted meanwhile
                 catch (Syno.ApiError e) {
                     // A fault of one file must not hold up the rest; a fault of the NAS or the account must.
@@ -174,7 +174,7 @@ final class Backup {
                 }
                 Set<String> bad = bad(p); if ("bad".equals(key)) { bad.add(String.valueOf(id)); p.edit().putLong("badSince", Math.min(q.getLong(5), p.getLong("badSince", Long.MAX_VALUE))).commit(); } else bad.remove(String.valueOf(id));
                 SharedPreferences.Editor e = p.edit().putStringSet("bad", bad).putLong("mark", Math.max(id, p.getLong("mark", 0))).putStringSet("seen", Marks.add(seen(p), id, p.getLong("base", 0), Math.max(id, p.getLong("mark", 0)))).putLong("added", Math.max(q.getLong(5), p.getLong("added", 0)));
-                if ("sent".equals(key) || "had".equals(key)) e.putInt(key, p.getInt(key, 0) + 1);
+                if ("sent".equals(key) || "had".equals(key)) e.putInt(key, p.getInt(key, 0) + 1); if (bin) e.putInt("bin", p.getInt("bin", 0) + 1);
                 synchronized (CHOICE) { if (!held.contains(dir)) e.putStringSet("fill", Dirs.done(fill(p), dir, id)); e.apply(); }
                 done++; if ("sent".equals(key)) sentNow++; if ("bad".equals(key)) badNow++; before += Math.max(0, q.getLong(2)); bytes = before; Transfers.ping(false);
             }

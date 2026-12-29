@@ -58,12 +58,13 @@ final class Free {
             if (!asking.isEmpty()) settle(to, asking);
         } finally { if (q != null) q.close(); }
     }
-    private static void settle(Immich to, Map<String, Item> l) throws IOException { Set<String> ok = to.safe(l.keySet()); for (Map.Entry<String, Item> e : l.entrySet()) if (ok.contains(e.getKey())) { found.add(e.getValue()); bytes += e.getValue().size; } else missing++; l.clear(); }
+    private static void settle(Immich to, Map<String, Item> l) throws IOException { Set<String> ok = to.safe(l.keySet()).keySet(); for (Map.Entry<String, Item> e : l.entrySet()) if (ok.contains(e.getKey())) { found.add(e.getValue()); bytes += e.getValue().size; } else missing++; l.clear(); }
+    private static Set<String> there(Immich to, List<Item> all) throws IOException { Map<String, Long> size = new HashMap<String, Long>(), ask = new LinkedHashMap<String, Long>(); for (Item i : all) size.put(i.twin, i.size); Map<String, String> ids = to.safe(size.keySet()); for (Map.Entry<String, String> e : ids.entrySet()) ask.put(e.getValue(), size.get(e.getKey())); Set<String> ok = to.whole(ask), r = new HashSet<String>(); for (Map.Entry<String, String> e : ids.entrySet()) if (ok.contains(e.getValue())) r.add(e.getKey()); return r; }
     /** Asks Android to remove the next lot. Files changed since the check, here or on the NAS, are left alone; without the NAS nothing is removed. */
     static PendingIntent request(Context c, boolean trash) throws Exception {
         if (Build.VERSION.SDK_INT < 30 || running.get()) return null;
         asked = new ArrayList<Item>(); List<Uri> u = new ArrayList<Uri>(); List<Item> all; synchronized (found) { all = new ArrayList<Item>(found); }
-        if (all.size() > 1000) all = all.subList(0, 1000); Map<String, String> want = new HashMap<String, String>(); for (Item i : all) want.put(i.twin, i.mark); Set<String> safe = immich ? nas.im().safe(want.keySet()) : Twin.still(nas, want);
+        if (all.size() > 1000) all = all.subList(0, 1000); Map<String, String> want = new HashMap<String, String>(); for (Item i : all) want.put(i.twin, i.mark); Set<String> safe = immich ? there(nas.im(), all) : Twin.still(nas, want);
         for (Item i : all) {
             if (!safe.contains(i.twin)) { found.remove(i); bytes -= i.size; missing++; continue; }
             Cursor q = null; boolean same = false;

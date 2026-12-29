@@ -14,7 +14,8 @@ final class Near {
         if (home != null && (me.equalsIgnoreCase(hh) || inside(me))) { try { s.checkHome(); } catch (IOException e) { throw new IOException(who + " away"); } if (!s.atHome()) throw new IOException(who + " away"); }
         else if (s.base.startsWith("https:") && me.equalsIgnoreCase(new URL(s.base).getHost())) { try { s.hello(); } catch (IOException e) { throw new IOException(who + " away"); } }
         else if (inside(me) && inside(new URL(s.base).getHost())) { try { s.hello(); } catch (IOException e) { throw new IOException(who + " away"); } } // another machine of the same network
-        else return; // nothing to compare it with, the person was warned when adding it
+        else if (inside(me)) throw new IOException(who + " nohome"); // the same address may be anybody's in another network, and nothing tells which one this is
+        else return; // a public address: the person was warned when adding it
         net = now; sure = System.currentTimeMillis();
     }
     /** An address or a name that means something only in a private network, where anybody may have it. Nothing is looked up. */

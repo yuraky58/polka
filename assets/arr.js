@@ -15,6 +15,7 @@ const arrsOf = () => (S.list.find(x => x.id === S.cur) || {}).arr || [];
 function arrErr(s, e) { if (e && e.say) return e.say; const c = String(e && e.message || e), v = c.slice(c.indexOf(':') + 1), n = s.name || AK[s.kind].n, at = String(s.url || '').replace(/^https?:\/\//, '');
   if (c === 'arr:vlc') return _t('Для просмотра подряд нужен VLC.'); if (c === 'arr:bad') return _t('Это не торрент-файл.');
   if (c === 'arr:auth') return s.kind === 'torr' && !s.user ? _t`${n} просит логин и пароль. Они в его файле accs.db.` : (s.kind === 'seerr' || s.kind === 'torr') && !s.byKey ? _t`${n} не принял логин или пароль.` : _t`${n} не принял ключ API. Возможно, его сменили.`;
+  if (c === 'arr:nohome') return NOHOME();
   if (c === 'arr:away') return _t('Телефон не в домашней сети: по http ключ туда не отправлен. Нужен VPN или адрес с https.');
   if (c === 'arr:none') return _t`По адресу ${at} отвечает не ${n}. Проверьте адрес, порт и путь после него.`;
   if (c.startsWith('arr:other ')) return _t`По адресу ${at} отвечает ${c.slice(10)}, а не ${AK[s.kind].n}.`;

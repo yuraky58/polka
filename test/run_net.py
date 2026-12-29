@@ -95,6 +95,7 @@ class Ord(http.server.BaseHTTPRequestHandler):
     def do_GET(s):
         _,i,c=s.path.split("/"); c,_,v=c.partition("="); w=W[int(i)]; t=""
         if c in("limit","quota","spoil","down"): setattr(w,c,int(v))
+        if c in("lost","edit"): w.a[-1][c]=bool(int(v))
         if c=="tokens": t=str(len(w.tokens))
         if c=="bad": t=str(len(w.bad))
         if c=="why": t=str(w.bad[:2]).replace("\n"," ")

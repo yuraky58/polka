@@ -76,7 +76,7 @@ final class Transfers {
     static synchronized int revive(Context c) { int n = 0; for (T t : list) if (t.state.equals("err") && NET.contains(t.error)) { again(c, t); n++; } return n; }
     /** Signed in again: what stopped for want of a password goes on. */
     static synchronized void signed(Context c, String nas) { load(c); for (T t : list) if (nas.equals(t.nas) && t.state.equals("err") && t.error.startsWith("auth")) { t.api = null; again(c, t); } }
-    private static final Set<String> NET = new HashSet<String>(Arrays.asList("net", "timeout", "refused", "host", "busy"));
+    private static final Set<String> NET = new HashSet<String>(Arrays.asList("net", "timeout", "refused", "host", "busy", "im:off", "im:away"));
     static synchronized void retry(Context c, int id) {
         for (T t : list) if (t.id == id && !busy(t)) { if (active() == 0) batch++; t.batch = batch; t.cancel = t.pause = false; t.state = "wait"; t.error = ""; save(c); run(c.getApplicationContext(), t); return; }
     }
@@ -103,7 +103,7 @@ final class Transfers {
                 } catch (IOException e) { // a dropped connection is retried by itself, other faults are not
                     String k = Errors.of(e);
                     if (t.done > was + (4 << 20)) { was = t.done; i = 0; } // it does move, so the patience starts anew
-                    if (t.cancel || t.pause || e instanceof Syno.Halt || i == 3 || !(k.equals("net") || k.equals("timeout") || k.equals("refused") || k.equals("host") || k.equals("busy"))) throw e;
+                    if (t.cancel || t.pause || e instanceof Syno.Halt || i == 3 || !(k.equals("net") || k.equals("timeout") || k.equals("refused") || k.equals("host") || k.equals("busy") || k.equals("im:off"))) throw e;
                     t.error = "again"; ping(true);
                     for (int w = 0; w < new int[] { 3, 10, 30 }[i] * 5 && !t.cancel && !t.pause; w++) Thread.sleep(200);
                     t.error = ""; if (t.pause) throw new Paused();

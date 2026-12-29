@@ -125,7 +125,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if g[2]=="thumbnail": 
                 if q.get("size","thumbnail") not in("thumbnail","preview","fullsize"): return bad("size")
                 return s.data(png(x["rgb"],*((250,190) if q.get("size")=="thumbnail" else (1440,1080))),"image/png")
-            if g[2]=="original": return s.data(x["data"],"application/octet-stream")
+            if g[2]=="original": return s.er(404,"Not Found") if x.get("lost") else s.data(b"EDITED"+x["data"] if q.get("edited")=="true" and x.get("edit") else x["data"],"application/octet-stream")
             if g[2]=="video/playback": return s.data(b"PLAY"+x["data"]*40,"video/mp4") if x["vid"] else s.er(404,"Asset not found or asset is not a video")
         if p=="people":
             if m=="PUT":

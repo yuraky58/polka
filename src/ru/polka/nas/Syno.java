@@ -605,7 +605,7 @@ public class Syno {
     public void download(String path, OutputStream out, Progress pr) throws IOException { save("SYNO.FileStation.Download", 2, fileParams(path), out, pr); }
     /** space is SYNO.Foto (personal) or SYNO.FotoTeam (shared). */
     public void downloadPhoto(String space, String unit, String key, OutputStream out, Progress pr) throws IOException {
-        save(space + ".Download", 1, photoParams(unit, key), out, pr);
+        save(space + (Immich.SPACE.equals(space) ? ".Shown" : ".Download"), 1, photoParams(unit, key), out, pr); // for the screen; what is saved to the phone goes by way of resume
     }
     private void save(String api, int ver, Map<String, String> p, OutputStream out, Progress pr) throws IOException { save(api, ver, "download", p, out, pr); }
     void save(String api, int ver, String method, Map<String, String> p, OutputStream out, Progress pr) throws IOException {
@@ -654,7 +654,7 @@ public class Syno {
         return !send("SYNO.FileStation.Upload", 2, true, p, name, size, src, pr).optBoolean("blSkip");
     }
     /** Puts a picture into Synology Photos. Returns false when Photos already had a file with this name there. */
-    public boolean uploadPhoto(String space, String name, long size, long mtime, String duplicate, Source src, Progress pr) throws IOException { if (Immich.SPACE.equals(space)) return im().upload(name, size, mtime, src, pr); return !"ignore".equals(photo(space, name, size, mtime, duplicate, src, pr).optString("action")); }
+    public boolean uploadPhoto(String space, String name, long size, long mtime, String duplicate, Source src, Progress pr) throws IOException { if (Immich.SPACE.equals(space)) { boolean ok = im().upload(name, size, mtime, src, pr); if (!ok && Boolean.TRUE.equals(Immich.binned.get())) throw new Immich.Bad("bin"); return ok; } return !"ignore".equals(photo(space, name, size, mtime, duplicate, src, pr).optString("action")); }
     /** The same for the backup. Cameras start their numbers again, so a taken name may belong to another picture: then ours goes in beside it. */
     public boolean backupPhoto(String space, String name, long size, long mtime, Source src, Progress pr) throws IOException {
         if (Immich.SPACE.equals(space)) return im().upload(name, size, mtime, src, pr);
