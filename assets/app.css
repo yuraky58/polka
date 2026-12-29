@@ -410,3 +410,4 @@ label.f:not(.r):not(.rng)>span{display:block}.fgroup label.f:not(.r){margin:10px
 .opts>.pair{min-width:0}.opts>.pair .row{padding-left:0}.opts .pair .ib{flex:none}
 p.pre{white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
 button.f.memo{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left}
+.pgr .mt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

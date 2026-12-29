@@ -422,6 +422,7 @@ def extra(s,q,a,m):
         if m=="check" and CAT.get("nocheck"): return s.er(4511)
         if m=="check": return s.ok({"volume_list":[{"mount_point":"/volume1","size_free":"8000000000000"},{"mount_point":"/volume2","size_free":"900000000000"}],"volume_path":"/volume1"})
         if m=="delete": PLOG.append((m,J("path"))); return s.ok()
+        if CAT.get("busy") and (m=="upgrade" and "task_id" in q or m=="install" and "path" in q): CAT["busy"]-=1; PLOG.append(("busy",m)); return s.er(4501)
         if m=="upgrade" and "task_id" in q:
             i=J("task_id")[len(pre):]; assert i in [x["id"] for x in CAT["other"]] and J("check_codesign") is False and J("extra_values")=="{}",q; PLOG.append((m,i,J("installrunpackage")))
             if CAT["deny"]==i: return s.er(4532)
