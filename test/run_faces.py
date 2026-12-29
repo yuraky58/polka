@@ -1,0 +1,6 @@
+"""Page test: people have faces, and the way back leads to the place one has left."""
+src=open('test/run_six.py',encoding='utf-8').read(); exec(compile(src[:src.index('\ndef go(pg')+1],'run_six.py','exec'))
+def go(pg,ck,W,T,B,D,back,ev,shot,errs):
+    E=pg.evaluate; M.PEOPLE[0]=60; login(pg); u=lambda f,ms=5000:until(pg,f,ms); D("Фото").click(); W(900); pg.locator(".chip",has_text="Люди").click(); ck(u(lambda:E("document.querySelectorAll('.cards.faces .cv img').length")>=60),"everyone has a picture"); ck(u(lambda:E("[...document.querySelectorAll('.faces .cv img')].slice(0,4).every(i=>i.complete&&i.naturalWidth)")),"the faces are there"); ck(M.FACES and M.FACES[0][0] in range(64),"asked by the number of the person: %s"%M.FACES[:2]); shot("faces")
+    E("document.querySelector('#list').scrollTop=2400"); W(300); E("document.querySelectorAll('.faces .card')[40].click()"); W(900); ck(pg.locator(".tile").count()>0,"the photos of the person"); pg.locator('[aria-label="Назад"]').first.click(); W(600); t=E("document.querySelector('#list').scrollTop"); ck(abs(t-2400)<5,"back at the same place: %s"%t); pg.locator(".chip",has_text="Альбомы").click(); W(500); ck(E("document.querySelector('#list').scrollTop")==0,"another list has a place of its own"); ck(not errs,f"no script errors {errs[:3]}")
+main(go)

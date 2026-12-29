@@ -12,13 +12,13 @@ import org.json.*;
 final class Thumbs {
     private static final Semaphore gate = new Semaphore(10);
 
-    /** space is null for File Station, otherwise SYNO.Foto or SYNO.FotoTeam; id is a path or a photo unit id. */
+    /** space is null for File Station, otherwise SYNO.Foto or SYNO.FotoTeam; id is a path, a photo unit id or, with size "face", a person. */
     static File get(Syno nas, File dir, String space, String size, String key, String id) throws IOException {
         File f = file(nas, dir, space, size, key, id);
         if (f.length() > 0) return f;
         dir.mkdirs();
         // The size asked for may be missing on the NAS: a smaller one is better than nothing.
-        String[] sizes = size.equals("xl") ? new String[] { "xl", "m", "sm" } : size.equals("large") ? new String[] { "large", "medium" } : size.equals("medium") ? new String[] { "medium", "large", "small" } : size.equals("m") ? new String[] { "m", "sm" } : space != null ? new String[] { "sm", "m" } : new String[] { "small", "medium" };
+        String[] sizes = size.equals("face") ? new String[] { "face" } : size.equals("xl") ? new String[] { "xl", "m", "sm" } : size.equals("large") ? new String[] { "large", "medium" } : size.equals("medium") ? new String[] { "medium", "large", "small" } : size.equals("m") ? new String[] { "m", "sm" } : space != null ? new String[] { "sm", "m" } : new String[] { "small", "medium" };
         IOException last = null;
         gate.acquireUninterruptibly();
         try {
@@ -40,9 +40,9 @@ final class Thumbs {
     }
     private static void fetch(Syno nas, File f, String space, String size, String key, String id, boolean quoted) throws IOException {
         Map<String, String> q = new LinkedHashMap<String, String>();
-        if (space != null) { q.put("id", id); q.put("cache_key", str(key, quoted)); q.put("type", str("unit", quoted)); q.put("size", str(size, quoted)); }
+        if (space != null) { q.put("id", id); q.put("cache_key", str(key, quoted)); boolean face = size.equals("face"); /* of a person, asked by its number; there is one size only */ q.put("type", str(face ? "person" : "unit", quoted)); if (!face) q.put("size", str(size, quoted)); }
         else { q.put("path", str(id, quoted)); q.put("size", str(size, quoted)); }
-        HttpURLConnection c = space != null ? nas.open(space + ".Thumbnail", 1, "get", q) : nas.open("SYNO.FileStation.Thumb", 2, "get", q);
+        HttpURLConnection c = space != null ? nas.open(space + ".Thumbnail", size.equals("face") ? 2 : 1, "get", q) : nas.open("SYNO.FileStation.Thumb", 2, "get", q);
         nas.track(c); try { write(f, c.getInputStream()); } finally { nas.done(c); c.disconnect(); }
     }
     // DSM releases differ in whether text parameters come as JSON strings or bare.

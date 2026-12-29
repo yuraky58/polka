@@ -185,7 +185,7 @@ def main():
             o=io.BytesIO(); im.save(o,"JPEG"); return r.fulfill(body=o.getvalue(),content_type="image/jpeg")
         if u.path=="/photo" and FRM_ and q.get("v") and (FRM_[0]=="bad" or q["p"] not in FRM_[0]): return r.fulfill(status=404)
         if u.path=="/photo":
-            st["ph"]=st.get("ph",0)+1; return r.fulfill(body=http(dict(api="SYNO."+("FotoTeam" if q["x"]=="team" else "Foto")+".Thumbnail",method="get",id=q["p"],cache_key=json.dumps(q["t"]),type='"unit"',size=json.dumps(q["s"]),_sid=st["sid"])),content_type="image/jpeg")
+            st["ph"]=st.get("ph",0)+1; return r.fulfill(body=http(dict(api="SYNO."+("FotoTeam" if q["x"]=="team" else "Foto")+".Thumbnail",method="get",id=q["p"],cache_key=json.dumps(q["t"]),type='"unit"',size=json.dumps(q["s"]),_sid=st["sid"]) if q["s"]!="face" else dict(api="SYNO."+("FotoTeam" if q["x"]=="team" else "Foto")+".Thumbnail",method="get",id=q["p"],cache_key=json.dumps(q["t"]),type='"person"',_sid=st["sid"])),content_type="image/jpeg")
         if u.path=="/note": return r.fulfill(body=http(dict(api="SYNO.NoteStation.Note",method="download",object_id=json.dumps(q["id"]),file_id=json.dumps(q["file"]),format='"raw"',_sid=st["sid"])),content_type="image/jpeg")
         if u.path=="/tile":
             from PIL import Image,ImageDraw; import io
