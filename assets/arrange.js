@@ -12,7 +12,10 @@ const gridKeys = () => {
 const slotName = k => k === 'arc' ? KNAME[arcKind()] || 'ARC' : SLOT[k][1], slotGo = k => TABS[k] ? () => tab(k) : SLOT[k][3];
 /* The colour goes with the button, not with the place. */
 const hueOf = k => { const n = Object.keys(SLOT).indexOf(k); return n % 5 ? 'c' + n % 5 : 'c0'; };
-const gridBtn = k => { const t = slotName(k), hot = k === 'term' || k === 'said' && S.watch.on; return h('button', { className: hueOf(k) + (hot ? ' hi' : ''), [TABS[k] ? 'data-off' : 'data-g']: k, on: { click: slotGo(k) } }, ic(SLOT[k][0]), t.length > 9 ? h('span', { className: 'long8' }, t) : t, k === 'guard' && (mem.get('guard:' + S.cur, null) || {}).bad > 0 && h('em', { className: 'gbad', 'aria-label': gsay() }, String(mem.get('guard:' + S.cur).bad))); };
+const gridBtn = k => { const t = slotName(k), hot = k === 'term' || k === 'said' && S.watch.on; return h('button', { className: hueOf(k) + (hot ? ' hi' : ''), [TABS[k] ? 'data-off' : 'data-g']: k, on: { click: slotGo(k) } }, ic(SLOT[k][0]), t.length > 9 ? h('span', { className: 'long8' }, t) : t, k === 'guard' && guardNum()); };
+const guardNum = () => { const n = (mem.get('guard:' + S.cur, null) || {}).bad; return n > 0 && h('em', { className: 'gbad', 'aria-label': gsay() }, String(n)); };
+/* The page below stays as it was drawn, so its mark is changed at once when a check ends or a remark is put away. */
+const guardMark = () => document.querySelectorAll('button[data-g="guard"]').forEach(b => { const o = b.querySelector('.gbad'), n = guardNum(); if (o) o.remove(); if (n) b.append(n); });
 const gridCard = () => { const l = gridKeys(); return l.length > 0 && h('div', { className: 'card2 acts8 util' }, l.map(gridBtn)); };
 const offCard = () => { const l = gridKeys().filter(k => TABS[k]); return l.length > 0 && h('div', { className: 'dash' }, h('div', { className: 'card2 acts8 util' }, l.map(gridBtn))); };
 

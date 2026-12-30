@@ -73,6 +73,11 @@ final class Pics {
         return jpeg(b, 85);
     }
     static void copy(InputStream i, OutputStream o) throws IOException { try { try { byte[] b = new byte[65536]; int n; while ((n = i.read(b)) > 0) o.write(b, 0, n); } finally { o.close(); } } finally { i.close(); } }
+    /** Immich has a tiny preview and one for the whole screen. For a tile the second is made smaller here: full ones by the dozen take hundreds of megabytes and the grid stumbles. The large one stays in the cache for the viewer. */
+    static File mid(Syno s, File dir, String space, String key, String id) throws IOException {
+        File f = Thumbs.file(s, dir, space, "mid", key, id); if (f.length() > 0) return f; File big = Thumbs.get(s, dir, space, "xl", key, id);
+        try { Bitmap b = read(big, 640); byte[] j = jpeg(b, 86); Thumbs.write(f, new ByteArrayInputStream(j)); return f; } catch (IOException e) { return big; } catch (OutOfMemoryError e) { return big; }
+    }
     /** Decoded, upright, its longer side about max. */
     static Bitmap read(File f, int max) throws IOException {
         BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true; BitmapFactory.decodeFile(f.getPath(), o); if (o.outWidth <= 0) throw new IOException("NOT_IMAGE"); int s = 1; while (Math.max(o.outWidth, o.outHeight) / (s * 2) >= max) s *= 2; while ((long) (o.outWidth / s) * (o.outHeight / s) > 26000000L) s *= 2; o.inSampleSize = s; o.inJustDecodeBounds = false;

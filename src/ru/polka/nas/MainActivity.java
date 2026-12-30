@@ -836,7 +836,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
         String size = u.getQueryParameter("s"), id = u.getQueryParameter("p"), key = u.getQueryParameter("t"); // for photos: id is the unit, key the cache key
         String space = !photo ? null : "im".equals(u.getQueryParameter("x")) ? Immich.SPACE : "team".equals(u.getQueryParameter("x")) ? "SYNO.FotoTeam" : "SYNO.Foto";
         Syno nas = need(); File dir = new File(getCacheDir(), "thumbs");
-        try { return new FileInputStream(Thumbs.get(nas, dir, space, size, key, id)); }
+        try { return new FileInputStream(Immich.SPACE.equals(space) && size.equals("m") ? Pics.mid(nas, dir, space, key, id) : Thumbs.get(nas, dir, space, size, key, id)); }
         catch (IOException e) {
             if ((!size.equals("large") && !size.equals("xl")) || u.getQueryParameter("v") != null) throw e; // never pull a whole video for its preview
             return new FileInputStream(original(nas, dir, space, size, key, id)); // full-screen view: make the picture on the phone
