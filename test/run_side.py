@@ -26,5 +26,12 @@ def go(pg,ck,W,T,B,D,back,ev,shot,errs):
     ck(all('"api":"SYNO.' in x or 'phoneNew' in x or 'bucket' in x for x in E("late")),"each asks its own server")
     # an album, then the other side, then back
     E("F.view='albums';draw()"); W(900); a=E(now,1); W(900); E("F.view='feed';draw()"); W(300); ck(E(ok)>10 and E("F.space")=="IMMICH","from albums too"); E("photosReload()"); ck(E("F.park")is None,"a real reload keeps nothing"); u(lambda:E(ok)>10)
+    # a page drawn anew under the finger: the sign of refreshing stays in the middle
+    E("tab('nas')"); W(900); cd=pg.context.new_cdp_session(pg); P=lambda k,*q:cd.send("Input.dispatchTouchEvent",{"type":"touch"+k,"touchPoints":[dict(x=q[0],y=q[1])] if q else []}); mid=E("innerWidth/2"); at_="(()=>{const e=document.querySelector('.pull');if(!e)return null;const r=e.getBoundingClientRect();return [Math.round(r.left+r.width/2),Math.round(r.top)]})()"
+    for anew in (False,True):
+        E("document.querySelector('#list').scrollTop=0"); r=E("(()=>{const r=document.querySelector('#list').getBoundingClientRect();return [r.left+r.width/2,r.top]})()"); P("Start",200,r[1]+60); W(30)
+        if anew: E("(()=>{const o=document.querySelector('#list'),n=o.cloneNode(true);o.replaceWith(n)})()")
+        for i in range(1,13): P("Move",200,r[1]+60+i*14); W(12)
+        z=E(at_); P("End"); W(120); z2=E(at_); ck(z and abs(z[0]-mid)<3 and z[1]>r[1]-44 and (z2 is None or abs(z2[0]-mid)<3),"pulled%s: %s, then %s"%(", the page drawn anew" if anew else "",z,z2)); u(lambda:E(at_) is None,16000); E("draw()"); W(600)
     ck(not [e for e in errs if "404" not in e],"no script errors %s"%errs[:3])
 main(go)
