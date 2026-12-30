@@ -14,7 +14,7 @@ import org.json.*;
 
 /** Plays music from the NAS while other apps are in use; the lock screen and headphones control it through a media session. Everything here runs on the main thread. */
 public class MusicService extends Service implements MediaPlayer.OnPreparedListener, MediaPlayer.OnCompletionListener, MediaPlayer.OnErrorListener, AudioManager.OnAudioFocusChangeListener {
-    static final class Track { Syno api; String path, name, title, artist; }
+    static final class Track { Syno api; String path, name, title, artist; /** Its tags have been looked at. */ boolean read; String label() { return title != null ? title : Mix.label(name); } }
     static final List<Track> list = new ArrayList<Track>(); static int at; static boolean shuffle, repeat; private static final List<Track> plain = new ArrayList<Track>();
     static MusicService me; private static volatile String json = "null"; private static final Handler main = new Handler(Looper.getMainLooper());
 
@@ -65,8 +65,8 @@ public class MusicService extends Service implements MediaPlayer.OnPreparedListe
         try {
             r.setDataSource(url, new HashMap<String, String>()); final String title = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE), artist = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST); byte[] p = r.getEmbeddedPicture(); Bitmap b = null;
             if (p != null) { BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true; BitmapFactory.decodeByteArray(p, 0, p.length, o); o.inSampleSize = Math.max(1, Integer.highestOneBit(Math.max(1, Math.max(o.outWidth, o.outHeight) / 600))); o.inJustDecodeBounds = false; b = BitmapFactory.decodeByteArray(p, 0, p.length, o); }
-            final Bitmap cover = b != null ? b : beside(t); main.post(new Runnable() { public void run() { if (title != null && title.trim().length() > 0) t.title = title.trim(); if (artist != null) t.artist = artist.trim(); if (my == turn && me != null) { art = cover; tell(); } } });
-        } catch (Throwable e) { } finally { try { r.release(); } catch (Exception e) { } }
+            final Bitmap cover = b != null ? b : beside(t); main.post(new Runnable() { public void run() { t.read = true; if (title != null && title.trim().length() > 0) t.title = title.trim(); if (artist != null) t.artist = artist.trim(); if (my == turn && me != null) { art = cover; tell(); } } });
+        } catch (Throwable e) { main.post(new Runnable() { public void run() { t.read = true; if (my == turn && me != null) tell(); } }); } finally { try { r.release(); } catch (Exception e) { } }
     }
     private static volatile String dir = ""; private static volatile Bitmap dirArt;
     /** Many files have no picture inside, but it lies in the folder of the album. One folder is remembered. */
@@ -102,17 +102,17 @@ public class MusicService extends Service implements MediaPlayer.OnPreparedListe
     }
     private void drop() { if (mp != null) { mp.setOnErrorListener(null); mp.setOnCompletionListener(null); try { mp.release(); } catch (RuntimeException e) { } mp = null; } }
     private void tell() {
-        Track t = at < list.size() ? list.get(at) : null; if (t == null) return; int pos = ready && mp != null ? mp.getCurrentPosition() : seek, dur = ready && mp != null ? Math.max(0, mp.getDuration()) : 0; String title = t.title != null ? t.title : t.name.replaceFirst("\\.[^.]{1,5}$", "");
+        Track t = at < list.size() ? list.get(at) : null; if (t == null) return; int pos = ready && mp != null ? mp.getCurrentPosition() : seek, dur = ready && mp != null ? Math.max(0, mp.getDuration()) : 0; String title = t.label();
         ms.setPlaybackState(new PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_SEEK_TO | PlaybackState.ACTION_STOP).addCustomAction("shuffle", shuffle ? Say.t("Не перемешивать") : Say.t("Перемешать"), shuffle ? R.drawable.m_mix_on : R.drawable.m_mix_off)
             .setState(want ? ready ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_BUFFERING : PlaybackState.STATE_PAUSED, pos, want && ready ? 1 : 0).build());
         MediaMetadata.Builder m = new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title).putString(MediaMetadata.METADATA_KEY_ARTIST, t.artist == null ? "" : t.artist).putLong(MediaMetadata.METADATA_KEY_DURATION, dur); m.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art != null ? art : blank()); ms.setMetadata(m.build());
-        try { json = new JSONObject().put("title", title).put("artist", t.artist == null ? "" : t.artist).put("path", t.path).put("n", list.size()).put("i", at).put("pos", pos).put("dur", dur).put("time", System.currentTimeMillis()).put("on", want).put("ready", ready).put("shuffle", shuffle).put("repeat", repeat).put("art", art == null ? 0 : turn).toString(); } catch (JSONException e) { }
+        try { json = new JSONObject().put("title", title).put("artist", t.artist == null ? "" : t.artist).put("path", t.path).put("read", t.read).put("n", list.size()).put("i", at).put("pos", pos).put("dur", dur).put("time", System.currentTimeMillis()).put("on", want).put("ready", ready).put("shuffle", shuffle).put("repeat", repeat).put("art", art == null ? 0 : turn).toString(); } catch (JSONException e) { }
         ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(4, note()); // one card is enough: the system itself puts the player by the camera
         if (Transfers.ui != null) Transfers.ui.music(null);
     }
     private PendingIntent act(String a, int n) { return PendingIntent.getService(this, 20 + n, new Intent(this, MusicService.class).setAction(a), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE); }
     private Notification note() {
-        Track t = at < list.size() ? list.get(at) : null; String title = t == null ? Say.t("Музыка") : t.title != null ? t.title : t.name;
+        Track t = at < list.size() ? list.get(at) : null; String title = t == null ? Say.t("Музыка") : t.label();
         Notification.Builder b = TransferService.builder(this, "music", Say.t("Музыка"), 2).setSmallIcon(R.drawable.ic_note).setContentTitle(title).setContentText(t == null || t.artist == null ? "" : t.artist).setVisibility(Notification.VISIBILITY_PUBLIC).setShowWhen(false).setOngoing(want)
             .setContentIntent(PendingIntent.getActivity(this, 5, new Intent(this, MainActivity.class).putExtra("goto", "{\"k\":\"music\"}"), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).setDeleteIntent(act("stop", 4))
             .addAction(android.R.drawable.ic_media_previous, Say.t("Назад"), act("prev", 1)).addAction(want ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play, want ? Say.t("Пауза") : Say.t("Играть"), act("toggle", 2)).addAction(android.R.drawable.ic_media_next, Say.t("Дальше"), act("next", 3))

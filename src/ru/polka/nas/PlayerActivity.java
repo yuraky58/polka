@@ -33,6 +33,7 @@ public class PlayerActivity extends Activity {
         video.setOnErrorListener(new MediaPlayer.OnErrorListener() { public boolean onError(MediaPlayer p, int w, int x) {
             if (x == -1004 || x == -110) { Toast.makeText(PlayerActivity.this, Say.t("Связь с NAS прервалась. Откройте видео ещё раз."), Toast.LENGTH_LONG).show(); finish(); return true; } // MEDIA_ERROR_IO, MEDIA_ERROR_TIMED_OUT
             Toast.makeText(PlayerActivity.this, Say.t("Телефон не умеет такой формат, выберите другой плеер"), Toast.LENGTH_LONG).show();
+            if (Stream.lend(String.valueOf(u))) TransferService.start(PlayerActivity.this);
             try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_VIEW).setDataAndType(u, "video/*"), null)); } catch (ActivityNotFoundException e) { }
             finish(); return true;
         } });

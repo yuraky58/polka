@@ -27,6 +27,8 @@ final class Stream {
     static boolean watched() { return seen > 0 && System.currentTimeMillis() - seen < (guests.get() > 0 ? PAUSED : GONE); }
     /** The person is back in Polka: if nobody holds a line, the film is over. */
     static void back() { if (guests.get() == 0 && System.currentTimeMillis() - seen > 3000) seen = 0; }
+    /** The film goes on in a player of another app: it is served for as long as one looks. */
+    static synchronized boolean lend(String url) { if (!ours(url)) return false; String[] p = url.split("/"); Entry e = p.length > 3 ? entries.get(p[3]) : null; if (e == null) return false; e.away = true; seen = System.currentTimeMillis(); return true; }
     static synchronized String add(Entry e, String file) throws IOException {
         if (server == null || server.isClosed()) {
             server = new ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"));

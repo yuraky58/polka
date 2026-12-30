@@ -206,7 +206,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
         switch (m) {
             case "boot": {
                 Doing.gone(getApplicationContext()); // a page that has just come up leads no work
-                JSONObject o = new JSONObject().put("dark", dark()).put("transfers", Transfers.json()).put("tab", startTab).put("limit", Transfers.limit(this, new JSONObject())).put("vlc", vlc());
+                JSONObject o = new JSONObject().put("dark", dark()).put("transfers", Transfers.json()).put("tab", startTab).put("limit", Transfers.limit(this, new JSONObject())).put("players", Films.list(this));
                 o.put("list", store.open()).put("current", store.currentId()).put("insets", new JSONArray(insets)).put("backup", Backup.json(this)).put("watch", WatchJob.json(this)).put("offline", Offline.json(this)).put("app", appState()).put("news", Fresh.json(this)).put("music", new JSONTokener(MusicService.json()).nextValue()).put("free", Free.json()).put("pairs", Pairs.json(this)).put("contacts", Contacts.json(this)).put("hinge", getPackageManager().hasSystemFeature("android.hardware.sensor.hinge_angle"));
                 synchronized (incoming) { if (clip != null) o.put("clip", clip); clip = null; if (jump != null) o.put("jump", jump); jump = null; }
                 synchronized (scanned) { o.put("scanned", new JSONArray(scanned)); scanned.clear(); }
@@ -305,7 +305,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 final int from = a.getInt("at"); final boolean mix = a.optBoolean("shuffle"); askNotes(); runOnUiThread(new Runnable() { public void run() { MusicService.start(getApplicationContext(), t, from, mix); } }); return null;
             }
             case "musicDo": { final String c = a.getString("cmd"); final int v = a.optInt("v"); runOnUiThread(new Runnable() { public void run() { MusicService.command(c, v); } }); return null; }
-            case "musicList": { final JSONArray o = new JSONArray(); final CountDownLatch w = new CountDownLatch(1); runOnUiThread(new Runnable() { public void run() { for (MusicService.Track t : MusicService.list) o.put(t.title != null ? t.title : t.name); w.countDown(); } }); w.await(3, TimeUnit.SECONDS); return o; }
+            case "musicList": { final JSONArray o = new JSONArray(); final CountDownLatch w = new CountDownLatch(1); runOnUiThread(new Runnable() { public void run() { for (MusicService.Track t : MusicService.list) o.put(Mix.label(t.name)); w.countDown(); } }); w.await(3, TimeUnit.SECONDS); return o; }
             case "pin": { // a shortcut on the home screen
                 Object sm = getSystemService("shortcut"); Class<?> C = Class.forName("android.content.pm.ShortcutInfo"), M = sm.getClass(); if (!Boolean.TRUE.equals(M.getMethod("isRequestPinShortcutSupported").invoke(sm))) return false;
                 return M.getMethod("requestPinShortcut", C, android.content.IntentSender.class).invoke(sm, shortcut(a), null);
@@ -313,6 +313,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
             case "pins": { // the list under a long press on the app icon
                 Object sm = getSystemService("shortcut"); JSONArray l = a.getJSONArray("items"); List<Object> s = new ArrayList<Object>(); for (int i = 0; i < l.length() && i < 4; i++) s.add(shortcut(l.getJSONObject(i))); sm.getClass().getMethod("setDynamicShortcuts", List.class).invoke(sm, s); return null;
             }
+            case "players": return Films.list(this);
             case "live": return Status.live(this);
             case "liveDemo": askNotes(); Status.demo(this); return null;
             case "liveOpen": runOnUiThread(new Runnable() { public void run() { Status.settings(MainActivity.this); } }); return null;
@@ -383,8 +384,8 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 if (m.equals("peek")) { final String u; final Stream.Entry it = e; synchronized (this) { int no = a.getInt("id"); if (no < peekNo) throw new IOException("OLD"); peekNo = no; u = Stream.peek(e, Transfers.clean(o.getString("name"))); } final int n = a.getInt("id"), from = a.optInt("at"); final boolean film = a.optBoolean("film"), phone = a.optBoolean("phone"), soft = a.optBoolean("soft");
                     runOnUiThread(new Runnable() { public void run() { if (isDestroyed() || n != peekNo) return; if (phone) peek.open(n, it, film, from, soft); else peek.close(); } }); return u; }
                 final long at = a.optLong("at");
-                e.away = a.optBoolean("vlc") && vlc(); final String url = Stream.add(e, Transfers.clean(o.getString("name"))), title = o.getString("name");
-                if (e.away) { runOnUiThread(new Runnable() { public void run() { Stream.seen = System.currentTimeMillis(); TransferService.start(MainActivity.this); try { startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(url), "video/*").setPackage(VLC).putExtra("title", title).putExtra("position", at)); } catch (ActivityNotFoundException x) { Stream.seen = 0; startActivity(new Intent(MainActivity.this, PlayerActivity.class).putExtra("url", url)); } } }); return null; }
+                final String by = a.optString("player"); e.away = Films.has(this, by); if (!e.away && by.length() > 0) emit("noplayer", JSONObject.quote(by)); final String url = Stream.add(e, Transfers.clean(o.getString("name"))), title = o.getString("name");
+                if (e.away) { runOnUiThread(new Runnable() { public void run() { Stream.seen = System.currentTimeMillis(); TransferService.start(MainActivity.this); try { startActivity(Films.open(by, url, title, at)); } catch (ActivityNotFoundException x) { Stream.seen = 0; emit("noplayer", JSONObject.quote(by)); startActivity(new Intent(MainActivity.this, PlayerActivity.class).putExtra("url", url).putExtra("at", (int) at)); } } }); return null; }
                 final Intent i = new Intent(this, PlayerActivity.class).putExtra("url", url).putExtra("at", (int) at);
                 runOnUiThread(new Runnable() { public void run() { startActivity(i); } });
                 return null;
@@ -453,8 +454,8 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 if (from.length() > 0) { final ByteArrayOutputStream o = new ByteArrayOutputStream(); need().download(from + (kind.equals("seerr") ? "/settings.json" : "/config.xml"), o, new Syno.Progress() { public void at(long d) throws IOException { if (d > 1 << 20) throw new IOException("ARR nokey"); } }); String[] k = Arr.keyOf(kind, new String(o.toByteArray(), "UTF-8")); key = k[0]; if (new java.net.URL(url).getPath().length() < 2) url = url.replaceAll("/+$", "") + k[1]; }
                 JSONObject who = store.arrSet(store.currentId(), a.isNull("id") ? null : a.getString("id"), kind, a.getString("name"), url, key, a.optString("user"), a.isNull("pass") ? null : a.getString("pass"), a.optBoolean("jelly"), a.isNull("pin") ? null : a.getString("pin")); return state().put("who", who); }
             case "arrFile": return store.arr(store.currentId(), a.getString("id")).upload(picked.get(a.getInt("item")).getString("name"), bytes(a.getInt("item"), 10 << 20));
-            case "arrPlay": { final String url = store.arr(store.currentId(), a.getString("id")).film(a.getString("hash"), a.getInt("index")), title = a.optString("name"); final boolean list = a.getInt("index") == 0, in = a.optBoolean("vlc") && vlc();
-                if (list && !in) throw new IOException("ARR vlc"); final Intent i = in ? new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(url), list ? "audio/x-mpegurl" : "video/*").setPackage(VLC).putExtra("title", title) : new Intent(this, PlayerActivity.class).putExtra("url", url);
+            case "arrPlay": { final String url = store.arr(store.currentId(), a.getString("id")).film(a.getString("hash"), a.getInt("index")), title = a.optString("name"); final boolean list = a.getInt("index") == 0; final String by = list ? Films.VLC : a.optString("player"); final boolean in = Films.has(this, by); if (!in && !list && by.length() > 0) emit("noplayer", JSONObject.quote(by));
+                if (list && !in) throw new IOException("ARR vlc"); final Intent i = in ? list ? new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(url), "audio/x-mpegurl").setPackage(by).putExtra("title", title) : Films.open(by, url, title, 0) : new Intent(this, PlayerActivity.class).putExtra("url", url);
                 runOnUiThread(new Runnable() { public void run() { try { startActivity(i); } catch (ActivityNotFoundException e) { startActivity(new Intent(MainActivity.this, PlayerActivity.class).putExtra("url", url)); } } }); return null; }
             case "arrName": store.arrName(store.currentId(), a.getString("id"), a.getString("name")); return state();
             case "arrDrop": store.arrDrop(store.currentId(), a.getString("id")); return state();
@@ -541,8 +542,6 @@ public class MainActivity extends Activity implements Transfers.Listener {
     private JSONObject state() throws JSONException { return new JSONObject().put("list", store.open()).put("current", store.currentId()); }
     private Syno need() throws IOException { return store.syno(store.currentId()); }
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { if (code == NAMES) { pick("photos"); return; } if (code == 8) emit("media", String.valueOf(Backup.allowed(this))); if (code == 9) emit("contacts", String.valueOf(Contacts.allowed(this))); }
-    private static final String VLC = "org.videolan.vlc";
-    private boolean vlc() { try { getPackageManager().getPackageInfo(VLC, 0); return true; } catch (android.content.pm.PackageManager.NameNotFoundException e) { return false; } }
     private void askNotes() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0)
             runOnUiThread(new Runnable() { public void run() { requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 9); } });

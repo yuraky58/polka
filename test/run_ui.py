@@ -26,7 +26,7 @@ def handle(page,m,a):
     st["calls"].append((m,a))
     if m=="limit": return {"kb":0,"away":True}
     if m=="ping": PINGS.append(time.time()); return not OFF[0]
-    if m=="boot": return dict(state(),limit={"kb":0,"away":True},vlc=st.get("vlc",False),dark=False,transfers={"list":[],"active":0,"total":0},incoming=[],tab="",insets=[36,20],backup=BK,watch=WT,offline=OF,app=AP,news=NW,free=FR,contacts=CO,hinge=False)
+    if m=="boot": return dict(state(),limit={"kb":0,"away":True},players=st.get("players",[]),dark=False,transfers={"list":[],"active":0,"total":0},incoming=[],tab="",insets=[36,20],backup=BK,watch=WT,offline=OF,app=AP,news=NW,free=FR,contacts=CO,hinge=False)
     if m=="login":
         if not a["pin"] and a["url"].startswith("https"): raise Exception("cert:"+":".join(["9F","3A","C1","07"]*8))
         d=json.loads(http(dict(api="SYNO.API.Auth",method="login",account=a["user"],passwd=a["pass"],otp_code=a["otp"])))
@@ -103,6 +103,7 @@ def handle(page,m,a):
         o=M.FS.get(a["path"]); 
         if a["mtime"]>=0 and (o["mtime"] if o else 0)!=a["mtime"]: raise Exception("clash")
         b=a["text"].encode(); M.DATA[a["path"]]=b; M.FS[a["path"]]=dict(isdir=False,size=len(b),mtime=(o["mtime"] if o else int(time.time()))+1); return dict(mtime=M.FS[a["path"]]["mtime"])
+    if m=="players": return st.get("players",[])
     if m=="pin": st["pin"]=a; return True
     if m=="pins": st["pins"]=a["items"]; return None
     if m=="music": st["mus"]=dict(l=a["items"],i=a["at"]); push(page); return None

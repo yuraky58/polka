@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="ru.polka.nas" android:versionCode="133" android:versionName="8.36.4">
+    package="ru.polka.nas" android:versionCode="134" android:versionName="8.37">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -20,7 +20,7 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" /><uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-    <queries><package android:name="org.videolan.vlc" /></queries>
+    <queries><package android:name="org.videolan.vlc" /><intent><action android:name="android.intent.action.VIEW" /><data android:scheme="http" android:mimeType="video/*" /></intent><intent><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="https" /></intent></queries>
     <application android:name=".App" android:label="@string/app" android:icon="@mipmap/ic" android:theme="@style/App"
         android:allowBackup="false" android:largeHeap="true" android:networkSecurityConfig="@xml/net" android:supportsRtl="false">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"

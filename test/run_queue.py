@@ -1,6 +1,6 @@
 """Page tests of 7.3: pause, speed, virtual machines, VLC, version of an old Arc."""
 src=open('test/run_new.py',encoding='utf-8').read(); exec(compile(src[:src.index('def go(pg')],'run_new.py','exec'))
-real9=handle; PICK=[]; LIM={"kb":0,"away":True}; st["vlc"]=True
+real9=handle; PICK=[]; LIM={"kb":0,"away":True}; st["players"]=[dict(p="org.videolan.vlc",n="VLC")]
 def handle(page,m,a):
     if m in("pause","resume"): st["calls"].append((m,a)); return None
     if m=="pick": PICK.append(a["kind"]); return None
@@ -31,7 +31,7 @@ def go(pg,ck,W,T,B,D,back,ev,shot,errs):
     M.VMON[0]=False; E("dockPage()"); pg.locator(".spage .pair").first.wait_for(); ck(h1()=="Контейнеры" and seg()==[],"machines are gone from the NAS: containers, no switch"); back(); M.VMON[0]=True
     M.VMON[0]=False; E("vmPage()"); T("не установлен").wait_for(); ck(True,"no such package"); back(); M.VMON[0]=True
     # VLC
-    E("play({path:'/Видео/a.mkv',name:'a.mkv'})"); until(pg,lambda:last()[0]=="play",1500); ck(last()[1]["vlc"] is True,"video goes to VLC"); E("settings()"); pg.locator(".sh .sw",has_text="Видео сразу в VLC").locator("input").click(); back(); E("play({path:'/Видео/a.mkv',name:'a.mkv'})"); until(pg,lambda:last()[1].get("vlc") is False,1500); ck(last()[1]["vlc"] is False,"or stays in Polka")
+    E("play({path:'/Видео/a.mkv',name:'a.mkv'})"); until(pg,lambda:last()[0]=="play",1500); ck(last()[1]["player"]=="org.videolan.vlc","video goes to VLC, more in run_play.py")
     ck(E("arcRead('HAS=arc\\nLVERSION=1.5.10\\nHAS=redpill').v")=="1.5.10","version of an old Arc is read")
     for w,hh in((320,640),(360,792),(792,360),(860,945)): pg.set_viewport_size(dict(width=w,height=hh)); E("tab('transfers')"); W(120); r=E("[...document.querySelectorAll('.top *,#list *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&!e.closest('svg,.chips')).length"); ck(r==0,f"fits {w}"); shot(f"q5_{w}")
     ck(not errs,f"no script errors {errs[:3]}")
