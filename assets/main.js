@@ -181,7 +181,9 @@ function draw() {
   else $('#app').replaceChildren(page, sel ? '' : mainDock()); shown = key; slide = ''; sideKey = sk; if (rs && $('.rail')) $('.rail').scrollTop = rs; if (ss && $('.side .scroll')) $('.side .scroll').scrollTop = ss;
   const l = $('#list'); if (l && y && !grid) { const r = l.querySelector('.pad'); if (r && r.parentNode.fill) { r.parentNode.fill(same && !came ? n : 1000); for (let k = 2000; k < 1e5 && l.scrollHeight - l.clientHeight < y; k *= 2) r.parentNode.fill(k); } l.scrollTop = y; } S.skel = S.tab === 'files' && !S.up && S.load && !S.items.length; if (l && pics.size) l.querySelectorAll('.gl img').forEach(i => { const k = i.getAttribute('src'), o = pics.get(k); if (o) { pics.delete(k); i.replaceWith(o); } }); const ch = $('.chips'); if (cx && ch) ch.scrollLeft = cx; const c = $('.crumbs'); if (c) c.scrollLeft = 1e5; fitTitle($('#app')); pageBar();
 }
-function tab(k) { if (!closeAll()) return; S.up = null;
+/* The section that lies under a page: a tap on its button only takes the page away, and everything is as it was left. The next tap leads to the beginning. */
+function tab(k) { const over = k === S.tab && !S.up && layers.some(l => { const e = l.el || l.page; return e && e.matches && e.matches('.spage,.tpage'); }); if (!closeAll()) return;
+  if (over && $('#list')) { if (k === 'files' && S.stale) { S.stale = false; reload(); } if (S.fnet) filesAgain(); if (k === 'photos') { if (F.net) photosReload(); else { photosFresh(); phoneLook(); } } if (k === 'nas') nasTick(); return; } S.up = null;
   if (k === S.tab) { if (k === 'files' && S.path) return go(''); if (k === 'photos') { while (photosBack()); const l = $('#list'); if (l) l.scrollTo({ top: 0, behavior: 'smooth' }); return; } }
   if (S.tab === 'files') placeKeep(); S.tab = k; mem.set('tab', k); S.sel = null; F.sel = null; Q.sel = null; draw(); if (k === 'files' && S.stale) { S.stale = false; reload(); } if (S.fnet) filesAgain(); if (k === 'photos' && F.net) photosReload(); if (k === 'photos') phoneLook(); if (k === 'nas') nasTick();
 }
