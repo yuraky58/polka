@@ -132,7 +132,7 @@ function drawList(list, o) {
 const layers = [];
 /* A mark set in a text outlives the page it was on: Android goes on showing its bar with "Copy" over everything. So it is taken off whenever a page opens, closes or changes. */
 function unmark() { const s = getSelection(); if (!S.marked && (!s || s.isCollapsed)) return; if (s) s.removeAllRanges(); const a = document.activeElement; if (S.marked && a && a !== document.body) a.blur(); if (S.marked) { S.marked = false; native('unmark').catch(() => {}); } }
-['push', 'splice'].forEach(n => { layers[n] = function (...a) { unmark(); queueMicrotask(cover); return Array.prototype[n].apply(this, a); }; });
+['push', 'splice'].forEach(n => { layers[n] = function (...a) { unmark(); queueMicrotask(cover); queueMicrotask(subBack); return Array.prototype[n].apply(this, a); }; });
 /* What lies under a page is hidden for good, not only covered: while a page comes in or the keyboard changes the height, the phone shows for a moment whatever is there. Hidden this way it keeps its place in the list. */
 function cover() { const p = layers.map(l => l.el).filter(e => e && e.classList && e.classList.contains('spage') && !(D.wide && (e.classList.contains('master') || e.classList.contains('finder')))), top = p[p.length - 1], at = top ? layers.findIndex(l => l.el === top) : -1; $('#app').classList.toggle('under', !!top && !D.wide); layers.forEach((l, i) => { if (l.el && l.el.classList) l.el.classList.toggle('under', i < at && (!D.wide || p.includes(l.el))); }); pageBar(); }
 /* ---- room on the screen: a rail and two panes when there is width for them ---- */
@@ -149,7 +149,7 @@ const pageOf = e => { const s = e && e.closest && e.closest('.shade'); if (s) re
 function shut(k) { while (layers.length > k) { const l = layers[layers.length - 1]; l.close(); if (layers.includes(l)) return false; } return true; }
 /* A page with unsaved work is left under the new one. */
 function dock(api) { if (D.wide) { const k = (from ? layers.indexOf(from) : -1) + 1; let l; while (layers.length > k && !((l = layers[layers.length - 1]).dirty && l.dirty()) && shut(layers.length - 1)); } layers.push(api); }
-const closeAll = () => shut(0);
+const closeAll = () => { subFrom = null; return shut(0); };
 /* Rows of a sheet to be dragged by the handles; the arrow keys do the same. face(x): what a row holds, keep(l): the new order. */
 function dragList(s, face, name, keep) {
   const box = h('div', { className: 'cord' }), of = new Map(), rows = () => [...box.children];

@@ -29,7 +29,7 @@ def go(pg,ck,W,T,B,D,back,ev,shot,errs):
     other=json.loads(json.dumps(o)); other["nas"]=[dict(n,url="https://a.example",home=""),dict(n,url="https://b.example",home="")]; load(other); ck("Этого NAS в файле нет" in sh().inner_text(),"another NAS: only the look"); E("closeAll()")
     keep=E("JSON.stringify(localStorage)")
     for bad in("zz",-7,99999,True,{"a":{"b":1}},["zz",3]): # a phone without any settings gets nonsense in every place
-        x=json.loads(json.dumps(o)); x["all"]={k:bad for k in E("SETALL")}; x["nas"][0]["keys"]={k:bad for k in E("SENAS1")}; n0=len(errs)
+        x=json.loads(json.dumps(o)); x["all"]={k:bad for k in E("SETALL")}; x["nas"][0]["keys"]={k:bad for k in E("SETNAS")}; n0=len(errs)
         E("t=>{localStorage.clear();const f=setsRead(t),n=setsMine(f);Object.entries(f.all).forEach(([k,v])=>mem.set(k,v));Object.entries(n.keys).forEach(([k,v])=>mem.set(k+S.cur,v));theme();codeVars()}",json.dumps(x))
         for v in("tab('nas')","tab('files')","tab('photos')","mediaPage()","loadsPage()","vmPage()","cmdsPage()","appsPage()","arrangeSheet()","settings()","lookSheet()"): E("void ("+v+")"); W(140); ck_=errs[n0:]; pg.evaluate("closeAll();1")
         ck(len(errs)==n0 and E("document.querySelector('#list').children.length>0"),"nonsense %r breaks no page %s"%(bad,errs[n0:n0+2]))
