@@ -5,7 +5,7 @@
 <h1 align="center">Polka</h1>
 
 <p align="center">Files, photos, notes and NAS management in one app.<br>
-For Synology and XPEnology. Android 10 or newer, no Google services needed, about 1.5 MB, no ads. Available in English and Russian.</p>
+For Synology and XPEnology. Android 10 or newer, no Google services needed, about 1.7 MB, no ads. Available in English and Russian.</p>
 
 <p align="center"><a href="../../releases/latest"><b>Download APK</b></a> &nbsp;|&nbsp; <a href="PRIVACY.en.md">Privacy</a> &nbsp;|&nbsp; <a href="../../issues">Report a problem</a></p>
 
@@ -45,15 +45,31 @@ Five themes, each light and dark.
 
 ## NAS management
 
-Settings of Polka itself (look, bar, favourites, service addresses) can be saved to a file without passwords or keys and restored on another phone.
+Disks, virtual machines, processes, backups, an SSH terminal (password or key) with your own commands, and DSM settings without a browser. Package Center: update, install and remove. Task Scheduler: create, edit and run scripts. Downloads through Download Station or qBittorrent, whichever you use.
 
-Disks, containers, virtual machines, processes, backups, an SSH terminal (password or key) and DSM settings without a browser. A new container from a search, an image name, a `docker run` command or a compose file, a new image can be downloaded now and the container recreated later, a console opens inside a container, with every stage shown, on the live chip of the phone too when Polka is minimised. Container settings: ports, folders, memory, variables and the compose file. A security check that only reads the settings and tells what to close first. Package Center: update, install and remove. Task Scheduler: create, edit and run scripts. Downloads through Download Station or qBittorrent, whichever you use.
+The settings of Polka itself (look, bar, favourites, service addresses) can be saved to a file without passwords or keys and restored on another phone.
 
 <img src="docs/en/7-control.jpg" alt="Disks, containers and backups" width="100%">
 
-## Media services
+## Containers
+
+A new container from a search, an image name, a `docker run` command or a compose file. Settings: ports, folders, memory, variables and the compose file. A new image can be downloaded now and the container recreated later, when nobody is using it. Uptime, load, a console inside, a log you can copy and share. Every stage of the work is shown, on the live chip of the phone too when Polka is minimised.
+
+<img src="docs/en/11-containers.jpg" alt="List of containers, a container page, the choice of update and its progress" width="100%">
+
+## Security check
+
+34 settings at once: accounts, access from outside, services, updates, containers, backups and sign-ins. The ring shows how much is fine, the list below tells what to fix and how. Polka only reads the settings, the result stays on the phone. It does not see port forwarding set on the router itself.
+
+<img src="docs/en/13-security.jpg" alt="The ring with the result of the check and advice on one of the findings" width="100%">
+
+## Immich and media services
+
+Photos and Immich are switched at the top of the Photos section: timeline, people, albums, search, map, bin and backup from the phone. Sign in with a password, or with an API key if your server uses Google or another service.
 
 Sonarr, Radarr, Lidarr, Seerr and TorrServer in one section. Polka finds their containers on the NAS by itself, and an address with any port can be entered by hand. Library, search and adding, choosing a release, queue, calendar, missing items, history, manual import, indexers, download clients and quality profiles. Seerr has the catalog and requests, TorrServer has torrent playback and its settings. The services search and download by your own rules, Polka only controls them.
+
+<img src="docs/en/12-media.jpg" alt="Immich timeline, media services, a Radarr library and the calendar of Sonarr" width="100%">
 
 ## Cameras
 
