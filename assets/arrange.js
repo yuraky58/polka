@@ -5,7 +5,9 @@
    bar: chosen for the bar, grid: the order on the NAS tab, gone: put away. Until something is moved they are not written, and all is as before. */
 const GRIDWAS = ['term', 'conts', 'procs', 'pkgs', 'guard', 'loads', 'media', 'music', 'tasks', 'conn', 'log', 'arc', 'space', 'past', 'said']; // shared folders are in Files, the system and the power in the settings; any of them can be put back here
 const listOf = k => { const l = mem.get(k, null); return Array.isArray(l) ? [...new Set(l)].filter(x => SLOT[x]) : null; };
-const gridKeys = () => {
+/* Once: three buttons have moved elsewhere, and an order made by hand before that held them only because they were there. Whoever puts one back keeps it. */
+const gridMoved = () => { if (mem.get('gridv', 1) >= 2) return; mem.set('gridv', 2); const l = listOf('grid'), away = ['shares', 'info', 'power']; if (!l) return; mem.set('grid', l.filter(k => !away.includes(k))); mem.set('gone', [...new Set([...(listOf('gone') || []), ...away.filter(k => !barKeys().includes(k))])]); };
+const gridKeys = () => { gridMoved();
   const saved = listOf('grid'), off = listOf('gone') || [], on = barNow(), l = saved || GRIDWAS.filter(k => !(skin().skip || []).includes(k));
   const lost = [...Object.keys(TABS).filter(k => k !== 'nas'), ...barKeys()].filter(k => !l.includes(k)); // tabs and what waits for a wide screen
   return [...new Set([...lost, ...l, ...(saved ? GRIDWAS : [])])].filter(k => !on.includes(k) && !off.includes(k)); };

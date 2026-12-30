@@ -14,7 +14,7 @@ def go(pg,ck,W,T,B,D,back,ev,shot,errs):
     M.CONF["Core.Terminal"]["enable_ssh"]=True
     login(pg); W(1200); txt=lambda s:pg.locator(s).first.inner_text(); O=lambda s:pg.locator(".opt",has_text=s).first; E=pg.evaluate
     ck(E("document.documentElement.dataset.skin")=="flow","Color OS is the theme from the start"); ck(pg.locator(".hey").count()==0 and "Всё в порядке" not in pg.inner_text("body") and pg.locator(".hero .area").count()==1,"its own home page"); shot("70flow")
-    pg.get_by_label("Настройки",exact=True).first.click(); W(400); ck(pg.locator(".skins button").count()==5,"five themes in the settings"); shot("70set")
+    pg.get_by_label("Настройки",exact=True).first.click(); W(400); shot("70menu"); ck(pg.locator(".skins button").count()==0,"no themes in the menu itself"); pg.locator(".sh .opt",has_text="Оформление").click(); W(300); ck(pg.locator(".skins button").count()==5,"five themes on a sheet of their own"); shot("70set")
     for k,n in (("ice","Лёд"),("home","Дом"),("panel","Консоль"),("dusk","Вечер"),("flow","Color OS")):
         pg.get_by_label("Тема "+n).click(); W(500); ck(E("document.documentElement.dataset.skin")==k,"theme "+n); 
     back(); W(300)
