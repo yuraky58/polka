@@ -59,7 +59,7 @@ A new container from a search, an image name, a `docker run` command or a compos
 
 ## Security check
 
-34 settings at once: accounts, access from outside, services, updates, containers, backups and sign-ins. The ring shows how much is fine, the list below tells what to fix and how. Polka only reads the settings, the result stays on the phone. It does not see port forwarding set on the router itself.
+34 settings at once: accounts, access from outside, services, updates, containers, backups and sign-ins. The ring shows how much is fine, the list below tells what to fix and how. The check only reads the settings, the result stays on the phone. It does not see port forwarding set on the router itself. Most findings can be fixed right in Polka, up to closing the ports that DSM has opened on the router and choosing who may use the reverse proxy.
 
 <img src="docs/en/13-security.jpg" alt="The ring with the result of the check and advice on one of the findings" width="100%">
 
@@ -102,7 +102,7 @@ SHA-256 fingerprint of the official build’s signing certificate:
 EB:10:03:19:7C:2D:7A:FD:65:4C:EF:E5:78:D1:3C:52:52:67:BA:EF:28:09:A0:A6:21:C3:F3:A8:D5:B3:D6:D4
 ```
 
-To check: `apksigner verify --print-certs Polka-8.37.2.apk`
+To check: `apksigner verify --print-certs Polka-8.38.apk`
 
 </details>
 

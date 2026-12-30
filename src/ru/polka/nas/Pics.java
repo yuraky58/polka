@@ -65,11 +65,19 @@ final class Pics {
         if (q != null) try { while (q.moveToNext() && l.length() < 5000) { long t = q.isNull(4) || q.getLong(4) <= 0 ? q.getLong(3) * 1000 : q.getLong(4); if (t < from) continue; l.put(new JSONArray().put(q.getLong(0)).put(q.getString(1)).put(q.getLong(2)).put(t).put(q.getInt(5) == 3)); } } finally { q.close(); }
         return l;
     }
+    /** What the gallery knows of a picture and what the camera wrote into it. */
+    static JSONObject about(Context c, long id, boolean video) throws Exception {
+        Uri u = media(id, video); JSONObject r = new JSONObject(); String[] want = { "_display_name", "_size", "relative_path", "width", "height", "duration" };
+        Cursor q = c.getContentResolver().query(u, want, null, null, null); if (q == null) throw new FileNotFoundException();
+        try { if (!q.moveToFirst()) throw new FileNotFoundException(); for (String k : want) { int i = q.getColumnIndex(k); if (i >= 0 && !q.isNull(i)) r.put(k, q.getString(i)); } } finally { q.close(); }
+        if (!video) { InputStream i = null; try { i = c.getContentResolver().openInputStream(u); if (i != null) { ExifInterface x = ExifInterface.class.getConstructor(InputStream.class).newInstance(i); /* API 24 */ for (String[] k : new String[][] { { "make", "Make" }, { "model", "Model" }, { "f", "FNumber" }, { "time", "ExposureTime" }, { "iso", "ISOSpeedRatings" }, { "focal", "FocalLength" } }) { String v = x.getAttribute(k[1]); if (v != null && v.trim().length() > 0 && !v.equals("0")) r.put(k[0], v.trim()); } } } catch (Exception e) { /* no such data */ } finally { if (i != null) i.close(); } }
+        return r;
+    }
     /** A picture of the gallery no larger than px. */
     static byte[] phone(Context c, long id, boolean video, int px) throws Exception {
         Uri u = media(id, video); Bitmap b = null;
         if (video || px <= 512) try { Class<?> z = Class.forName("android.util.Size"); b = (Bitmap) ContentResolver.class.getMethod("loadThumbnail", Uri.class, z, CancellationSignal.class).invoke(c.getContentResolver(), u, z.getConstructor(int.class, int.class).newInstance(px, px), null); } catch (Exception e) { }
-        if (b == null) { if (video) throw new FileNotFoundException(); InputStream i = c.getContentResolver().openInputStream(u); if (i == null) throw new FileNotFoundException(); File t = File.createTempFile("ph", null, c.getCacheDir()); try { copy(i, new FileOutputStream(t)); b = read(t, px); } finally { t.delete(); } }
+        if (b == null) { if (video) throw new FileNotFoundException(); InputStream i = c.getContentResolver().openInputStream(u); if (i == null) throw new FileNotFoundException(); File t = File.createTempFile("phone", null, c.getCacheDir()); try { copy(i, new FileOutputStream(t)); b = read(t, px); } finally { t.delete(); } }
         return jpeg(b, 85);
     }
     static void copy(InputStream i, OutputStream o) throws IOException { try { try { byte[] b = new byte[65536]; int n; while ((n = i.read(b)) > 0) o.write(b, 0, n); } finally { o.close(); } } finally { i.close(); } }

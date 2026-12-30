@@ -238,6 +238,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 return new JSONObject().put("bytes", Thumbs.get(need(), dir, space, a.getString("size"), a.getString("key"), a.getString("id")).length());
             }
             case "verify": check(); return null; // the finger of the owner, without changing anything
+            case "phoneInfo": return Pics.about(getApplicationContext(), a.getLong("id"), a.getBoolean("video"));
             case "phoneDo": { boolean v = a.getBoolean("video"); Uri u = Pics.media(a.getLong("id"), v); String t = getContentResolver().getType(u); if (t == null) t = v ? "video/*" : "image/*"; Intent i = a.getString("how").equals("share") ? new Intent(Intent.ACTION_SEND).setType(t).putExtra(Intent.EXTRA_STREAM, u) : new Intent(Intent.ACTION_VIEW).setDataAndType(u, t); i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(ClipData.newRawUri("", u)); final Intent go = a.getString("how").equals("share") ? Intent.createChooser(i, null) : i; runOnUiThread(new Runnable() { public void run() { try { startActivity(go); } catch (ActivityNotFoundException e) { emit("noapp", Say.t("\"снимок\"")); } } }); return null; }
             case "phonePick": { JSONArray l = a.getJSONArray("items"); List<Integer> ids = new ArrayList<Integer>(); for (int i = 0; i < l.length(); i++) add(Pics.media(l.getJSONArray(i).getLong(0), l.getJSONArray(i).getBoolean(1)), ids); return describe(ids); }
             case "lock": { // turned on and off only after the check itself has passed
