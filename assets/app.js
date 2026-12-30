@@ -212,9 +212,11 @@ async function task(name, ver, params, title, secret) { // long server-side jobs
   finally { clearTimeout(timer); if (s) s.close(); }
 }
 let loadId = 0, slide = '';
+/* The place in a folder. While it is still being read there is nothing to scroll, and that must not pass for its top. */
+const placeKeep = () => { const l = $('#list'); if (l && !S.load && !S.skel) S.scroll[S.path] = l.scrollTop; };
 async function go(p, keep) {
   if (!keep && p !== S.path) slide = p.startsWith(S.path) ? 'fwd' : 'rew';
-  if (!keep) { const l = $('#list'); if (l) S.scroll[S.path] = l.scrollTop; S.filter = ''; S.items = []; }
+  if (!keep) { placeKeep(); if (slide === 'fwd') delete S.scroll[p]; /* a folder one goes into opens at its top, one goes back to where one was */ S.filter = ''; S.items = []; }
   S.look = null; S.off = false; S.fnet = false; S.path = p; S.sel = null; S.q = null; S.found = null; S.fail = ''; S.load = !keep; const my = ++loadId; draw();
   try { const l = await listDir(p); if (my !== loadId) return; S.items = l; } catch (e) { if (my !== loadId) return; if (denied(e)) return drawLogin(err(e));
     const o = comes(e) ? await offBrowse(p) : null; if (my !== loadId) return; S.fnet = comes(e); if (o) { S.items = o; S.off = true; S.load = false; return draw(); }
