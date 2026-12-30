@@ -36,8 +36,9 @@ final class Inside implements Closeable {
     }
     /** For the report: does DSM open its door for consoles at all. Nothing is started. */
     static String probe(Syno s) {
-        try { new Talk(s.line(false)).close(); return ""; } catch (Exception e) { String m = String.valueOf(e.getMessage()); return m.startsWith("OTHERCERT ") ? "cert " + m.split(" ")[2] : m.startsWith("INSIDE ") ? m.substring(7) : e.getClass().getSimpleName() + ": " + m.replaceAll("[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+|[0-9a-f:]{8,}", "*").replaceAll("\\s+", " "); }
+        try { new Talk(s.line(false)).close(); return ""; } catch (Exception e) { String m = String.valueOf(e.getMessage()); return m.startsWith("OTHERCERT ") ? "cert " + m.split(" ")[2] : m.startsWith("INSIDE ") ? m.substring(7) : e.getClass().getSimpleName() + ": " + clean(m); }
     }
+    private static String clean(String m) { m = m.replaceAll("[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+(:\\d+)?|[0-9a-fA-F:]{8,}", "*").replaceAll("[\\p{Cntrl}\\s]+", " ").trim(); return m.length() > 90 ? m.substring(0, 90) : m; }
     void write(String s) throws IOException { term.say("data", s); }
     void size(int cols, int rows) throws IOException { term.say("resize", rows, cols); }
     /** A session that has not ended is ended, or its shell would go on in the container. */
@@ -53,12 +54,15 @@ final class Inside implements Closeable {
         Talk(Syno.Line l) throws IOException {
             s = l.s; in = new BufferedInputStream(s.getInputStream(), 65536); out = s.getOutputStream(); boolean ok = false;
             try { s.setSoTimeout(PATIENCE); byte[] k = new byte[16]; dice.nextBytes(k); String key = Wire.b64(k);
-                put(("GET /docker/ws HTTP/1.1\r\nHost: " + l.host + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nOrigin: " + (l.tls ? "https://" : "http://") + l.host + "\r\nSec-WebSocket-Key: " + key + "\r\nSec-WebSocket-Version: 13\r\n" + l.secrets + "\r\n").getBytes("US-ASCII"));
+                String at = l.host.replaceFirst(l.tls ? ":443$" : ":80$", ""); // as a browser writes it: DSM compares the two
+                put(("GET /docker/ws HTTP/1.1\r\nHost: " + at + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nOrigin: " + (l.tls ? "https://" : "http://") + at + "\r\nSec-WebSocket-Key: " + key + "\r\nSec-WebSocket-Version: 13\r\n" + l.secrets + "\r\n").getBytes("US-ASCII"));
                 String first = line(), a = null, x; for (int i = 0; (x = line()).length() > 0; i++) { if (i > 100) throw new IOException("INSIDE ws0"); if (x.toLowerCase(Locale.ROOT).startsWith("sec-websocket-accept:")) a = x.substring(21).trim(); }
-                String[] p = first.split(" "); if (p.length < 2 || !p[0].startsWith("HTTP/1.") || !p[1].matches("\\d{3}")) throw new IOException("INSIDE ws0"); if (!p[1].equals("101")) throw new IOException("INSIDE ws" + p[1]);
+                String[] p = first.split(" "); if (p.length < 2 || !p[0].startsWith("HTTP/1.") || !p[1].matches("\\d{3}")) throw new IOException("INSIDE ws0"); if (!p[1].equals("101")) throw new IOException(("INSIDE ws" + p[1] + " " + words()).trim());
                 if (!Wire.b64(MessageDigest.getInstance("SHA-1").digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").getBytes("US-ASCII"))).equals(a)) throw new IOException("INSIDE ws0"); ok = true;
             } catch (NoSuchAlgorithmException e) { throw new IOException(e); } finally { if (!ok) close(); }
         }
+        /** What the refusal says of itself, without names and numbers of the network. */
+        private String words() { byte[] b = new byte[600]; int n = 0; try { s.setSoTimeout(1500); for (int r; n < b.length && (r = in.read(b, n, b.length - n)) > 0; n += r) if (new String(b, 0, n, "ISO-8859-1").contains("</html>")) break; } catch (IOException e) { } try { return clean(new String(b, 0, n, "UTF-8").replaceAll("(?s)<(style|script|title).*?</\\1>|<[^>]*>", " ")); } catch (UnsupportedEncodingException e) { return ""; } }
         void enter(String name, String as) throws IOException { say("enter", name, as); if (!yes(await("enter"), 1)) throw new IOException("INSIDE enter"); }
         /** The next message with this name; others are passed over. */
         JSONArray await(String name) throws IOException { long end = System.currentTimeMillis() + PATIENCE; while (System.currentTimeMillis() < end) { JSONArray m = next(); if (m.optString(0).equals(name)) return m; } throw new SocketTimeoutException(); }

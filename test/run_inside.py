@@ -66,7 +66,7 @@ class H(http.server.BaseHTTPRequestHandler):
         s.out(dict(success=True,data={}))
     def do_GET(s):
         if not s.path.startswith("/docker/ws"): return s.api(s.path)
-        if B["code"]: return s.out(b"no",B["code"])
+        if B["code"]: return s.out(b"<html><head><title>x</title></head><body><h1>Bad  Request</h1>\r\nat nas.example.org:443<hr>nginx</body></html>",B["code"])
         h=s.headers; B["seen"].add("origin ok" if h["Origin"] in("http://"+h["Host"],"https://"+h["Host"]) else "origin %s"%h["Origin"]); B["seen"].add("cookie ok" if "id=SID123" in (h["Cookie"] or "") else "cookie bad")
         s.wfile.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n"%base64.b64encode(hashlib.sha1((h["Sec-WebSocket-Key"]+"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()).encode())
         c=C(); c.s=s.connection; c.lock=threading.Lock(); c.role=c.name=""; B["socks"].append(c); f=s.rfile; s.close_connection=True
