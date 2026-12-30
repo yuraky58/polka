@@ -3,7 +3,7 @@
 /* ---- where the buttons live ----
    Every button has one place: on the bar, on the NAS tab, or put away. So nothing is shown twice, and what leaves one place turns up in another.
    bar: chosen for the bar, grid: the order on the NAS tab, gone: put away. Until something is moved they are not written, and all is as before. */
-const GRIDWAS = ['term', 'conts', 'procs', 'pkgs', 'loads', 'media', 'music', 'shares', 'tasks', 'conn', 'log', 'arc', 'space', 'past', 'cmds', 'said', 'info', 'power'];
+const GRIDWAS = ['term', 'conts', 'procs', 'pkgs', 'guard', 'loads', 'media', 'music', 'shares', 'tasks', 'conn', 'log', 'arc', 'space', 'past', 'cmds', 'said', 'info', 'power'];
 const listOf = k => { const l = mem.get(k, null); return Array.isArray(l) ? [...new Set(l)].filter(x => SLOT[x]) : null; };
 const gridKeys = () => {
   const saved = listOf('grid'), off = listOf('gone') || [], on = barNow(), l = saved || GRIDWAS.filter(k => !(skin().skip || []).includes(k));
@@ -12,7 +12,7 @@ const gridKeys = () => {
 const slotName = k => k === 'arc' ? KNAME[arcKind()] || 'ARC' : SLOT[k][1], slotGo = k => TABS[k] ? () => tab(k) : SLOT[k][3];
 /* The colour goes with the button, not with the place. */
 const hueOf = k => { const n = Object.keys(SLOT).indexOf(k); return n % 5 ? 'c' + n % 5 : 'c0'; };
-const gridBtn = k => { const t = slotName(k), hot = k === 'term' || k === 'said' && S.watch.on; return h('button', { className: hueOf(k) + (hot ? ' hi' : ''), [TABS[k] ? 'data-off' : 'data-g']: k, on: { click: slotGo(k) } }, ic(SLOT[k][0]), t.length > 9 ? h('span', { className: 'long8' }, t) : t); };
+const gridBtn = k => { const t = slotName(k), hot = k === 'term' || k === 'said' && S.watch.on; return h('button', { className: hueOf(k) + (hot ? ' hi' : ''), [TABS[k] ? 'data-off' : 'data-g']: k, on: { click: slotGo(k) } }, ic(SLOT[k][0]), t.length > 9 ? h('span', { className: 'long8' }, t) : t, k === 'guard' && (mem.get('guard:' + S.cur, null) || {}).bad > 0 && h('em', { className: 'gbad', 'aria-label': gsay() }, String(mem.get('guard:' + S.cur).bad))); };
 const gridCard = () => { const l = gridKeys(); return l.length > 0 && h('div', { className: 'card2 acts8 util' }, l.map(gridBtn)); };
 const offCard = () => { const l = gridKeys().filter(k => TABS[k]); return l.length > 0 && h('div', { className: 'dash' }, h('div', { className: 'card2 acts8 util' }, l.map(gridBtn))); };
 
