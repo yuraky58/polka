@@ -53,7 +53,7 @@ The settings of Polka itself (look, bar, favourites, service addresses) can be s
 
 ## Containers
 
-A new container from a search, an image name, a `docker run` command or a compose file. Settings: ports, folders, memory, variables and the compose file. A new image can be downloaded now and the container recreated later, when nobody is using it. Uptime, load, a console inside, a log you can copy and share. Every stage of the work is shown, on the live chip of the phone too when Polka is minimised.
+A new container from a search, an image name, a `docker run` command or a compose file. Settings: ports, folders, memory, variables and the compose file. A new image can be downloaded now and the container recreated later, when nobody is using it. Uptime, load, a console inside without SSH, a log you can copy and share. Every stage of the work is shown, on the live chip of the phone too when Polka is minimised.
 
 <img src="docs/en/11-containers.jpg" alt="List of containers, a container page, the choice of update and its progress" width="100%">
 
@@ -102,7 +102,7 @@ SHA-256 fingerprint of the official build’s signing certificate:
 EB:10:03:19:7C:2D:7A:FD:65:4C:EF:E5:78:D1:3C:52:52:67:BA:EF:28:09:A0:A6:21:C3:F3:A8:D5:B3:D6:D4
 ```
 
-To check: `apksigner verify --print-certs Polka-8.35.5.apk`
+To check: `apksigner verify --print-certs Polka-8.36.apk`
 
 </details>
 

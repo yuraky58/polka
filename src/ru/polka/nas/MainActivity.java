@@ -31,7 +31,9 @@ public class MainActivity extends Activity implements Transfers.Listener {
     private volatile String insets = "[0,0]";
     private Store store;
     private boolean ready; private volatile boolean dead; private static long goneAt;
-    private volatile Ssh ssh;
+    private volatile Ssh ssh; private volatile Inside inside;
+    /** One terminal at a time: what was open is closed. */
+    private void hush() { Ssh s = ssh; Inside i = inside; ssh = null; inside = null; if (s != null) s.close(); if (i != null) i.close(); }
     private volatile Semaphore ttyRoom;
     private ConnectivityManager.NetworkCallback net, below;
     private long lookedAt;
@@ -133,7 +135,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
         private final Handler h = new Handler(Looper.getMainLooper()); private final Runnable say = new Runnable() { public void run() { emit("gallery", "1"); } };
         @Override public void onChange(boolean self) { h.removeCallbacks(say); h.postDelayed(say, 1200); }
     };
-    @Override protected void onDestroy() { if (Transfers.ui == this) Doing.gone(getApplicationContext()); if (Transfers.ui == this) Transfers.ui = null; ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(net); if (below != null) ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(below); getContentResolver().unregisterContentObserver(gallery); if (ssh != null) ssh.close(); pool.shutdown(); peek.close(); scene.close(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (Transfers.ui == this) Doing.gone(getApplicationContext()); if (Transfers.ui == this) Transfers.ui = null; ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(net); if (below != null) ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(below); getContentResolver().unregisterContentObserver(gallery); new Thread("hush") { public void run() { hush(); } }.start(); pool.shutdown(); peek.close(); scene.close(); web.destroy(); super.onDestroy(); }
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c); respeak();
         web.getSettings().setTextZoom(Math.round(100 * c.fontScale));
@@ -315,8 +317,16 @@ public class MainActivity extends Activity implements Transfers.Listener {
             case "liveDemo": askNotes(); Status.demo(this); return null;
             case "liveOpen": runOnUiThread(new Runnable() { public void run() { Status.settings(MainActivity.this); } }); return null;
             case "watchNow": return new JSONObject().put("found", WatchJob.look(this) + Herald.sweep(this));
+            case "inside": { // a console in a container, through DSM itself
+                hush(); final Semaphore room = new Semaphore(8); ttyRoom = room;
+                inside = new Inside(need(), a.getString("name"), a.getInt("cols"), a.getInt("rows"), new Ssh.Out() {
+                    public void text(String t) throws InterruptedException { room.tryAcquire(5, TimeUnit.SECONDS); emit("tty", JSONObject.quote(t)); }
+                    public void closed(String why) { if (ttyRoom == room) emit("ttyEnd", JSONObject.quote(why)); }
+                });
+                return null;
+            }
             case "ssh": {
-                Ssh old = ssh; ssh = null; if (old != null) old.close();
+                hush();
                 Syno s = need(); if (s.relayed()) throw new IOException("QUICK ssh"); String id = store.currentId(); JSONObject o = store.find(id); final Semaphore room = new Semaphore(8); ttyRoom = room;
                 String known = a.isNull("trust") ? o.optString("sshKey", null) : a.getString("trust"), pw = a.isNull("pass") ? store.password(id) : a.getString("pass");
                 Own key = store.ownKey(id); if (pw == null && key == null) return new JSONObject().put("need", "pass");
@@ -331,10 +341,10 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 return new JSONObject();
             }
             case "sshProbe": { Syno s = need(); if (s.relayed()) throw new IOException("QUICK ssh"); final String kept = store.find(store.currentId()).optString("sshKey", ""); return Ssh.probe(Ssh.pick(s.hosts(), a.getInt("port"), kept), a.getInt("port")); }
-            case "ttyIn": { Ssh t = ssh; if (t != null) t.write(a.getString("s")); return null; }
+            case "ttyIn": { Ssh t = ssh; Inside i = inside; if (i != null) i.write(a.getString("s")); else if (t != null) t.write(a.getString("s")); return null; }
             case "ttyAck": { Semaphore r = ttyRoom; if (r != null) r.release(); return null; }
-            case "ttySize": { Ssh t = ssh; if (t != null) t.size(a.getInt("cols"), a.getInt("rows")); return null; }
-            case "sshEnd": { Ssh t = ssh; ssh = null; ttyRoom = null; if (t != null) t.close(); return null; }
+            case "ttySize": { Ssh t = ssh; Inside i = inside; if (i != null) i.size(a.getInt("cols"), a.getInt("rows")); else if (t != null) t.size(a.getInt("cols"), a.getInt("rows")); return null; }
+            case "sshEnd": { ttyRoom = null; hush(); return null; }
             case "home": { // a new home address: kept only if it answers as the same NAS
                 Syno s = need(); String id = store.currentId(), url = a.isNull("url") ? null : a.getString("url"), pin = a.isNull("pin") ? null : a.getString("pin"), old = store.find(id).optString("home", null), oldPin = store.find(id).optString("homePin", null);
                 s.home(url, pin);
@@ -506,6 +516,8 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 return null;
             }
             case "unmark": runOnUiThread(new Runnable() { public void run() { ActionMode m = mark; mark = null; if (m != null) m.finish(); } }); return null;
+            case "paste": { ClipData d = ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).getPrimaryClip(); CharSequence t = d == null || d.getItemCount() == 0 ? null : d.getItemAt(0).coerceToText(this); return t == null ? "" : t.length() > 100000 ? t.subSequence(0, 100000).toString() : t.toString(); }
+            case "kbd": { final boolean on = a.getBoolean("on"); runOnUiThread(new Runnable() { public void run() { android.view.inputmethod.InputMethodManager k = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE); if (on) { web.requestFocus(); k.showSoftInput(web, 0); } else k.hideSoftInputFromWindow(web.getWindowToken(), 0); } }); return null; }
             case "copy":
                 ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("link", a.getString("text")));
                 return null;

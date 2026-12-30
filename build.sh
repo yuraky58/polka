@@ -17,6 +17,6 @@ zipalign -f 4 out/a.apk out/b.apk
 # Signing: POLKA_KEY (a PKCS12 file) and POLKA_KEY_PASS. Without them a throwaway key is made in ~/.polka: such a build does not install over the official one.
 K="${POLKA_KEY:-$HOME/.polka/debug.p12}"; export POLKA_KEY_PASS="${POLKA_KEY_PASS:-android}"
 [ -f "$K" ] || { mkdir -p "$(dirname "$K")"; keytool -genkeypair -keystore "$K" -storetype PKCS12 -storepass:env POLKA_KEY_PASS -alias polka -keyalg RSA -keysize 3072 -validity 10950 -dname CN=Polka; }
-apksigner sign --ks "$K" --ks-pass env:POLKA_KEY_PASS --min-sdk-version 29 --out out/Polka-8.35.5.apk out/b.apk
-apksigner verify --min-sdk-version 29 -v out/Polka-8.35.5.apk | head -4
-ls -l out/Polka-8.35.5.apk
+apksigner sign --ks "$K" --ks-pass env:POLKA_KEY_PASS --min-sdk-version 29 --out out/Polka-8.36.apk out/b.apk
+apksigner verify --min-sdk-version 29 -v out/Polka-8.36.apk | head -4
+ls -l out/Polka-8.36.apk

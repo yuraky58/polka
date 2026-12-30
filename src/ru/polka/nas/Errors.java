@@ -16,6 +16,7 @@ final class Errors {
         String m = String.valueOf(e.getMessage());
         // A connection that was cut looks like a TLS fault on Android; it is worth another try, unlike a real one.
         if (e instanceof javax.net.ssl.SSLException) return m.toLowerCase(java.util.Locale.ROOT).matches("(?s).*(connection (closed|reset|abort)|closed by|i/o error|broken pipe|software caused|socket (is )?closed|remote host terminated|peer shut down).*") ? "net" : "tls";
+        if (m.startsWith("INSIDE ")) return "inside:" + m.substring(7).trim();
         if (m.startsWith("CAM ")) return "cam:" + m.substring(4).trim();
         if (m.startsWith("QB ")) return "qb:" + m.substring(3);
         if (m.startsWith("ARR ")) return "arr:" + m.substring(4); if (m.startsWith("IM ")) return "im:" + m.substring(3);
