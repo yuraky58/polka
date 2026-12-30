@@ -14,6 +14,12 @@ final class Arc {
 
     /** Work of ARC Control on the loader, in words. State: 1 goes on, 2 done, 3 failed, 0 nothing. */
     static int state(JSONObject s) { String a = s.optString("status"); return a.equals("running") ? 1 : a.matches(".*(fail|error).*") ? 3 : a.matches(".*(success|done|finished).*") ? 2 : 0; }
+    /** What to tell about new versions, by key; mark: the loader, its kind and the version of ARC Control on the NAS. Arc and Arx are only compared with their own. */
+    static Map<String, String> news(JSONObject mark, String loader, String control) {
+        Map<String, String> n = new LinkedHashMap<String, String>(); String kind = mark.optString("kind"), mine = mark.isNull("loader") ? "" : mark.optString("loader"), ctl = mark.isNull("control") ? "" : mark.optString("control");
+        if ((kind.equals("arc") || kind.equals("arx")) && loader.length() > 0 && mine.length() > 0 && cmp(mine, loader) < 0) n.put("arc:l" + loader, Say.t("Вышел загрузчик {0}{1}, у вас {2}", (kind.equals("arx") ? "Arx " : "Arc "), loader, mine));
+        if (ctl.length() > 0 && control.length() > 0 && cmp(ctl, control) < 0) n.put("arc:c" + control, Say.t("Вышел ARC Control {0}", control)); return n;
+    }
     static String job(JSONObject s, String kind) { String n = kind.equals("arc") ? "Arc" : kind.equals("arx") ? "Arx" : Say.t("загрузчика"), j = s.optString("job"); return (j.equals("rebuild") ? Say.t("Пересборка ") : Say.t("Обновление ")) + n; }
     static String step(JSONObject s) { String m = s.optString("message").trim(); return m.length() > 0 ? m : s.optString("step").trim().length() > 0 ? s.optString("step").trim() : Say.t("Идёт работа на NAS"); }
     /** Title and text for the end. */

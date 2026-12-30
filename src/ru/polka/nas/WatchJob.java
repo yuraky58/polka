@@ -39,7 +39,18 @@ public class WatchJob extends JobService {
     @Override public boolean onStopJob(JobParameters p) { return false; }
 
     /** Returns how many new troubles were announced. */
-    static synchronized int look(Context c) {
+    static int look(Context c) { return look(c, false); }
+    /** What could not be asked during the look a person has asked for. */
+    private static final Set<String> SILENT = new LinkedHashSet<String>(); private static boolean now_;
+    static synchronized JSONObject now(Context c) throws JSONException { SILENT.clear(); now_ = true; try { int n = look(c, true); return new JSONObject().put("found", n).put("silent", new JSONArray(SILENT)); } finally { now_ = false; } }
+    /** A new loader that a person has found on its page: into the list, once, so that the background does not say it again. */
+    static synchronized void told(Context c, String id, Map<String, String> news) {
+        SharedPreferences p = prefs(c); Set<String> was = p.getStringSet("seen:" + id, new HashSet<String>()), all = new HashSet<String>(was); List<String> fresh = new ArrayList<String>();
+        for (Map.Entry<String, String> e : news.entrySet()) if (all.add(e.getKey())) fresh.add(e.getValue());
+        if (fresh.isEmpty()) return; p.edit().putStringSet("seen:" + id, all).apply(); Said.add(Said.file(c.getFilesDir(), id), fresh, "nas", System.currentTimeMillis());
+    }
+    /** hand: a person waits for the answer, so nothing is put off till its hour. */
+    private static synchronized int look(Context c, boolean hand) {
         SharedPreferences p = prefs(c); Store store = new Store(c); JSONArray l = store.list(); int n = 0;
         for (int i = 0; i < l.length(); i++) {
             JSONObject o = l.optJSONObject(i); if (!o.has("pass")) continue; String id = o.optString("id"), name = o.optString("name").length() > 0 ? o.optString("name") : o.optString("model", "NAS");
@@ -54,7 +65,7 @@ public class WatchJob extends JobService {
                 if (p.getBoolean("on", false)) more(c, p, s, o, id, before, now);
                 p.edit().remove("miss:" + id).apply(); StatusWidget.draw(c);
             } catch (Exception e) {
-                String k = Errors.of(e); if (!(k.equals("timeout") || k.equals("refused") || k.equals("net") || k.equals("busy"))) continue;
+                String k = Errors.of(e); if (hand) SILENT.add(name); if (!(k.equals("timeout") || k.equals("refused") || k.equals("net") || k.equals("busy"))) continue;
                 // One miss may be the phone's own network, so silence counts from the second one in a row.
                 int miss = p.getInt("miss:" + id, 0) + 1; p.edit().putInt("miss:" + id, miss).apply(); StatusWidget.draw(c);
                 if (!p.getBoolean("gone", false) || miss < 2) continue;
@@ -80,13 +91,13 @@ public class WatchJob extends JobService {
             Guard.Look g = Guard.look(r.optJSONArray("items"), known, last, own); p.edit().putStringSet("log:ip:" + id, g.known).putString("log:last:" + id, g.last.length() > 0 ? g.last : "0").apply(); now.putAll(g.say);
         } catch (IOException e) { }
         if (p.getBoolean("docker", false)) keep("img:", before, now, p, "imgat:" + id, 6 * 3600000L, new Ask() { public void ask(Map<String, String> n, Syno s) throws Exception { if (!s.has("SYNO.Docker.Image")) return; JSONArray l = s.data("SYNO.Docker.Image", 1, "list", new JSONObject().put("limit", -1).put("offset", 0).put("show_dsm", false), false).optJSONArray("images"); for (int i = 0; l != null && i < l.length(); i++) { JSONObject x = l.optJSONObject(i); if (x.optBoolean("upgradable")) n.put("img:" + x.optString("repository") + ":" + x.optString("tags"), Say.t("Новый образ: {0}", x.optString("repository"))); } } }, s);
-        if (p.getBoolean("pkgs", true)) keep("pkg:", before, now, p, "pkgat:" + id, 12 * 3600000L, new Ask() { public void ask(Map<String, String> n, Syno s) throws Exception { JSONObject q = new JSONObject().put("blforcereload", false); JSONArray own = s.data("SYNO.Core.Package", 2, "list", new JSONObject(), false).optJSONArray("packages"), a = s.data("SYNO.Core.Package.Server", 2, "list", q.put("blloadothers", false), false).optJSONArray("packages"), b = null; try { b = s.data("SYNO.Core.Package.Server", 2, "list", q.put("blloadothers", true), false).optJSONArray("packages"); } catch (IOException e) { } for (Late.One l : Late.of(own, a, b)) n.put("pkg:" + l.id + ":" + l.to, Say.t("Обновление пакета {0}: {1}, у вас {2}", l.name, l.to, l.was)); } }, s);
+        if (p.getBoolean("pkgs", true)) keep("pkg:", before, now, p, "pkgat:" + id, 12 * 3600000L, new Ask() { public void ask(Map<String, String> n, Syno s) throws Exception { JSONObject q = new JSONObject().put("blforcereload", now_); JSONArray own = s.data("SYNO.Core.Package", 2, "list", new JSONObject(), false).optJSONArray("packages"), a = s.data("SYNO.Core.Package.Server", 2, "list", q.put("blloadothers", false), false).optJSONArray("packages"), b = null; try { b = s.data("SYNO.Core.Package.Server", 2, "list", q.put("blloadothers", true), false).optJSONArray("packages"); } catch (IOException e) { } for (Late.One l : Late.of(own, a, b)) n.put("pkg:" + l.id + ":" + l.to, Say.t("Обновление пакета {0}: {1}, у вас {2}", l.name, l.to, l.was)); } }, s);
         final JSONObject mark; try { mark = new JSONObject(p.getString("arc:" + id, "")); } catch (JSONException e) { return; } final String model = o.optString("model"); final Context x = c;
-        if (p.getBoolean("arc", true) && model.length() > 0) keep("arc:", before, now, p, "arcat:" + id, 12 * 3600000L, new Ask() { public void ask(Map<String, String> n, Syno s) throws Exception { String kind = mark.optString("kind"); boolean known = kind.equals("arc") || kind.equals("arx"); JSONObject l = Plus.look(x, model, known ? kind : "", false); String a = l.optString("loader"), b = l.optString("control"); if (known && a.length() > 0 && mark.optString("loader").length() > 0 && Arc.cmp(mark.optString("loader"), a) < 0) n.put("arc:l" + a, Say.t("Вышел загрузчик {0}{1}, у вас {2}", (kind.equals("arx") ? "Arx " : "Arc "), a, mark.optString("loader"))); if (mark.optString("control").length() > 0 && Arc.cmp(mark.optString("control"), b) < 0) n.put("arc:c" + b, Say.t("Вышел ARC Control {0}", b)); } }, s);
+        if (p.getBoolean("arc", true) && model.length() > 0) keep("arc:", before, now, p, "arcat:" + id, 6 * 3600000L, new Ask() { public void ask(Map<String, String> n, Syno s) throws Exception { String kind = mark.optString("kind"); boolean known = kind.equals("arc") || kind.equals("arx"); JSONObject l = Plus.look(x, model, known ? kind : "", true); n.putAll(Arc.news(mark, l.optString("loader"), l.optString("control"))); } }, s);
     }
     private interface Ask { void ask(Map<String, String> n, Syno s) throws Exception; }
     private static void keep(String pre, Set<String> before, Map<String, String> now, SharedPreferences p, String at, long every, Ask a, Syno s) {
-        long t = System.currentTimeMillis(); if (Math.abs(t - p.getLong(at, 0)) >= every) try { Map<String, String> n = new LinkedHashMap<String, String>(); a.ask(n, s); now.putAll(n); p.edit().putLong(at, t).apply(); return; } catch (Exception e) { }
+        long t = System.currentTimeMillis(); if (now_ || Math.abs(t - p.getLong(at, 0)) >= every) try { Map<String, String> n = new LinkedHashMap<String, String>(); a.ask(n, s); now.putAll(n); p.edit().putLong(at, t).apply(); return; } catch (Exception e) { if (now_) SILENT.add(pre.substring(0, 3)); }
         for (String b : before) if (b.startsWith(pre)) now.put(b, b);
     }
 }

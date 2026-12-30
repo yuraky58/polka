@@ -318,7 +318,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
             case "live": return Status.live(this);
             case "liveDemo": askNotes(); Status.demo(this); return null;
             case "liveOpen": runOnUiThread(new Runnable() { public void run() { Status.settings(MainActivity.this); } }); return null;
-            case "watchNow": return new JSONObject().put("found", WatchJob.look(this) + Herald.sweep(this));
+            case "watchNow": { JSONObject r = WatchJob.now(this); return r.put("found", r.getInt("found") + Herald.sweep(this)); }
             case "insideProbe": return Inside.probe(need());
             case "inside": { // a console in a container, through DSM itself
                 hush(); final Semaphore room = new Semaphore(8); ttyRoom = room;

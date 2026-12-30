@@ -16,7 +16,7 @@ final class Plus {
         String nas = store.currentId();
         if (m.equals("arc")) { JSONObject r = s.arc(a.getString("path"), a.isNull("body") ? null : a.getString("body")); if (a.getString("path").equals("getFanCurves.cgi")) { StatusWidget.prefs(c).edit().remove("nofan:" + nas).apply(); StatusWidget.fans(c, nas, Face.fans(r)); } else if (a.getString("path").equals("loaderUpdate.cgi?action=status")) Loader.seen(c, nas, s, r); return r; }
         if (m.equals("arcLook")) return look(c, a.getString("model"), a.optString("kind"), a.optBoolean("force"));
-        if (m.equals("arcMark")) { SharedPreferences p = WatchJob.prefs(c); if (a.isNull("loader") && a.isNull("control")) p.edit().remove("arc:" + nas).apply(); else p.edit().putString("arc:" + nas, a.toString()).apply(); return null; }
+        if (m.equals("arcMark")) { SharedPreferences p = WatchJob.prefs(c); if (a.isNull("loader") && a.isNull("control")) p.edit().remove("arc:" + nas).apply(); else { p.edit().putString("arc:" + nas, a.toString()).apply(); WatchJob.told(c, nas, Arc.news(a, a.optString("newLoader"), a.optString("newControl"))); } return null; }
         if (m.equals("arcSave")) { Transfers.T t = new Transfers.T(); t.kind = "down"; t.api = s; t.name = a.getString("name"); t.cgi = a.getString("path"); t.path = "ARC Control"; t.size = -1; Transfers.add(c, t); return null; }
         if (m.equals("cams")) return new JSONObject().put("list", s.has(Cams.CAM) ? Cams.list(s) : new JSONArray()).put("mute", new JSONArray(Motion.mute(c, nas))).put("blind", WatchJob.prefs(c).getBoolean("camno:" + nas, false));
         if (m.equals("camCan")) return Cams.can(s, a.getInt("id"));

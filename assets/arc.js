@@ -12,7 +12,7 @@ const ARCMIN = 72806; // ARC Control from 5.1.x asks for DSM 7.2.2 in its INFO
 const arcVer = () => mem.get('arcver:' + S.cur, null);
 /* Arc and Arx number their versions apart: Arx 2.x is as new as Arc 5.x. Without knowing which one it is, versions are not compared at all. */
 const arcKind = () => mem.get('arckind:' + S.cur, ''), KNAME = { arc: 'Arc', arx: 'Arx', rr: 'RR' }, KOLD = { arc: 5, arx: 2 };
-const arcMark = (loader, control, kind) => { if (loader) { mem.set('arcver:' + S.cur, loader); mem.set('arckind:' + S.cur, kind || ''); } native('arcMark', { loader: loader || arcVer(), control: control || null, kind: (loader ? kind : arcKind()) || '' }).catch(() => {}); };
+const arcMark = (loader, control, kind, look) => { if (loader) { mem.set('arcver:' + S.cur, loader); mem.set('arckind:' + S.cur, kind || ''); } native('arcMark', { loader: loader || arcVer(), control: control || null, kind: (loader ? kind : arcKind()) || '', newLoader: look && look.loader || '', newControl: look && look.control || '' }).catch(() => {}); };
 
 async function arcLoad(force) {
   const me = S.cur, y = N.for === me && N.sys || await syno('Core.System', 3, 'info'), pk = (await syno('Core.Package', 2, 'list', { additional: ['status'] })).packages, p = pk.find(x => x.id === 'arc-control'), d = { model: y.model, fw: fwOf(y.firmware_ver), fwText: y.firmware_ver, pkg: p ? { ver: p.version, on: !p.additional || !p.additional.status || p.additional.status === 'running' } : null, loader: arcVer(), kind: arcKind() };
@@ -20,7 +20,7 @@ async function arcLoad(force) {
   const [st, up, tr] = await Promise.all([p ? arcGet('getSysStatic.cgi').catch(e => ({ fail: e })) : null, syno('Core.Upgrade.Server', 1, 'check').catch(() => null), p ? null : arcQuiet()]);
   d.tr = tr || { has: [] }; if (d.tr.v) d.loader = d.tr.v; if (d.tr.v || !d.kind && d.tr.kind) d.kind = d.tr.kind; if (st && st.fail) d.ctlFail = st.fail; else if (st) { mem.set('nofan:' + me, 0); const l = (st.result && st.result.loaderInfo || [])[0] || {}; if (l.lversion) { d.loader = l.lversion; d.kind = kindOf(l.llabel); } d.cpu = (st.result && st.result.cpuInfo || [])[0]; }
   d.label = KNAME[d.kind] || ''; d.look = await native('arcLook', { model: d.model, kind: d.kind === 'arc' || d.kind === 'arx' ? d.kind : '', force: !!force }).catch(e => ({ fail: e }));
-  if (S.cur === me && (d.loader || d.pkg)) arcMark(d.loader, d.pkg && d.pkg.ver, d.kind); const u = up && (up.update || up); d.next = u && u.available ? fwOf(u.version) || { ver: String(u.version || ''), build: 0 } : null; return d;
+  if (S.cur === me && (d.loader || d.pkg)) arcMark(d.loader, d.pkg && d.pkg.ver, d.kind, d.look); const u = up && (up.update || up); d.next = u && u.available ? fwOf(u.version) || { ver: String(u.version || ''), build: 0 } : null; return d;
 }
 /* What to say about the DSM on this NAS and the one DSM offers. */
 function arcDsm(d) { const b = arcBuilds(d.look.builds), at = d.fw && b.findIndex(x => x.build === d.fw.build), top = b[0]; return { b, known: at >= 0, at, top, next: d.next && d.next.build ? b.some(x => x.build === d.next.build) : null }; }
