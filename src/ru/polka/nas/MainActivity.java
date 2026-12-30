@@ -317,6 +317,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
             case "liveDemo": askNotes(); Status.demo(this); return null;
             case "liveOpen": runOnUiThread(new Runnable() { public void run() { Status.settings(MainActivity.this); } }); return null;
             case "watchNow": return new JSONObject().put("found", WatchJob.look(this) + Herald.sweep(this));
+            case "insideProbe": return Inside.probe(need());
             case "inside": { // a console in a container, through DSM itself
                 hush(); final Semaphore room = new Semaphore(8); ttyRoom = room;
                 inside = new Inside(need(), a.getString("name"), a.getInt("cols"), a.getInt("rows"), new Ssh.Out() {

@@ -59,7 +59,7 @@ public class Syno {
                     String fp = fingerprint(c[0]);
                     if (fp.equals(Syno.this.pin) || fp.equals(homePin)) return;
                     try { sys.checkServerTrusted(c, a); }
-                    catch (CertificateException e) { seenFp = fp; throw e; }
+                    catch (CertificateException e) { seenFp = fp; bad.set("trust " + issued(c[0])); throw e; }
                 }
                 public X509Certificate[] getAcceptedIssuers() { return sys.getAcceptedIssuers(); }
             };
@@ -73,7 +73,7 @@ public class Syno {
                 try {
                     X509Certificate c = (X509Certificate) s.getPeerCertificates()[0]; String fp = fingerprint(c);
                     if (fp.equals(Syno.this.pin) || fp.equals(homePin) || issuedFor(c, host)) { homeFp = fp; return true; }
-                    seenFp = fp;
+                    seenFp = fp; bad.set("name " + issued(c));
                 } catch (Exception e) { }
                 return false;
             }
@@ -85,13 +85,16 @@ public class Syno {
                     String fp = fingerprint((X509Certificate) s.getPeerCertificates()[0]);
                     if (fp.equals(Syno.this.pin)) return true;
                     if (def.verify(host, s)) return true;
-                    seenFp = fp;
+                    seenFp = fp; bad.set("name " + issued((X509Certificate) s.getPeerCertificates()[0]));
                 } catch (Exception e) { return false; }
                 return false;
             }
         };
     }
 
+    /** What this very thread did not like about a certificate: "trust" or "name", and for whom it was issued. */
+    private final ThreadLocal<String> bad = new ThreadLocal<String>();
+    private static String issued(X509Certificate c) { try { Collection<List<?>> l = c.getSubjectAlternativeNames(); if (l != null) for (List<?> n : l) if (Integer.valueOf(2).equals(n.get(0))) return String.valueOf(n.get(1)); } catch (Exception e) { } return "?"; }
     static boolean issuedFor(X509Certificate c, String host) throws CertificateException {
         if (c.getSubjectAlternativeNames() == null || host.matches("[0-9.:]+")) return false;
         for (List<?> n : c.getSubjectAlternativeNames()) if (Integer.valueOf(2).equals(n.get(0))) {
@@ -279,11 +282,17 @@ public class Syno {
     private void end(Object[] x) { try { Map<String, String> p = new LinkedHashMap<String, String>(); p.put("api", "SYNO.API.Auth"); p.put("version", "1"); p.put("method", "logout"); p.put("session", "SurveillanceStation"); p.put("_sid", (String) x[0]); post((String) x[2], cgi("SYNO.API.Auth"), "SYNO.API.Auth", body(p)); } catch (Exception e) { /* it dies on its own */ } }
     Line line(boolean safe, boolean own) throws IOException {
         String at, sid; if (own) { Object[] x = side(); sid = (String) x[0]; at = (String) x[2]; } else { at = way(); sid = have(at); if (sid == null) { at = way(); sid = have(at); } } if (sid == null) throw new ApiError(150, "SYNO.API.Auth"); String token = own ? null : token(at); URL u = new URL(at); boolean tls = u.getProtocol().equals("https"); if (safe && !tls) throw new IOException("CAM away"); if (!sid.matches("[A-Za-z0-9._~-]+") || token != null && !token.matches("[A-Za-z0-9._~-]+")) throw new IOException("CAM side"); /* they go into a heading that is written by hand */ int port = u.getPort() > 0 ? u.getPort() : u.getDefaultPort();
-        Socket s = new Socket(); boolean ok = false; try { s.connect(new InetSocketAddress(u.getHost(), port), at.equals(home) ? 3000 : 6000); s.setSoTimeout(12000);
-            if (tls) { SSLSocket t = (SSLSocket) ssl.createSocket(s, u.getHost(), port, true); s = t; try { t.startHandshake(); if (!(at.equals(home) || homeHost(at) ? homeVerifier : verifier).verify(u.getHost(), t.getSession())) throw new SSLPeerUnverifiedException("host"); } catch (IOException e) { throw map(e); } }
+        Socket s = reach(u.getHost(), port, at.equals(home) ? 3000 : 6000); boolean ok = false; try { s.setSoTimeout(12000);
+            if (tls) { SSLSocket t = (SSLSocket) ssl.createSocket(s, u.getHost(), port, true); s = t; named(t, u.getHost()); bad.remove(); // what another connection has seen is no fault of this one
+                try { t.startHandshake(); if (!(at.equals(home) || homeHost(at) ? homeVerifier : verifier).verify(u.getHost(), t.getSession())) throw new SSLPeerUnverifiedException("host"); } catch (IOException e) { String who = bad.get(); bad.remove(); if (who != null) { seenFp = null; throw new IOException("OTHERCERT " + u.getHost() + " " + who); } throw e; } }
             Line l = new Line(); l.s = s; l.host = u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : ""); l.secrets = "Cookie: " + (relay && at.equals(quick) ? "type=tunnel; " : "") + "id=" + sid + "\r\n" + (token != null ? "X-SYNO-TOKEN: " + token + "\r\n" : ""); l.tls = tls; l.query = own ? "&_sid=" + sid : token != null ? "&SynoToken=" + token : ""; ok = true; return l;
         } finally { if (!ok) try { s.close(); } catch (IOException e) { } }
     }
+
+    /** Begins TLS as HttpsURLConnection does: with the name of the site and the word that HTTP/1.1 follows. What stands in front of a NAS may choose by either. */
+    static void named(SSLSocket t, String host) { try { SSLParameters q = t.getSSLParameters(); SSLParameters.class.getMethod("setApplicationProtocols", String[].class).invoke(q, (Object) new String[] { "http/1.1" }); t.setSSLParameters(q); } catch (Exception e) { /* older than Android 10 */ } if (host.indexOf('.') < 0 || host.matches("[0-9.]+") || host.indexOf(':') >= 0) return; try { SSLParameters p = t.getSSLParameters(); SSLParameters.class.getMethod("setServerNames", List.class).invoke(p, Collections.singletonList(Class.forName("javax.net.ssl.SNIHostName").getConstructor(String.class).newInstance(host))); t.setSSLParameters(p); } catch (Exception e) { /* a name that is not allowed there */ } }
+    /** Every address of the name in turn, as a browser does. */
+    private static Socket reach(String host, int port, int wait) throws IOException { IOException last = null; for (InetAddress a : InetAddress.getAllByName(host)) { Socket s = new Socket(); try { s.connect(new InetSocketAddress(a, port), wait); return s; } catch (IOException e) { last = e; try { s.close(); } catch (IOException x) { } } } throw last == null ? new UnknownHostException(host) : last; }
 
     /** Short requests under way. When the phone changes networks, the ones left on the old network would wait for a minute. */
     private final Set<HttpURLConnection> busy = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<HttpURLConnection, Boolean>()));

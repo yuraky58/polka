@@ -34,6 +34,10 @@ final class Inside implements Closeable {
             if (closing) why = ""; else cut = why.equals("net"); if (over) LEFT.remove(key); close(); out.closed(why);
         } }.start();
     }
+    /** For the report: does DSM open its door for consoles at all. Nothing is started. */
+    static String probe(Syno s) {
+        try { new Talk(s.line(false)).close(); return ""; } catch (Exception e) { String m = String.valueOf(e.getMessage()); return m.startsWith("OTHERCERT ") ? "cert " + m.split(" ")[2] : m.startsWith("INSIDE ") ? m.substring(7) : e.getClass().getSimpleName() + ": " + m.replaceAll("[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+|[0-9a-f:]{8,}", "*").replaceAll("\\s+", " "); }
+    }
     void write(String s) throws IOException { term.say("data", s); }
     void size(int cols, int rows) throws IOException { term.say("resize", rows, cols); }
     /** A session that has not ended is ended, or its shell would go on in the container. */

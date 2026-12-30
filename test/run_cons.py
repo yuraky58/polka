@@ -16,7 +16,7 @@ def go(pg,ck,W,T,B,D,back,ev,shot,errs):
     ev("ttyEnd","net"); W(100); ck("прервалось" in note(),"a broken line is told"); E("heal&&heal(true)"); ck(until(pg,lambda:len(of("inside"))==2,6000) and h1()=="radarr" and not of("ssh"),"and it comes back into the same container, not to the NAS"); W(300)
     E("void openTerminal()"); W(700); ck(h1()=="Терминал" and len(of("ssh"))==1 and pg.locator(".tmenu").is_visible() and "env" not in quick().split("\n"),"who asks for the terminal of the NAS gets it, never the container"); ck(of("sshEnd"),"the console was closed first"); E("void contShell('sonarr')"); W(700); ck(h1()=="sonarr" and of("inside")[-1][1]["name"]=="sonarr","and the other way round"); typ("exit"); ev("ttyEnd",""); W(100); ck("Сеанс завершён" in note(),"exit"); E("T.close()"); W(200)
     E("void contShell('scratch')"); W(700); ev("tty","exec failed\r\n"); ev("ttyEnd",""); W(100); ck("ни bash, ни sh" in note(),"an image without a shell is named"); E("T.close()"); W(200)
-    for code,w in (("inside:ws400","обратный прокси"),("inside:enter","права на Container Manager"),("inside:attach","Повторите"),("inside:ws302","ws302"),("timeout","DSM не открыл")):
+    for code,w in (("inside:ws400","обратный прокси"),("inside:enter","права на Container Manager"),("inside:attach","Повторите"),("inside:ws302","ws302"),("timeout","DSM не открыл"),("othercert:nas.example name router.local","router.local")):
         IN["bad"]=code; E("void contShell('web')"); W(500); ck(w in note() and pg.locator(".tnote .btn").all_inner_texts()==["Через SSH","Повторить"],code+": "+note().split("\n")[0]); 
         if code.endswith("ws400"): S("cn2")
         E("T.close()"); W(150)

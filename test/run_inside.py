@@ -67,7 +67,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(s):
         if not s.path.startswith("/docker/ws"): return s.api(s.path)
         if B["code"]: return s.out(b"no",B["code"])
-        h=s.headers; B["seen"].add("origin ok" if h["Origin"]=="http://"+h["Host"] else "origin %s"%h["Origin"]); B["seen"].add("cookie ok" if "id=SID123" in (h["Cookie"] or "") else "cookie bad")
+        h=s.headers; B["seen"].add("origin ok" if h["Origin"] in("http://"+h["Host"],"https://"+h["Host"]) else "origin %s"%h["Origin"]); B["seen"].add("cookie ok" if "id=SID123" in (h["Cookie"] or "") else "cookie bad")
         s.wfile.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n"%base64.b64encode(hashlib.sha1((h["Sec-WebSocket-Key"]+"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()).encode())
         c=C(); c.s=s.connection; c.lock=threading.Lock(); c.role=c.name=""; B["socks"].append(c); f=s.rfile; s.close_connection=True
         try:
@@ -91,10 +91,27 @@ class Ctl(H):
         elif p=="/open": r=str(len(B["ex"]))
         elif p=="/drop": [c.s.shutdown(2) for c in list(B["socks"])]
         elif p in("/mute","/loud"): B["mute"]=p=="/mute"
+        elif p in("/deaf","/hears"): B["deaf"]=p=="/deaf"
         elif p.startswith("/code"): B["code"]=int(p[5:])
         s.out(r.encode())
 for port,h in ((5991,H),(5992,Ctl)):
     v=http.server.ThreadingHTTPServer(("127.0.0.1",port),h); v.daemon_threads=True; threading.Thread(target=v.serve_forever,daemon=True).start()
+# two sites behind one port: without the name of the site the certificate of the wrong one is shown
+import ssl; W="/tmp/insni"; os.makedirs(W,exist_ok=True); FP={}
+for n in("nas.test","other.test"):
+    subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-nodes","-days","2","-keyout",f"{W}/{n}.key","-out",f"{W}/{n}.crt","-subj","/CN="+n,"-addext","subjectAltName=DNS:"+n],check=True,capture_output=True); FP[n]=":".join("%02X"%b for b in hashlib.sha256(ssl.PEM_cert_to_DER_cert(open(f"{W}/{n}.crt").read())).digest())
+CTX={}; NAMES=[]
+for n in FP: CTX[n]=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); CTX[n].load_cert_chain(f"{W}/{n}.crt",f"{W}/{n}.key")
+def sni(so,name,c): B["seen"].add("named" if name=="nas.test" else "unnamed"); so.context=CTX.get(name if not B.get("deaf") else "",CTX["other.test"])
+CTX["other.test"].sni_callback=sni; CTX["other.test"].num_tickets=0; CTX["nas.test"].num_tickets=0 # a session that is taken up again shows no certificate at all
+class T(http.server.ThreadingHTTPServer):
+    daemon_threads=True
+    def finish_request(s,r,a):
+        try: r=CTX["other.test"].wrap_socket(r,server_side=True)
+        except (OSError,ssl.SSLError): return
+        s.RequestHandlerClass(r,a,s)
+    def handle_error(s,*a): pass
+threading.Thread(target=T(("127.0.0.1",5993),H).serve_forever,daemon=True).start(); open(W+"/hosts","w").write("127.0.0.1 nas.test\n127.0.0.1 localhost\n")
 j="/usr/share/java/json-android.jar:lib/jsch.jar"; S="src/ru/polka/nas/"
-x=subprocess.run(f"rm -rf /tmp/tin; mkdir /tmp/tin; javac -nowarn -encoding UTF-8 -cp {j} -d /tmp/tin "+" ".join(S+k+".java" for k in "Inside Ssh Own Curve Cams Seeker Wire Rtsp Syno Immich Near Quick Throttle Errors Say".split())+f" test/ru/polka/nas/InsideTest.java && JAVA_TOOL_OPTIONS= timeout 90 java -Dstdout.encoding=UTF-8 -Dhttp.nonProxyHosts='127.0.0.1|localhost' -cp /tmp/tin:{j} ru.polka.nas.InsideTest http://127.0.0.1:5991 http://127.0.0.1:5992",shell=True,capture_output=True,text=True)
+x=subprocess.run(f"rm -rf /tmp/tin; mkdir /tmp/tin; javac -nowarn -encoding UTF-8 -cp {j} -d /tmp/tin "+" ".join(S+k+".java" for k in "Inside Ssh Own Curve Cams Seeker Wire Rtsp Syno Immich Near Quick Throttle Errors Say".split())+f" test/ru/polka/nas/InsideTest.java && JAVA_TOOL_OPTIONS= timeout 90 java -Dstdout.encoding=UTF-8 -Djdk.net.hosts.file=/tmp/insni/hosts -Dhttp.nonProxyHosts='127.0.0.1|localhost|nas.test' -cp /tmp/tin:{j} ru.polka.nas.InsideTest http://127.0.0.1:5991 http://127.0.0.1:5992 https://nas.test:5993 {FP['nas.test']}",shell=True,capture_output=True,text=True)
 print("" if x.returncode==0 else "FAIL the run did not reach its end: %s"%x.returncode); print(x.stdout,"\n".join(l for l in x.stderr.splitlines() if "Picked" not in l and "Note" not in l))
