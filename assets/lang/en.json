@@ -1964,6 +1964,7 @@
 "Консоль DSM не открылась ({0}).": "The console of DSM did not open ({0}).",
 "Консоль контейнера": "Container console",
 "Консоль контейнеров": "Console of containers",
+"Консоль не пропустил роутер Keenetic: он подменяет имя адреса или не передаёт WebSocket. В командной строке роутера выполните: ip http proxy {0} preserve-host, затем system configuration save.": "The Keenetic router did not let the console through: it replaces the name of the address or does not pass WebSocket on. In the command line of the router run: ip http proxy {0} preserve-host, then system configuration save.",
 "Консоль сразу закрылась. Похоже, в этом образе нет ни bash, ни sh.": "The console closed at once. This image seems to have neither bash nor sh.",
 "Контакт": "Contact",
 "Контакты": "Contacts",

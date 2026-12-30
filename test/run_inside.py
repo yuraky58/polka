@@ -61,11 +61,13 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_POST(s):
         q=s.rfile.read(int(s.headers.get("Content-Length",0))).decode(); s.api(q)
     def api(s,q):
-        if "SYNO.API.Info" in q: return s.out(dict(success=True,data={"SYNO.API.Auth":dict(path="entry.cgi",minVersion=1,maxVersion=7)}))
+        if "SYNO.API.Info" in q: return s.out(dict(success=True,data={"SYNO.API.Auth":dict(path="entry.cgi",minVersion=1,maxVersion=7),"SYNO.DSM.Network":dict(path="entry.cgi",minVersion=1,maxVersion=1)}))
         if "login" in q: return s.out(dict(success=True,data=dict(sid="SID123",synotoken="TOK",did="d")))
+        if "DSM.Network" in q: return s.out(dict(success=True,data=dict(interfaces=[dict(id="eth0",ip=[dict(address="192.168.7.7")]),dict(id="lo",ip=[dict(address="127.0.0.1")])])))
         s.out(dict(success=True,data={}))
     def do_GET(s):
         if not s.path.startswith("/docker/ws"): return s.api(s.path)
+        if B.get("inner") and s.headers["Origin"]!=B["inner"]: B["tries"]=B.get("tries",0)+1; return s.out(b"<h1>Bad Request</h1>",400)
         if B["code"]: return s.out(b"<html><head><title>x</title></head><body><h1>Bad  Request</h1>\r\nat nas.example.org:443<hr>nginx</body></html>",B["code"])
         h=s.headers; B["seen"].add("origin ok" if h["Origin"] in("http://"+h["Host"],"https://"+h["Host"]) else "origin %s"%h["Origin"]); B["seen"].add("cookie ok" if "id=SID123" in (h["Cookie"] or "") else "cookie bad")
         s.wfile.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n"%base64.b64encode(hashlib.sha1((h["Sec-WebSocket-Key"]+"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()).encode())
@@ -91,6 +93,8 @@ class Ctl(H):
         elif p=="/open": r=str(len(B["ex"]))
         elif p=="/drop": [c.s.shutdown(2) for c in list(B["socks"])]
         elif p in("/mute","/loud"): B["mute"]=p=="/mute"
+        elif p.startswith("/inner"): B["inner"]=p[6:]; B["tries"]=0
+        elif p=="/tries": r=str(B.get("tries",0)); B["tries"]=0
         elif p in("/deaf","/hears"): B["deaf"]=p=="/deaf"
         elif p.startswith("/code"): B["code"]=int(p[5:])
         s.out(r.encode())

@@ -21,10 +21,10 @@ final class Inside implements Closeable {
     Inside(Syno s, String name, int cols, int rows, final Ssh.Out out) throws IOException {
         if (!name.matches("[A-Za-z0-9][A-Za-z0-9_.-]*")) throw new IllegalArgumentException("name"); key = System.identityHashCode(s) + " " + name; boolean ok = false;
         try {
-            watch = new Talk(s.line(false)); watch.enter(name, "monitor"); Set<String> had = ids(watch.await("list")); String old = LEFT.remove(key); if (old != null && had.contains(old)) watch.say("delete", old);
+            watch = door(s); watch.enter(name, "monitor"); Set<String> had = ids(watch.await("list")); String old = LEFT.remove(key); if (old != null && had.contains(old)) watch.say("delete", old);
             watch.say("create", SHELL); if (!yes(watch.await("create"), 1)) throw new IOException("INSIDE create");
             long end = System.currentTimeMillis() + PATIENCE; while (id == null) { Set<String> now = ids(watch.await("list")); now.removeAll(had); for (Iterator<String> i = now.iterator(); i.hasNext();) if (!i.next().matches("[0-9a-f]{64}")) i.remove(); if (now.size() > 1) throw new IOException("INSIDE many"); if (now.size() == 1) id = now.iterator().next(); else if (System.currentTimeMillis() > end) throw new IOException("INSIDE create"); }
-            LEFT.put(key, id); term = new Talk(s.line(false)); term.enter(name, "terminal"); term.say("attach", id, false); if (term.await("attach").optInt(1) != 1503) throw new IOException("INSIDE attach"); term.say("resize", rows, cols); watch.calm(); term.calm(); ok = true;
+            LEFT.put(key, id); term = door(s); term.enter(name, "terminal"); term.say("attach", id, false); if (term.await("attach").optInt(1) != 1503) throw new IOException("INSIDE attach"); term.say("resize", rows, cols); watch.calm(); term.calm(); ok = true;
         } finally { if (!ok) close(); }
         beat.schedule(new TimerTask() { public void run() { try { watch.send(9, new byte[0]); term.send(9, new byte[0]); if (term.dead()) term.close(); } catch (Throwable e) { term.close(); } } }, BEAT, BEAT);
         new Thread("inside list") { public void run() { try { for (;;) watch.next(); } catch (Exception e) { } } }.start(); // nobody waits for it, but it has to be read
@@ -34,9 +34,23 @@ final class Inside implements Closeable {
             if (closing) why = ""; else cut = why.equals("net"); if (over) LEFT.remove(key); close(); out.closed(why);
         } }.start();
     }
+    /** What DSM takes for its own address behind a router that hides the outer name from it, by that name. "" is the outer name itself. */
+    private static final Map<String, String> AS = Collections.synchronizedMap(new HashMap<String, String>());
+    /** DSM lets a console in only when the address of the page is the one it is asked by. A proxy in a router (KeenDNS, for one) may ask it by the inner address, so after a refusal that one is named too. It is the same NAS over the same checked connection. */
+    private static Talk door(Syno s) throws IOException {
+        Syno.Line l = s.line(false); String host = l.host, had = AS.get(host); IOException first; try { return new Talk(l, had == null ? "" : had); } catch (IOException e) { if (!String.valueOf(e.getMessage()).startsWith("INSIDE ws400")) throw e; first = e; }
+        Set<String> all = new LinkedHashSet<String>(); if (had != null) all.add(""); for (String h : inner(s)) { all.add("http://" + h + ":5000"); all.add("http://" + h); all.add("https://" + h + ":5001"); } int n = 0;
+        for (String o : all) { if (o.equals(had) || ++n > 7) continue; try { Talk t = new Talk(s.line(false), o); AS.put(host, o); return t; } catch (IOException e) { if (!String.valueOf(e.getMessage()).startsWith("INSIDE ws400")) throw e; } } throw first;
+    }
+    /** Addresses of the NAS at home: the one that is set in Polka and those that DSM tells. */
+    private static Set<String> inner(Syno s) {
+        Set<String> r = new LinkedHashSet<String>(); try { if (s.homeAt() != null) r.add(new URL(s.homeAt()).getHost()); } catch (MalformedURLException e) { }
+        try { JSONArray l = s.call("SYNO.DSM.Network", 1, "list", new HashMap<String, String>()).optJSONArray("interfaces"); for (int i = 0; l != null && i < l.length(); i++) { JSONArray a = l.getJSONObject(i).optJSONArray("ip"); for (int k = 0; a != null && k < a.length(); k++) { Object x = a.get(k); String ip = x instanceof JSONObject ? ((JSONObject) x).optString("address") : String.valueOf(x); if (ip.matches("(192\\.168|10\\.\\d{1,3}|172\\.(1[6-9]|2\\d|3[01]))(\\.\\d{1,3}){2}")) r.add(ip); } } } catch (Exception e) { /* not told */ }
+        return r;
+    }
     /** For the report: does DSM open its door for consoles at all. Nothing is started. */
     static String probe(Syno s) {
-        try { new Talk(s.line(false)).close(); return ""; } catch (Exception e) { String m = String.valueOf(e.getMessage()); return m.startsWith("OTHERCERT ") ? "cert " + m.split(" ")[2] : m.startsWith("INSIDE ") ? m.substring(7) : e.getClass().getSimpleName() + ": " + clean(m); }
+        try { door(s).close(); return ""; } catch (Exception e) { String m = String.valueOf(e.getMessage()); return m.startsWith("OTHERCERT ") ? "cert " + m.split(" ")[2] : m.startsWith("INSIDE ") ? m.substring(7) : e.getClass().getSimpleName() + ": " + clean(m); }
     }
     private static String clean(String m) { m = m.replaceAll("[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+(:\\d+)?|[0-9a-fA-F:]{8,}", "*").replaceAll("[\\p{Cntrl}\\s]+", " ").trim(); return m.length() > 90 ? m.substring(0, 90) : m; }
     void write(String s) throws IOException { term.say("data", s); }
@@ -51,11 +65,12 @@ final class Inside implements Closeable {
     /** One WebSocket with messages of text. */
     private static final class Talk implements Closeable {
         private final Socket s; private final InputStream in; private final OutputStream out; private final SecureRandom dice = new SecureRandom(); private volatile long heard = System.currentTimeMillis(); private volatile boolean echo;
-        Talk(Syno.Line l) throws IOException {
+        /** origin: the address of the page as DSM should see it, "" for the one that is in use. */
+        Talk(Syno.Line l, String origin) throws IOException {
             s = l.s; in = new BufferedInputStream(s.getInputStream(), 65536); out = s.getOutputStream(); boolean ok = false;
             try { s.setSoTimeout(PATIENCE); byte[] k = new byte[16]; dice.nextBytes(k); String key = Wire.b64(k);
                 String at = l.host.replaceFirst(l.tls ? ":443$" : ":80$", ""); // as a browser writes it: DSM compares the two
-                put(("GET /docker/ws HTTP/1.1\r\nHost: " + at + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nOrigin: " + (l.tls ? "https://" : "http://") + at + "\r\nSec-WebSocket-Key: " + key + "\r\nSec-WebSocket-Version: 13\r\n" + l.secrets + "\r\n").getBytes("US-ASCII"));
+                put(("GET /docker/ws HTTP/1.1\r\nHost: " + at + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nOrigin: " + (origin.length() > 0 ? origin : (l.tls ? "https://" : "http://") + at) + "\r\nSec-WebSocket-Key: " + key + "\r\nSec-WebSocket-Version: 13\r\n" + l.secrets + "\r\n").getBytes("US-ASCII"));
                 String first = line(), a = null, x; for (int i = 0; (x = line()).length() > 0; i++) { if (i > 100) throw new IOException("INSIDE ws0"); if (x.toLowerCase(Locale.ROOT).startsWith("sec-websocket-accept:")) a = x.substring(21).trim(); }
                 String[] p = first.split(" "); if (p.length < 2 || !p[0].startsWith("HTTP/1.") || !p[1].matches("\\d{3}")) throw new IOException("INSIDE ws0"); if (!p[1].equals("101")) throw new IOException(("INSIDE ws" + p[1] + " " + words()).trim());
                 if (!Wire.b64(MessageDigest.getInstance("SHA-1").digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").getBytes("US-ASCII"))).equals(a)) throw new IOException("INSIDE ws0"); ok = true;
