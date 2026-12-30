@@ -1,7 +1,11 @@
 // Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* DSM settings. Forms show only what this NAS returned, so a parameter that its DSM lacks is never offered or sent. */
-const dset = (api, method, data, secret, version = 99) => native('set', { api: 'SYNO.' + api, version, method, data: data || {}, secret: !!secret });
+/* The newest version of a section may lack a command that an older one has: QuickConnect is read by the second version, while the third knows nothing of it. DSM answers 103 or 104 then and does nothing, so the older ones are tried. What is read by one version is written by the same. */
+const DVER = new Map();
+async function dset(api, method, data, secret, version = 99) { const ask = v => native('set', { api: 'SYNO.' + api, version: v, method, data: data || {}, secret: !!secret }), me = S.cur, k = m => me + ' ' + api + ' ' + m, odd = e => e === 'dsm:103' || e === 'dsm:104'; if (version !== 99) return ask(version);
+  const first = DVER.get(k(method)) || DVER.get(k('get')) || 99; let no; try { return await ask(first); } catch (e) { if (!odd(e)) throw e; no = e; }
+  let max = 0; try { max = num((await native('has', { api: 'SYNO.' + api, want: 99 })).max); } catch (e) { } for (const v of [99, ...Array.from({ length: Math.min(9, Math.max(0, max - 1)) }, (_, i) => max - 1 - i)]) { if (v === first || S.cur !== me) continue; try { const r = await ask(v); DVER.set(k(method), v); return r; } catch (e) { if (!odd(e)) { DVER.set(k(method), v); throw e; } } } throw no; }
 const adminErr = e => e && e.say ? e.say : e === 'dsm:105' ? _t('Этой учётной записи не хватает прав: нужен администратор DSM.') : e === 'dsm:102' ? _t('На этом NAS такого раздела нет.') : /^dsm:(103|104|101|114|120)$/.test(e) ? _t`NAS не понял запрос: в этой версии DSM раздел устроен иначе. Откройте его в «Открыть DSM». Код ${String(e).slice(4)}.` : err(e);
 
 /* What is typed and not saved is never dropped without a question. A page has such text while its bar with «Сохранить» is shown; one without that bar sets its own dirty(). calm: the bar holds no work of a person. */

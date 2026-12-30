@@ -26,7 +26,12 @@ def handle(page,m,a):
     if api=="Core.AppPortal.ReverseProxy":
         if me=="list": return dict(entries=cp(Z["px"]))
         if me=="update": Z["px"]=[d["entry"] if x["UUID"]==d["entry"]["UUID"] else x for x in Z["px"]]; return {}
-    if api=="Core.QuickConnect" and me=="get": return dict(enabled=Z["qc"],server_alias="mynas")
+    if m=="has" and "QuickConnect" in str(a.get("api")): return dict(yes=True,max=3)
+    if api=="Core.QuickConnect" and me in("get","set"):
+        Z.setdefault("qv",[]).append((me,a["version"]))
+        if a["version"]!=2: raise Exception("dsm:103")
+        if me=="set": Z["qc"]=d["enabled"]; return {}
+        return dict(enabled=Z["qc"],server_alias="mynas")
     if api=="Core.QuickConnect.Upnp":
         if me=="get": return dict(enabled=Z["upnp"])
         Z["upnp"]=d["enabled"]; return {}
@@ -56,6 +61,8 @@ def go(pg,ck,W,T,B,D,back,ev,shot,errs):
     # QuickConnect opens ports
     E("void gform('Core.QuickConnect')"); ck(u(lambda:"Открывать порты самому" in t()),"QuickConnect with its ports"); shot("rt2"); pg.locator(".spage").last.locator("label",has_text="Открывать порты самому").locator("input").click(); W(100); pg.locator(".spage").last.locator(".savebar .go").click(); W(250); go_().click(); ck(u(lambda:"Сохранено и проверено" in toast()) and Z["upnp"] is False,"off, the service stays"); W(300); back()
     ck(not any(x[0]=="Core.QuickConnect" for x in L),"the service itself is not written")
+    # the newest version does not know how to read it: an older one is asked, and written by
+    ck(Z["qv"][:3]==[("get",99),("get",2),("get",2)] and all(v==2 for _,v in Z["qv"][1:]),"an older version is found once and kept: %s"%Z["qv"][:5]); E("void gform('Core.QuickConnect')"); u(lambda:"QuickConnect ID" in t()); pg.locator(".spage").last.locator("label",has_text="QuickConnect").locator("input[type=checkbox]").first.click(); W(100); pg.locator(".spage").last.locator(".savebar .go").click(); W(250); go_().click(); ck(u(lambda:"Сохранено и проверено" in toast()) and Z["qc"] is False,"the service off"); W(300); back(); Z["upnp"]=True; ck(E("GSRC.upnp().then(u=>u.enabled)") is False,"and the check knows that its ports are closed then"); Z["qc"]=True; ck(E("GSRC.upnp().then(u=>u.enabled)") is True,"on: they count"); ck(E("dset('Core.QuickConnect','nothing').then(()=>'ok',e=>e)") in("dsm:103","dsm:102"),"a command that no version has is still an error"); L[:]=[x for x in L if x[0]!="Core.QuickConnect"]
     # the check leads to the pages, not to DSM
     dsm=E("GCHK.filter(c=>['smart','upnp','ports'].includes(c[0])).map(c=>{const x=c[4]({smart:{enabled:false},upnp:{enabled:true},ports:[{enable:true,ds_port:'8096',router_port:'8096'}]});return x&&x.go===fullDsm}).join()"); ck(dsm=="false,false,false","fixed in Polka: "+dsm)
     # access profiles
