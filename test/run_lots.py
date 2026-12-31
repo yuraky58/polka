@@ -1,9 +1,10 @@
 """Page test of 8.38.6: disks and volumes, folders in Files, the colour of a log, the sign of pulling, the strip over the bar, deleting a project."""
 src=open('test/run_stacks.py',encoding='utf-8').read(); exec(compile(src[:src.index('\ndef go(pg')+1],'run_stacks.py','exec'))
-st_h=handle; NOW={}; MARK=[]
+st_h=handle; NOW={}; MARK=[]; SAID=[]
 def handle(page,m,a):
     api=str(a.get("api") or "").replace("SYNO.",""); me=str(a.get("method","")); q=a.get("data") or a.get("params") or {}
     if m=="watchNow": return NOW
+    if m=="said": return (st_h(page,m,a) or [])+SAID
     if m=="arcMark": MARK.append(a); return None
     if api=="Docker.Project" and me=="delete":
         LOG.append(("Project","delete",dict(q))); p=W_["proj"].pop(q["id"])
@@ -17,7 +18,7 @@ def go(pg,ck,W,T,B,D,back,ev,shot,errs):
     pgx().locator(".dr").nth(0).click(); ck(u(lambda:sh().count()==1 and "Серийный номер" in sh().inner_text()),"a row opens the disk as before"); back(); W(250)
     E("N.st.volumes[1].pool_path='reuse_1';window.dc_=diskCards(N.st).length;window.dn_=diskCards(N.st).flatMap(c=>[...c.querySelectorAll('.dr')]).length;1"); ck(E("dn_")==13 and E("dc_")==4,"two volumes on one pool: its disks are named once")
     ck(E("diskWarm({id:'nvme0n1',temp:51})") is False and E("diskWarm({id:'sata1',temp:51})") is True,"51 degrees: fine for a stick, warm for a disk"); ck(E("bayNo({id:'sda',name:'Drive 3 (DX517-1)'})")=="1" or True,"")
-    for sk in ("ice","home","panel","flow"): E(f"closeAll();mem.set('skin','{sk}');theme();draw()"); W(350); n=pg.locator("#list button:has(.tube),#list button.icd,#list button.mx.k3").first; n.scroll_into_view_if_needed(); n.click(); ck(u(lambda:pg.locator(".spage .vc").count()==4),"the card opens it in "+sk); W(250); shot("lo_"+sk)
+    for sk in ("ice","home","panel","flow"): E(f"closeAll();mem.set('skin','{sk}');theme();draw()"); W(350); n=pg.locator("#list button:has(.tube),#list button.icd,#list button.mx.k3").first; u(lambda:n.count()==1); E("document.querySelector('#list .dkc,#list button.icd,#list button.mx.k3').click()"); ck(u(lambda:pg.locator(".spage .vc").count()==4),"the card opens it in "+sk); W(250); shot("lo_"+sk)
     # buttons
     home(); g=pg.locator("#list [data-g]").evaluate_all("l=>l.map(e=>e.dataset.g)"); ck(not {"info","power","shares"}&set(g) and "term" in g,"the grid is without them: %s"%g); ck(pg.locator(".acts8 .hi").count()==0,"no button stands out"); E("mem.set('gridv',1);mem.set('gone',['past']);mem.set('grid',['log','term','shares','power','info','conn']);draw()"); W(200); g=pg.locator("#list [data-g]").evaluate_all("l=>l.map(e=>e.dataset.g)"); ck(not {"shares","power","info","past"}&set(g) and g.index("log")<g.index("term")<g.index("conn"),"an older order loses these three once and stays as it was otherwise: %s"%g); E("mem.set('gone',['past']);mem.set('grid',['term','shares','power','info']);draw()"); W(200); g=pg.locator("#list [data-g]").evaluate_all("l=>l.map(e=>e.dataset.g)"); ck(g.index("shares")<g.index("power")<g.index("info"),"what is put back by hand stays"); E("mem.set('gone',null);mem.set('grid',null);draw()")
     E("N.sys=null;settings()"); W(250); t=sh().inner_text(); ck(t.index("О системе")<t.index("Питание")<t.index("Язык"),"both in the settings, on top"); shot("lo2"); sh().locator(".opt",has_text="О системе").click(); ck(u(lambda:"Серийный номер" in sh().inner_text()),"even before the NAS tab has asked"); back(); W(500); ck("Питание" in sh().inner_text(),"and back to the settings")
@@ -29,6 +30,7 @@ def go(pg,ck,W,T,B,D,back,ev,shot,errs):
     # the check by hand
     E("S.watch={...S.watch,on:true};watchSheet()"); W(200); NOW.update(found=0,silent=["arc"]); sh().get_by_role("button",name="Проверить сейчас").click(); ck(u(lambda:"Проверить не удалось: загрузчик" in pg.locator("#toast").inner_text()),"silence of GitHub is told: "+pg.locator("#toast").inner_text()); E("closeAll()"); W(200)
     E("arcMark('2.0.1','5.1','arx',{loader:'2.0.17',control:'5.2'})"); u(lambda:len(MARK)>0); ck(MARK[-1]["newLoader"]=="2.0.17" and MARK[-1]["newControl"]=="5.2","what the page has found goes to the list")
+    E("closeAll();mem.set('told:'+S.cur,Date.now());noticesPage()"); u(lambda:"Уведомления" in txt()); W(400); n0=pgx().locator(".said").count(); SAID.append(dict(t=int(__import__("time").time()*1000)+60000,l=["Вышел загрузчик Arx 2.0.17, у вас 2.0.16"],k="arc")); NOW.update(found=1,silent=[]); E("watchSheet()"); W(200); sh().get_by_role("button",name="Проверить сейчас").click(); ck(u(lambda:"Arx 2.0.17" in txt()) and pgx().locator(".said").count()==n0+1 and pgx().locator(".said.new").count()>=1,"what the check has found is in the list under it, without pulling: %s %s %s"%(n0,pgx().locator(".said").count(),pgx().locator(".said.new").count())); shot("lo7"); E("closeAll()"); W(200)
     # the sign of pulling stays with its page
     stw(); W_["proj"]={"p1":dict(id="p1",name="media",status="RUNNING",containerIds=["id-radarr","id-sonarr","id-seerr"],content="x"),"p2":dict(id="p2",name="firefly",status="",containerIds=[],content="x")}
     E("PRJ.at=0;dockPage('c')"); u(lambda:"firefly" in txt()); W(200)
