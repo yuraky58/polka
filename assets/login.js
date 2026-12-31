@@ -27,20 +27,20 @@ const LG = { found: null, busy: false, seq: 0 };
 const upNote = () => S.up && h('div', { className: 'warn' }, _t`Войдите, и мы продолжим загрузку: ${files(S.up.items.length)}.`);
 
 function drawPick(add) {
-  S.signed = false; miniDraw(); shown = ''; const p0 = S.list.find(p => p.id === S.cur), inside = add && p0 && p0.signed, mine = add ? [] : S.list, host = h('div'), my = ++LG.seq, here = () => my === LG.seq && host.isConnected;
+  S.signed = false; miniDraw(); shown = ''; const p0 = S.list.find(p => p.id === S.cur), inside = add && p0 && p0.signed, mine = add ? [] : S.list, host = h('div'), my = ++LG.seq, pic = !(add ? [] : S.list).length && nasPic(4, ''), here = () => my === LG.seq && host.isConnected;
   loginBack = inside ? () => { LG.seq++; setState(); draw(); } : null;
   const form = st => drawLogin('', { user: '', pass: '', otp: null, keep: true, add, ...st });
   const row = (name, sub, pic, fn) => h('button', { type: 'button', className: 'lrow', on: { click: fn } }, pic, h('span', { className: 'txt' }, h('span', { className: 'nm' }, name), h('span', { className: 'mt' }, sub)), ic('next'));
   const own = mine.map(p => { const pic = nasPic(2, 'wait'); alive(p.url).then(async v => v === false && p.home ? alive(p.home) : v).then(v => { pic.dataset.st = v == null ? '' : v ? 'ok' : 'off'; });
     return row(p.name || p.model || hostOf(p.url), (p.user ? p.user + ', ' : '') + human(bareUrl(p.url)), pic, async () => { if (p.signed) { setState(await native('switch', { id: p.id })); return enter(); } if (p.id !== S.cur) setState(await native('switch', { id: p.id })); form({ url: p.url, user: p.user, name: p.name || p.model, add: false }); }); });
   const known = new Set(S.list.flatMap(p => [hostOf(p.url), p.home && hostOf(p.home)]).filter(Boolean));
-  const show = () => { const l = (LG.found || []).filter(u => !known.has(hostOf(u)));
+  const show = () => { const l = (LG.found || []).filter(u => !known.has(hostOf(u))); if (pic) pic.dataset.st = LG.busy ? 'wait' : l.length ? 'ok' : '';
     host.replaceChildren(...[own.length && h('div', { className: 'lcard' }, own), l.length && [own.length ? h('h2', null, _t('Ещё в этой сети')) : null, h('div', { className: 'lcard' }, l.map(u => row(hostOf(u), u.startsWith('https') ? _t('Соединение зашифровано') : _t('Без шифрования'), nasPic(2, 'ok'), () => form({ url: u }))))],
       LG.busy ? h('p', { className: 'lsay', role: 'status' }, h('i', { className: 'spin' }), _t('Ищем NAS в этой сети')) : LG.found && !l.length && h('p', { className: 'lsay' }, own.length || add ? _t('Других NAS в этой сети не видно.') : _t('В этой сети NAS не нашёлся. Проверьте Wi-Fi или впишите адрес.')),
       !LG.busy && h('button', { type: 'button', className: 'btn lfind', on: { click: look } }, LG.found ? _t('Искать ещё раз') : _t('Найти NAS в этой сети'))].flat().filter(Boolean)); };
   const look = async () => { if (LG.busy) return; LG.busy = true; if (here()) show(); let l = []; try { l = await native('scan'); } catch (e) {} LG.busy = false; LG.found = l; if (LG.show) LG.show(); };
   LG.show = () => { if (here()) show(); };
-  $('#app').replaceChildren(h('div', { className: 'login pick' }, h('div', { className: 'lhead' }, inside && ib('back', _t('Назад'), loginBack), langBtn(), !own.length && !add && nasPic(4, ''), h('h1', null, add ? _t('Добавить NAS') : own.length ? _t('Выберите NAS') : 'Polka'), !own.length && !add && h('p', null, _t('Файлы, фото и сам NAS в одном приложении'))),
+  $('#app').replaceChildren(h('div', { className: 'login pick' }, h('div', { className: 'lhead' }, inside && ib('back', _t('Назад'), loginBack), langBtn(), pic, h('h1', null, add ? _t('Добавить NAS') : own.length ? _t('Выберите NAS') : 'Polka'), !own.length && h('p', null, add ? _t('Выберите найденный в этой сети или впишите адрес') : _t('Файлы, фото и сам NAS в одном приложении'))),
     h('div', { className: 'lbody' }, upNote(), host), h('div', { className: 'lfoot' }, h('button', { type: 'button', className: 'btn wide', on: { click: () => form({ url: '' }) } }, _t('Ввести адрес или QuickConnect')))));
   show(); if (!own.length) look();
 }
