@@ -22,7 +22,7 @@ final class Ssh {
     private static final String[] KEYS = { "ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521", "rsa-sha2-512,rsa-sha2-256", "ssh-ed25519", "ssh-rsa" }; // the last one signs with SHA-1: only for a server that has nothing else
     static { JSch.setConfig("xdh", Curve.X.class.getName()); JSch.setConfig("ssh-ed25519", Curve.Ed.class.getName()); }
     /** A NAS has several keys, and the one accepted earlier may be of another kind than the one offered first: ask for the others before calling it changed. */
-    private static Session link(String host, int port, String user, String pass, Own key, String known) throws IOException {
+    static Session link(String host, int port, String user, String pass, Own key, String known) throws IOException {
         KeyError odd = null; IOException bad = null; String all = KEYS[0] + "," + KEYS[1] + "," + KEYS[2];
         for (int i = -1; i < KEYS.length; i++) try { return link(host, port, user, pass, key, known, i < 0 ? all : KEYS[i]); } catch (KeyError e) { if (odd == null) odd = e; if (known == null) break; } catch (IOException e) { String m = String.valueOf(e.getMessage()); if (i < 0 && m.startsWith("SSHALG server_host_key ")) { bad = e; i = KEYS.length - 2; } else if (m.startsWith("SSHBAD")) { if (bad == null) bad = e; } else if (odd == null && bad == null || !m.startsWith("SSHALG")) throw e; } // a kind of key this phone cannot check: another kind may do
         if (odd != null) throw odd; throw bad;

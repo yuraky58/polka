@@ -24,6 +24,7 @@ final class Errors {
         if (m.startsWith("QUICK ")) return "quick:" + m.substring(6);
         if (m.matches("HTTP 50[0234]")) return "busy";
         if (m.startsWith("SSHALG ")) return "sshalg:" + m.substring(7); if (m.equals("SSHDROP")) return "sshdrop"; if (m.startsWith("SSHBAD ")) return "sshbad:" + m.substring(7);
+        if (m.startsWith("ANYKEY ")) return "anykey:" + m.substring(7); if (m.startsWith("ANYCHANGED ")) return "anychanged:" + m.substring(11); if (m.equals("ANYSFTP")) return "anysftp"; // ANY
         if (m.startsWith("REDIRECT")) return "redirect:" + m.substring(8).trim();
         if (m.equals("NOT_DSM") || m.startsWith("HTTP ")) return "notdsm";
         if (m.equals("lock") || m.equals("nolock")) return m;
