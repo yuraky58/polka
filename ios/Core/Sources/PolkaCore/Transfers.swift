@@ -6,7 +6,7 @@ public final class Transfers: @unchecked Sendable {
     public final class Item: @unchecked Sendable {
         public fileprivate(set) var id = 0; public let kind: String, name: String, path: String, nas: String, dir: Bool, space: String?, unit: String, key: String
         public fileprivate(set) var size: Int64, done: Int64 = 0, state = "wait", error = "", result: URL?
-        fileprivate var work: URL?, mark: String?, task: Task<Void, Never>?, held = false, off = false
+        fileprivate var work: URL?, mark: String?, task: Task<Void, Never>?, held = false, off = false, turn = 0
         /// kind: down (kept in the downloads), open or share (a copy for a while)
         public init(kind: String, nas: String, spec o: Obj) {
             self.kind = kind; self.nas = nas; name = o.str("name"); path = o.str("path"); dir = o.bool("dir"); space = o.text("space"); unit = o.str("unit"); key = o.str("key"); size = o.bool("dir") ? -1 : o.long("size") ?? -1
@@ -35,7 +35,7 @@ public final class Transfers: @unchecked Sendable {
     public func clear() { lock.withLock { list.removeAll { t in if t.busy || t.state == "hold" { return false }; if t.state == "err" { waste(t) }; return true } }; tell(true) }
     /// The person has left this NAS: what is under way stops, what was fetched to look at goes away.
     public func forget(_ nas: String) async {
-        let l: [Task<Void, Never>] = lock.withLock { list.filter { $0.nas == nas }.compactMap { t in if t.busy || t.state == "hold" { t.off = true; if t.state != "run" { t.state = "cancel" } }; t.task?.cancel(); return t.task } }
+        let l: [Task<Void, Never>] = lock.withLock { list.filter { $0.nas == nas }.compactMap { t in let runs = t.state == "run"; if t.busy || t.state == "hold" { t.off = true; if t.state != "run" { t.state = "cancel" } }; t.task?.cancel(); return runs ? t.task : nil } }
         for t in l { await t.value }
         lock.withLock { for t in list where t.nas == nas { waste(t) }; list.removeAll { $0.nas == nas } }; try? FileManager.default.removeItem(at: lend.appendingPathComponent(nas)); tell(true)
     }
@@ -43,11 +43,11 @@ public final class Transfers: @unchecked Sendable {
     private func tell(_ at: Bool) { let go: Bool = lock.withLock { if !at, now() - said < 250 { return false }; said = now(); return true }; if go { changed() } }
 
     private func start(_ t: Item) {
-        t.state = "wait"; t.error = ""; t.held = false; t.off = false; let before = t.task
+        t.state = "wait"; t.error = ""; t.held = false; t.off = false; t.turn += 1; let before = t.task, mine = t.turn
         t.task = Task.detached { [self] in
             await before?.value
             await gate.pass {
-                guard lock.withLock({ if t.state != "wait" { return false }; t.state = "run"; return true }) else { return }
+                guard lock.withLock({ if t.state != "wait" || t.turn != mine { return false }; t.state = "run"; return true }) else { return }
                 tell(true); var end = "ok", why = ""
                 do { try await patient(t) } catch { end = t.off ? "cancel" : t.held ? "hold" : "err"; if end == "err" { why = Errors.of(error) } }
                 lock.withLock { t.state = end; t.error = why; if end == "ok", t.size > 0 { t.done = t.size }; if end == "cancel" { waste(t) } }

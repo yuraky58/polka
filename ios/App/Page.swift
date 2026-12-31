@@ -87,7 +87,9 @@ final class Page: UIViewController {
         let home = Home.it, store = home.store
         switch m {
         case "boot":
-            var o = try state(); insets = nowInsets(); let none = [Any]()
+            for _ in 0..<100 where !UIApplication.shared.isProtectedDataAvailable { try await nap(200) } // started before the phone was unlocked
+            // a page without an answer stays empty; what is saved is not harmed, for writing fails in the same way
+            var o = (try? state()) ?? ["list": [Any](), "current": ""]; insets = nowInsets(); let none = [Any]()
             o.merge(["dark": dark, "tab": "", "insets": insets, "transfers": home.transfers.json, "limit": ["pieces": NSNull(), "kb": 0, "away": true] as Obj, "players": none, "app": app, "news": news, "music": NSNull(), "hinge": false, "scanned": none, "incoming": none,
                 // what is still to come, in the shape the page expects
                 "backup": ["on": false, "nas": "", "wifi": true, "charge": false, "src": "camera", "dirs": none, "last": 0, "sent": 0, "had": 0, "bin": 0, "failed": 0, "error": "", "allowed": false, "always": false, "team": false, "where": "ds", "dest": "", "lay": "", "exempt": true, "running": false, "done": 0, "total": 0, "name": ""] as Obj,
@@ -109,7 +111,7 @@ final class Page: UIViewController {
         case "logout", "remove":
             let id = try a.need("id"), s = try store.forget(id); if m == "remove" { try store.remove(id) } // the password goes first, whatever comes of the rest
             look.close(id); await home.transfers.forget(id); await s?.logout(); s?.close(); home.wipe(id); return try state()
-        case "ping": let s = try need(); old = s.underWay; guard await s.alive() else { return false }; if a.bool("down") { old.forEach { $0.drop() }; home.transfers.revive() }; return true
+        case "ping": let s = try need(), old = s.underWay; guard await s.alive() else { return false }; if a.bool("down") { old.forEach { $0.drop() }; home.transfers.revive() }; return true
 
         // DSM
         case "api":

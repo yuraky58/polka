@@ -72,7 +72,7 @@ public final class Net: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     public typealias Judge = (String, Bool, SecTrust, String) -> Bool
     public var judge: Judge = { _, _, t, _ in SecTrustEvaluateWithError(t, nil) }
     #endif
-    private var session: URLSession!; private let lock = NSLock(); private var live: [Int: Answer] = [:]
+    private var session: URLSession!; private let lock = NSLock(); private var live: [Int: Answer] = [:], closed = false
     @Guarded private var lastBad: (host: String, fp: String, at: Int64)?
 
     public override init() {
@@ -85,7 +85,7 @@ public final class Net: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         let q = OperationQueue(); q.maxConcurrentOperationCount = 1
         session = URLSession(configuration: c, delegate: self, delegateQueue: q)
     }
-    public func close() { session.finishTasksAndInvalidate() }
+    public func close() { lock.withLock { closed = true }; session.finishTasksAndInvalidate() }
     /// Requests left on a network that is gone would wait for a minute.
     public func dropAll() { lock.lock(); let l = Array(live.values); lock.unlock(); l.forEach { $0.drop() } }
 
@@ -108,9 +108,12 @@ public final class Net: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         guard let u = URL(string: a.url) else { throw URLError(.badURL) }
         var r = URLRequest(url: u); r.httpMethod = a.method; r.timeoutInterval = a.wait; r.httpShouldHandleCookies = false
         for (k, v) in a.headers { r.setValue(v, forHTTPHeaderField: k) }
-        let ans = Answer(); ans.sent = a.sent; ans.home = a.home; let t: URLSessionTask
-        if let f = a.file { t = session.uploadTask(with: r, fromFile: f) } else if let b = a.body { t = session.uploadTask(with: r, from: b) } else { t = session.dataTask(with: r) }
-        ans.task = t; lock.withLock { live[t.taskIdentifier] = ans }
+        let ans = Answer(); ans.sent = a.sent; ans.home = a.home
+        let t: URLSessionTask = try lock.withLock {
+            if closed { throw Halt() } // the person has left this NAS meanwhile; a task made now would end the app
+            let t: URLSessionTask = if let f = a.file { session.uploadTask(with: r, fromFile: f) } else if let b = a.body { session.uploadTask(with: r, from: b) } else { session.dataTask(with: r) }
+            ans.task = t; live[t.taskIdentifier] = ans; return t
+        }
         do {
             return try await withTaskCancellationHandler {
                 try await withCheckedThrowingContinuation { c in ans.begin(c); t.resume() }

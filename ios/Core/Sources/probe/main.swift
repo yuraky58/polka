@@ -55,9 +55,18 @@ let zip = try await run("down", ["name": "Дача", "path": dir + "/Дача", 
 let brk = try await run("down", ["name": "brk.bin", "path": "/backup/brk.bin", "size": 3_072_000]), whole = (try? brk.result.map { try Data(contentsOf: $0) }) ?? nil; ck(whole?.count == 3_072_000 && whole == Data((0..<12000).flatMap { _ in 0...UInt8.max }), "a line broken in the middle: the rest is fetched: \(brk.state) \(brk.error) \(whole?.count ?? 0)")
 ck(tr.json.int("active") == 0 && tr.json.int("total") == 5, "the list of transfers")
 
+// three at once: two run, the third waits
+let q = (0..<3).map { _ in Transfers.Item(kind: "open", nas: id, spec: ["name": "slow.bin", "path": "/backup/slow.bin", "size": 1_000_000]) }; q.forEach { tr.add($0) }; try await nap(500)
+let third = q.first { $0.state == "wait" }; ck(third != nil && q.filter { $0.state == "run" }.count == 2, "two at a time"); if let t = third { tr.pause(t.id); ck(t.state == "hold", "a waiting one is held"); tr.resume(t.id); for _ in 0..<150 { if ["ok", "err"].contains(t.state) { break }; try await nap(100) }; ck(t.state == "ok", "and goes on afterwards: \(t.state) \(t.error)") }
+let far = (0..<2).map { _ in Transfers.Item(kind: "open", nas: id, spec: ["name": "slow.bin", "path": "/backup/slow.bin", "size": 1_000_000]) }, near = Transfers.Item(kind: "open", nas: two, spec: ["name": "a.txt", "path": dir + "/заметки.txt"])
+far.forEach { tr.add($0) }; try await nap(300); tr.add(near); try await nap(100); let t0 = now(); await tr.forget(two); ck(now() - t0 < 700, "leaving one NAS does not wait for the downloads of another: \(now() - t0) ms"); tr.cancel(-1)
+
 // another server that sends the client elsewhere
 if CommandLine.arguments.count > 2 { let r = await fault { try await Store(Box()).login(url: CommandLine.arguments[2], user: "anna", pass: pass, otp: "", keep: true, pin: nil) }; ck(r.hasPrefix("redirect:"), "a redirect is not followed: \(r)") }
 ck(await fault { try await Syno(base: "http://127.0.0.1:1", user: "", pass: "").greet() } == "refused", "nobody there"); 
+
+// one that was closed while somebody still used it
+do { let c = Syno(base: at, user: "anna", pass: pass); try await c.greet(); c.close(); ck(await fault { try await c.greet() } == "net", "a closed session answers with a fault") }
 
 // leaving
 await tr.forget(id); let gone = try st.forget(id); await gone?.logout(); ck(!FileManager.default.fileExists(atPath: lent.result!.path) && one.result.map { FileManager.default.fileExists(atPath: $0.path) } == true, "what was fetched to look at is gone, downloads stay")

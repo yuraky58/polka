@@ -45,19 +45,36 @@ final class Film: NSObject, AVAssetResourceLoaderDelegate {
         super.init(); asset.resourceLoader.setDelegate(self, queue: .main)
     }
     deinit { going.values.forEach { $0.cancel() } }
-    func watch(_ i: AVPlayerItem) { eye = i.observe(\.status) { [weak self] i, _ in if i.status == .failed { DispatchQueue.main.async { self?.failed() } } } }
+    private weak var item: AVPlayerItem?
+    /// Seconds that are loaded beyond what is being shown.
+    private var ahead: Double {
+        guard let i = item else { return 0 }; let t = i.currentTime()
+        return i.loadedTimeRanges.map(\.timeRangeValue).first { $0.containsTime(t) }.map { ($0.end - t).seconds } ?? 0
+    }
+    func watch(_ i: AVPlayerItem) { item = i; eye = i.observe(\.status) { [weak self] i, _ in if i.status == .failed { DispatchQueue.main.async { self?.failed() } } } }
 
     func resourceLoader(_ l: AVAssetResourceLoader, shouldWaitForLoadingOfRequestedResource r: AVAssetResourceLoadingRequest) -> Bool {
         let nas = nas, api = api, ver = ver, ask = ask, type = type, k = ObjectIdentifier(r)
         going[k] = Task { @MainActor [weak self] in
             do {
                 let d = r.dataRequest, from = d?.requestedOffset ?? 0, to = d.map { $0.requestsAllDataToEndOfResource ? "" : String(from + Int64($0.requestedLength) - 1) } ?? "1"
-                let a = try await nas.open(api, ver, "download", ask, range: "bytes=\(from)-\(to)"); defer { a.drop() }
+                var a = try await nas.open(api, ver, "download", ask, range: "bytes=\(from)-\(to)"); defer { a.drop() }
                 let all = a.status == 206 ? (a.header("Content-Range")?.split(separator: "/").last).flatMap { Int64($0) } : a.length
                 guard a.status == 206 || from == 0 else { throw Fault("range") } // a NAS that knows no pieces: only from the beginning
                 if let i = r.contentInformationRequest { i.contentType = type; i.contentLength = all ?? 0; i.isByteRangeAccessSupported = a.status == 206 }
                 var left = d.map { $0.requestsAllDataToEndOfResource ? Int64.max : Int64($0.requestedLength) } ?? 0
-                while left > 0, !Task.isCancelled, let b = try await a.next() { let c = Int64(b.count) > left ? b.prefix(Int(left)) : b; left -= Int64(c.count); d?.respond(with: c) }
+                var at = from, tries = 0; let cut = a.status == 206
+                while left > 0, !Task.isCancelled {
+                    // a long film must not gather in the memory: what is far ahead waits
+                    while let me = self, me.ahead > 90, !Task.isCancelled { try await nap(500) }
+                    do {
+                        guard let b = try await a.next() else { break }
+                        let c = Int64(b.count) > left ? b.prefix(Int(left)) : b; left -= Int64(c.count); at += Int64(c.count); tries = 0; d?.respond(with: c)
+                    } catch { // the NAS hangs up on one that waits for long, the network may fail for a moment
+                        a.drop(); tries += 1; guard cut, tries < 6, !Task.isCancelled else { throw error }; if tries > 1 { try await nap(1000 * tries) }
+                        do { let n = try await nas.open(api, ver, "download", ask, range: "bytes=\(at)-\(to)"); guard n.status == 206 else { n.drop(); throw Fault("range") }; a = n } catch let e as URLError { if tries > 4 { throw e } }
+                    }
+                }
                 if !Task.isCancelled { r.finishLoading() }
             } catch { if !Task.isCancelled { r.finishLoading(with: error) } }
             self?.going[k] = nil
