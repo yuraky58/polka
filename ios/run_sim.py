@@ -105,16 +105,20 @@ def room(k, must=(), web=False):
     E("closeAll();tab('nas');1"); return r
 def poses():
     """Half open, both ways. simctl cannot bend the phone, so the window gets the size of the large screen and the app is told where the fold is."""
-    ck(act("room").get("fold") or act("room")["view"][0] < 600, "iOS tells where the fold is, when the large screen is on")
     for k, w, h, f, must in (("open", 867, 669, "0,455,496,0", ("wide", "fold")), ("bent", 867, 669, "0,455,496,1", ("wide", "fold")), ("tall", 669, 951, "1,455,496,0", ("wide",)), ("laptop", 669, 951, "1,455,496,1", ("wide",))):
         act("size", "%d,%d" % (w, h)); act("fold", f); until(lambda: E("innerWidth") == w, 10); room("duo" + k, must, True)
     act("fold"); act("size")
 def rooms(kind):
     act("turn", "up"); until(lambda: E("innerWidth<innerHeight"), 10); time.sleep(1); room(kind + "up")
-    if kind == "duo": act("turn", "side"); until(lambda: E("innerWidth>innerHeight"), 10); room(kind + "side"); act("turn", "up"); poses()
-    else: # an app cannot turn an iPad by itself, so its window gets the sizes
+    if kind == "duo": act("turn", "side"); until(lambda: E("innerWidth>innerHeight"), 10); room(kind + "side"); act("turn", "up"); r = act("room"); ck(r.get("fold") or r["view"][0] < 600, "iOS tells where the fold is, when the large screen is on")
+    else:
+        d = sim("list", "devices", "booted", "-j").stdout; d = re.search(r'"udid" : "([^"]+)"', d).group(1); r = run("xcrun", "devicectl", "device", "orientation", "set", "--device", d, "landscapeLeft"); print("INFO turned", r.returncode, r.stderr.strip()[-300:])
+        if until(lambda: E("innerWidth>innerHeight"), 15): room(kind + "turned", ("wide", "desk"))
+        run("xcrun", "devicectl", "device", "orientation", "set", "--device", d, "portrait"); until(lambda: E("innerWidth<innerHeight"), 15)
+        # an app cannot turn an iPad by itself, so its window gets the sizes
         for k, w, h, must in (("side", 1210, 834, ("wide", "desk")), ("half", 417, 1210, ()), ("third", 605, 834, ("wide",))): act("size", "%d,%d" % (w, h)); until(lambda: E("innerWidth") == w, 10); room(kind + k, must, True)
         act("size")
+    poses()
     ck(not E("errs"), "no errors in the page: %s" % E("errs"))
 def main():
     from PIL import Image; D = "/\u0414\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b"; b = io.BytesIO(); Image.radial_gradient("L").resize((3000, 2000)).convert("RGB").save(b, "JPEG", quality=80); M.DATA[D + "/IMG_2041.jpg"] = b.getvalue()

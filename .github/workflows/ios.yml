@@ -13,8 +13,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { os: macos-15, on: iphone }
+          - { os: macos-26, on: iphone }
+          - { os: xcode-27, on: iphone }
           - { os: xcode-27, on: duo }
-          - { os: xcode-27, on: ipad }
+          - { os: macos-26, on: ipad }
     name: ${{ matrix.on }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
@@ -42,16 +45,3 @@ jobs:
           xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" -b | tail -1; xcrun simctl list devices booted | grep Booted
       - name: The app
         run: SHOW=${{ matrix.on != 'iphone' && '1' || '' }} ROOMS=${{ matrix.on != 'iphone' && matrix.on || '' }} python3 ios/run_sim.py /tmp/dd/Build/Products/Debug-iphonesimulator/Polka.app
-  fold:
-    runs-on: xcode-27
-    timeout-minutes: 5
-    env: { DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer }
-    steps:
-      - shell: bash {0}
-        run: |
-          xcrun devicectl device --help 2>&1 | sed -n '/SUBCOMMANDS/,$p' | head -60
-          for a in simulate orientation pose hinge settings hardware; do echo "== $a"; xcrun devicectl device $a --help 2>&1 | sed -n '/OVERVIEW/,/OUTPUT/p;/SUBCOMMANDS/,$p' | head -30; done
-          H=/Applications/Xcode_27.1.app/Contents/Applications/DeviceHub.app; plutil -p $H/Contents/Info.plist | grep -i "url\|script" | head; ls $H/Contents/Resources | grep -i "sdef" 
-          strings -a $H/Contents/MacOS/DeviceHub | grep -i "hinge\|posture\|unfold\|fully.*open\|folded" | head -30
-          for l in $(otool -L $H/Contents/MacOS/DeviceHub | grep -o "^.*Device[A-Za-z]*\|^.*Sim[A-Za-z]*" | sort -u | head); do echo $l; done
-          strings -a $DEVELOPER_DIR/../SharedFrameworks/CoreSimulator.framework/CoreSimulator /Library/Developer/PrivateFrameworks/CoreSimulator.framework/CoreSimulator /Library/Developer/PrivateFrameworks/CoreDevice.framework/CoreDevice 2>/dev/null | grep -i "hinge\|posture\|foldState" | sort -u | head -30
