@@ -11,7 +11,7 @@ jobs:
   sim:
     strategy:
       fail-fast: false
-      matrix: { os: [macos-15, macos-26] }
+      matrix: { os: [macos-26], n: [1, 2, 3, 4] } # for now: looking for a hang that comes once in a while
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
