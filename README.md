@@ -1,15 +1,18 @@
 <p align="center"><b>English</b> &nbsp;|&nbsp; <a href="README.ru.md">Русский</a></p>
 
-<img src="docs/en/1-cover.jpg" alt="Polka: files, photos and the NAS itself in one Android app" width="100%">
+<img src="docs/en/film.webp" alt="A short film: files, photos, copying, containers and waking the NAS in Polka" width="100%">
 
 <h1 align="center">Polka</h1>
 
-<p align="center">Files, photos, notes and NAS management in one app.<br>
-For Synology and XPEnology. Android 10 or newer, no Google services needed, about 1.7 MB, no ads. Available in English and Russian.</p>
+<p align="center"><b>One app instead of several from Synology.</b> 1.7 MB, no ads, no tracking, open source.<br>
+Polka has no server of its own, and the developer receives nothing about you.</p>
+
+<p align="center">Files, photos, notes and NAS management for Synology and XPEnology.<br>
+Android 10 or newer, no Google services needed. Available in English and Russian.</p>
 
 <p align="center"><a href="../../releases/latest"><b>Download APK</b></a> &nbsp;|&nbsp; <a href="PRIVACY.en.md">Privacy</a> &nbsp;|&nbsp; <a href="../../issues">Report a problem</a></p>
 
-> Unofficial app, not affiliated with Synology Inc. The data in the pictures is made up.
+> Unofficial app, not affiliated with Synology Inc. The data in the film and the pictures is made up.
 
 > **Do you use the Arx loader?** In versions 8.5–8.8 the ARC section mistook it for Arc and suggested the wrong image. Do not follow that advice, update to 8.8.1 or newer.
 
