@@ -1,11 +1,14 @@
 # Builds the app and runs the tests on every change. No secrets and no rights here: the APK is signed with a throwaway key and does not install over the official one.
 name: check
-on: [push, pull_request]
+on:
+  push:
+    branches: ['**'] # not the tags: a release stands on a commit that has been checked already
+  pull_request:
 permissions: {}
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - name: Get the sources
         run: git init -q . && U="https://github.com/$GITHUB_REPOSITORY"; { git fetch -q --depth 1 "$U" "$GITHUB_SHA" || git fetch -q --depth 1 "$U" "$GITHUB_REF"; } && git checkout -q FETCH_HEAD # a merge made for a pull request may be known only by its name
@@ -31,3 +34,33 @@ jobs:
           mkdir -p /tmp/s
           for g in "login share key dav" "queue news link leave" "wid qbit photo audit" "cam peek order space lang" "pkgs bans props sweep" "imm conts guard" "fresh sets vols calm cons" "typing play side routes place subs stacks lots"; do sh test/all.sh $g; done | tee /tmp/pages.txt
           ! grep -E '^FAIL|: 0 ok' /tmp/pages.txt
+  # The same APK on a real Android, in an emulator, against the pretend NAS
+  phone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Get the sources
+        run: git init -q . && U="https://github.com/$GITHUB_REPOSITORY"; { git fetch -q --depth 1 "$U" "$GITHUB_SHA" || git fetch -q --depth 1 "$U" "$GITHUB_REF"; } && git checkout -q FETCH_HEAD # a merge made for a pull request may be known only by its name
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq openjdk-21-jdk aapt apksigner zipalign dalvik-exchange libandroid-23-java android-framework-res python3-websocket
+      - name: Build
+        run: |
+          export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 PATH=/usr/lib/jvm/java-21-openjdk-amd64/bin:$PATH
+          sh build.sh
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH; echo "PATH=$PATH" >> "$GITHUB_ENV"
+          I="system-images;android-34;default;x86_64"; (yes || true) | sdkmanager --install "$I" emulator platform-tools > /tmp/sdk.txt 2>&1 || { tail -20 /tmp/sdk.txt; exit 1; }
+          echo no | avdmanager create avd -n polka -k "$I" -d pixel_6
+          nohup emulator -avd polka -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > /tmp/emu.txt 2>&1 &
+          timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 /tmp/emu.txt; exit 1; }
+          sleep 10; adb shell input keyevent 82
+      - name: The app on Android
+        run: /usr/bin/python3 test/run_phone.py out/Polka-*.apk
+      - name: Pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: phone, path: /tmp/phone, retention-days: 7, if-no-files-found: ignore }
