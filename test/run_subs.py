@@ -9,8 +9,9 @@ def go(pg,ck,W,T,B,D,back,ev,shot,errs):
     names=E("(()=>{settings();const l=[...document.querySelectorAll('.sh .opt')].map(e=>e.querySelector('span').firstChild.textContent);closeAll();return l})()"); W(400); skip=("Выйти","Убрать NAS из списка"); ck(len(names)>15,"what there is: %s"%names); bad=[]
     for n in names:
         if n in skip: continue
-        E("settings()"); W(120); o=sh().locator(".opt").nth(names.index(n)); o.scroll_into_view_if_needed(); y=E("sy()"); o.click(); ok=u(lambda:E("layers.length")==1 and h()!=["Настройки"] and (sh().count()>0 or pg.locator(".spage").count()>0)); W(350); E("layers[layers.length-1].close(true)"); ok=ok and u(lambda:h()==["Настройки"],2500); W(60)
-        if not ok or abs(E("sy()")-y)>3: bad.append((n,h(),E("layers.length")))
+        E("settings()"); W(120); o=sh().locator(".opt").nth(names.index(n)); o.scroll_into_view_if_needed(); o.click(); y=E("subFrom?subFrom.y:-1"); ok=u(lambda:E("layers.length")==1 and h()!=["Настройки"] and (sh().count()>0 or pg.locator(".spage").count()>0)); W(350); E("layers[layers.length-1].close(true)"); ok=ok and u(lambda:h()==["Настройки"],2500); W(60)
+        z=E("sy()")
+        if not ok or y<0 or abs(z-y)>3: bad.append((n,h(),E("layers.length"),ok,y,z))
         E("closeAll()"); W(260)
         if sh().count() or E("layers.length"): bad.append((n,"stays after all is closed"))
     ck(not bad,"each leads back to the same line: %s"%bad)
