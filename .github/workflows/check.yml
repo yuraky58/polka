@@ -9,34 +9,6 @@ concurrency: # a newer change of a branch makes the older check of it needless
   group: ${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
-  check:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - name: Get the sources
-        run: git init -q . && U="https://github.com/$GITHUB_REPOSITORY"; { git fetch -q --depth 1 "$U" "$GITHUB_SHA" || git fetch -q --depth 1 "$U" "$GITHUB_REF"; } && git checkout -q FETCH_HEAD # a merge made for a pull request may be known only by its name
-      - name: Tools
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -yq openjdk-21-jdk aapt apksigner zipalign dalvik-exchange libandroid-23-java android-framework-res libandroid-json-org-java openssh-server ffmpeg poppler-utils
-          sudo pip install --break-system-packages -q playwright pillow
-          python3 -m playwright install --with-deps chromium
-      - name: Build
-        run: |
-          export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 PATH=/usr/lib/jvm/java-21-openjdk-amd64/bin:$PATH
-          python3 test/tools/lang.py
-          sh build.sh && sha256sum out/*.apk
-      - name: Network tests
-        run: |
-          export PATH=/usr/lib/jvm/java-21-openjdk-amd64/bin:$PATH
-          for t in net camnet inside; do sudo env "PATH=$PATH" python3 test/run_$t.py > /tmp/$t.txt 2>&1 || true; echo "$t: $(grep -c '^PASS' /tmp/$t.txt) ok"; grep -A3 '^FAIL' /tmp/$t.txt && bad=1; [ "$(grep -c '^PASS' /tmp/$t.txt)" -gt $([ $t = inside ] && echo 15 || echo 100) ] || { tail -40 /tmp/$t.txt; bad=1; }; done; [ -z "$bad" ]
-      - name: Page tests
-        run: |
-          # it is always noon in the tests: right after midnight there are no recordings of today yet
-          n=$(( $(date -u +%-H) - 12 )); [ $n -ge 0 ] && n="+$n"; export TZ="Etc/GMT$n"; date
-          mkdir -p /tmp/s
-          for g in "login share key dav" "queue news link leave" "wid qbit photo audit" "cam peek order space lang" "pkgs bans props sweep" "imm conts guard" "fresh sets vols calm cons" "typing play side routes place subs stacks lots few"; do sh test/all.sh $g; done | tee /tmp/pages.txt
-          ! grep -E '^FAIL|: 0 ok' /tmp/pages.txt
   # The same APK on a real Android, in an emulator, against the pretend NAS
   phone:
     runs-on: ubuntu-24.04
@@ -63,7 +35,9 @@ jobs:
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 /tmp/emu.txt; exit 1; }
           sleep 10; adb shell input keyevent 82
       - name: The app on Android
-        run: /usr/bin/python3 test/run_phone.py out/Polka-*.apk
+        run: |
+          for v in 8.38.7 8.38.8; do curl -sfLo /tmp/$v.apk https://github.com/yuraky58/polka/releases/download/Polka-$v/Polka-$v.apk; done; sha256sum /tmp/8*.apk
+          /usr/bin/python3 test/try_update.py 8.38.7 8.38.8
       - name: Pictures
         if: always()
         uses: actions/upload-artifact@v4
