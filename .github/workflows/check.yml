@@ -35,7 +35,7 @@ jobs:
           # it is always noon in the tests: right after midnight there are no recordings of today yet
           n=$(( $(date -u +%-H) - 12 )); [ $n -ge 0 ] && n="+$n"; export TZ="Etc/GMT$n"; date
           mkdir -p /tmp/s
-          for g in "login share key dav" "queue news link leave" "wid qbit photo audit" "cam peek order space lang" "pkgs bans props sweep" "imm conts guard" "fresh sets vols calm cons" "typing play side routes place subs stacks lots few"; do sh test/all.sh $g; done | tee /tmp/pages.txt
+          for g in "login share key dav" "queue news link leave" "wid qbit photo audit" "cam peek order space lang" "pkgs bans props sweep" "imm conts guard" "fresh sets vols calm cons" "typing play side routes place subs stacks lots few wol"; do sh test/all.sh $g; done | tee /tmp/pages.txt
           ! grep -E '^FAIL|: 0 ok' /tmp/pages.txt
   # The same APK on a real Android, in an emulator, against the pretend NAS
   phone:

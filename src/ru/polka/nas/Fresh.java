@@ -11,9 +11,11 @@ final class Fresh {
     static final int JOB = 15; private static final long DAY = 24 * 3600000L;
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("news", Context.MODE_PRIVATE); }
     static String mine(Context c) { try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (android.content.pm.PackageManager.NameNotFoundException e) { return "0"; } }
+    /** Which build this is: two with the same number are told apart by it. */
+    static String build(Context c) { try { java.io.InputStream i = c.getAssets().open("build.txt"); try { byte[] b = new byte[60]; int n = i.read(b); return n < 1 ? "" : new String(b, 0, n, "UTF-8").trim(); } finally { i.close(); } } catch (java.io.IOException e) { return ""; } }
     static JSONObject json(Context c) throws JSONException {
         SharedPreferences p = prefs(c); JSONObject l = null; try { l = new JSONObject(p.getString("last", "")); if (!News.newer(l.optString("ver"), mine(c))) l = null; } catch (JSONException e) { }
-        return new JSONObject().put("mine", mine(c)).put("asked", p.contains("on")).put("on", p.getBoolean("on", false)).put("push", push(c)).put("at", p.getLong("at", 0)).put("last", l == null ? JSONObject.NULL : l);
+        return new JSONObject().put("mine", mine(c)).put("build", build(c)).put("asked", p.contains("on")).put("on", p.getBoolean("on", false)).put("push", push(c)).put("at", p.getLong("at", 0)).put("last", l == null ? JSONObject.NULL : l);
     }
     private static boolean push(Context c) { return prefs(c).getBoolean("on", false) && prefs(c).getBoolean("push", false); }
     static void set(Context c, boolean on, boolean push) { prefs(c).edit().putBoolean("on", on).putBoolean("push", on && push).commit(); schedule(c); }

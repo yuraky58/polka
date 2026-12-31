@@ -64,12 +64,14 @@ final class Lan {
         Set<InetAddress> to = new LinkedHashSet<InetAddress>(); to.add(InetAddress.getByName("255.255.255.255"));
         for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces()))
             for (InterfaceAddress a : n.getInterfaceAddresses()) if (a.getBroadcast() != null) to.add(a.getBroadcast());
-        DatagramSocket s = new DatagramSocket(); IOException last = null; int sent = 0;
-        try {
-            s.setBroadcast(true);
-            for (String m : macs) { byte[] b = magic(m);
-                for (InetAddress a : to) for (int i = 0; i < 3; i++) try { s.send(new DatagramPacket(b, b.length, a, 9)); sent++; } catch (IOException e) { last = e; } }
-        } finally { s.close(); }
+        DatagramSocket s = new DatagramSocket(); try { send(s, macs, to); } finally { s.close(); }
+    }
+    /** Every card of the NAS is called: which of them has the cable is not known while it sleeps. Three times, on both usual ports; one word that got out is enough. */
+    static void send(DatagramSocket s, List<String> macs, Collection<InetAddress> to) throws IOException {
+        IOException last = null; int sent = 0; s.setBroadcast(true);
+        for (int i = 0; i < 3; i++) for (String m : macs) { byte[] b = magic(m); for (InetAddress a : to) for (int port : new int[] { 9, 7 }) try { s.send(new DatagramPacket(b, b.length, a, port)); sent++; } catch (IOException e) { last = e; } }
         if (sent == 0 && last != null) throw last;
     }
+    /** The address that everybody in this network listens to. */
+    static InetAddress all(Inet4Address a, int prefix) throws UnknownHostException { byte[] b = a.getAddress(); for (int i = prefix; i < 32; i++) b[i / 8] |= 1 << (7 - i % 8); return InetAddress.getByAddress(b); }
 }

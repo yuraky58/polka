@@ -101,7 +101,7 @@ public class SynoTest {
     s.form("SYNO.DownloadStation.Task", 3, "create", false, m("destination", "video"), new Syno.Part("file", "a.torrent", "application/x-bittorrent", pic)); ok(true, "torrent sent");
     try (java.net.ServerSocket mute = new java.net.ServerSocket(0)) { Syno dead = new Syno("http://127.0.0.1:" + mute.getLocalPort(), "u", pw, null, null); final String[] how = { "" }; Thread th = new Thread(() -> { try { dead.login(""); } catch (IOException e2) { how[0] = Errors.of(e2); } }); th.start(); Thread.sleep(500);
       List<HttpURLConnection> old = dead.underWay(); ok(old.size() == 1, "request under way is known"); long t9 = System.currentTimeMillis(); dead.drop(old); th.join(3000); ok(!th.isAlive() && how[0].equals("net") && System.currentTimeMillis() - t9 < 2000, "request stuck on a dead network is given up: " + how[0]); ok(dead.underWay().isEmpty(), "and forgotten"); }
-    byte[] mg = Lan.magic("00-11-32-AA-BB-CC"); ok(mg.length == 102 && mg[5] == -1 && mg[8] == 0x32 && mg[101] == (byte) 0xCC, "wake packet");
+    byte[] mg = Lan.magic("00-11-32-AA-BB-CC"); ok(mg.length == 102 && mg[5] == -1 && mg[8] == 0x32 && mg[101] == (byte) 0xCC, "wake packet"); ok(Lan.all((java.net.Inet4Address) java.net.InetAddress.getByName("192.168.5.7"), 24).getHostAddress().equals("192.168.5.255") && Lan.all((java.net.Inet4Address) java.net.InetAddress.getByName("10.1.2.3"), 22).getHostAddress().equals("10.1.3.255"), "the address everybody listens to");
     System.exit(0);
   }
 }

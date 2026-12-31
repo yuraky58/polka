@@ -18,10 +18,10 @@ final class Doing {
     }
     private static String cut(String s, int n) { return s.length() > n ? s.substring(0, n) : s; }
     /** The page is gone, or has been silent for long: nobody leads the work any more. */
-    static synchronized void gone(Context c) { if (!on) return; on = false; end(c, Say.t("Polka закрылась посреди работы"), Say.t("{0}. Чем закончилось, посмотрите на NAS", title), false); }
+    static synchronized void gone(Context c) { if (!on) return; on = false; if (where.equals("file")) { end(c, title, Say.t("Polka закрыта, NAS продолжает сам"), true); return; } end(c, Say.t("Polka закрылась посреди работы"), Say.t("{0}. Чем закончилось, посмотрите на NAS", title), false); }
     static void check(Context c) { if (on && SystemClock.elapsedRealtime() - heard > QUIET) gone(c); }
     private static void end(Context c, String t, String x, boolean good) {
-        ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).notify(END, TransferService.builder(c, "doing", Say.t("Контейнеры и пакеты"), 3).setSmallIcon(good ? R.drawable.ic_ok : R.drawable.ic_note).setColor(good ? 0xFF2E9E6B : 0xFFD9480F).setContentTitle(t).setContentText(x).setStyle(new Notification.BigTextStyle().bigText(x)).setAutoCancel(true).setContentIntent(open(c)).build());
+        ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).notify(END, TransferService.builder(c, "doing", Say.t("Работы на NAS"), 3).setSmallIcon(good ? R.drawable.ic_ok : R.drawable.ic_note).setColor(good ? 0xFF2E9E6B : 0xFFD9480F).setContentTitle(t).setContentText(x).setStyle(new Notification.BigTextStyle().bigText(x)).setAutoCancel(true).setContentIntent(open(c)).build());
     }
     private static PendingIntent open(Context c) { String to = "{\"k\":\"doing\"}"; try { to = new JSONObject().put("k", "doing").put("p", where).put("nas", nas).toString(); } catch (JSONException e) { } return PendingIntent.getActivity(c, 30, new Intent(c, MainActivity.class).putExtra("goto", to), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE); }
     static String told() { return title + pc + chip + text; }

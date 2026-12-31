@@ -100,7 +100,7 @@ final class Store {
         for (int i = 0; i < a.length(); i++) {
             JSONObject x = a.getJSONObject(i);
             b.put(new JSONObject().put("id", x.getString("id")).put("url", x.getString("url")).put("user", x.getString("user")).put("name", x.optString("name"))
-                .put("model", x.optString("model")).put("macs", x.optJSONArray("macs")).put("home", x.optString("home")).put("qc", x.optString("qc")).put("qb", x.has("qb") ? new JSONObject().put("url", x.getJSONObject("qb").optString("url")).put("user", x.getJSONObject("qb").optString("user")) : JSONObject.NULL).put("arr", arrOpen(x)).put("im", x.has("im") ? new JSONObject().put("url", x.getJSONObject("im").optString("url")).put("home", x.getJSONObject("im").optString("home")).put("user", x.getJSONObject("im").optString("user")).put("version", x.getJSONObject("im").optString("version")) : JSONObject.NULL).put("signed", live.containsKey(x.getString("id")) || x.has("pass")));
+                .put("model", x.optString("model")).put("macs", x.optJSONArray("macs")).put("wol", x.optJSONObject("wol")).put("home", x.optString("home")).put("qc", x.optString("qc")).put("qb", x.has("qb") ? new JSONObject().put("url", x.getJSONObject("qb").optString("url")).put("user", x.getJSONObject("qb").optString("user")) : JSONObject.NULL).put("arr", arrOpen(x)).put("im", x.has("im") ? new JSONObject().put("url", x.getJSONObject("im").optString("url")).put("home", x.getJSONObject("im").optString("home")).put("user", x.getJSONObject("im").optString("user")).put("version", x.getJSONObject("im").optString("version")) : JSONObject.NULL).put("signed", live.containsKey(x.getString("id")) || x.has("pass")));
         }
         return b;
     }

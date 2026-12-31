@@ -48,12 +48,16 @@ public class WatchJob extends JobService {
     /** How the last look at each NAS ended: why it failed and since when, or when it went well. */
     static JSONArray state(Context c) {
         JSONArray l = new Store(c).list(), r = new JSONArray(); SharedPreferences p = prefs(c);
-        for (int i = 0; i < l.length(); i++) try { JSONObject o = l.optJSONObject(i); if (o == null || !o.has("pass")) continue; r.put(new JSONObject(p.getString("state:" + o.optString("id"), "{}")).put("nas", name(o))); } catch (JSONException e) { }
+        for (int i = 0; i < l.length(); i++) try { JSONObject o = l.optJSONObject(i); if (o == null || !o.has("pass")) continue; r.put(new JSONObject(p.getString("state:" + o.optString("id"), "{}")).put("nas", name(l, o))); } catch (JSONException e) { }
         return r;
     }
     private static void state(SharedPreferences p, String id, String why) {
         long t = System.currentTimeMillis(); try { JSONObject o = new JSONObject(p.getString("state:" + id, "{}")); if (why.length() == 0) o = new JSONObject().put("ok", t); else { if (!o.has("why")) o.put("at", t); o.put("why", why); } p.edit().putString("state:" + id, o.toString()).apply(); } catch (JSONException e) { p.edit().remove("state:" + id).apply(); }
     }
+    /** The same NAS may stand in the list twice, under two users: then the name alone does not tell which of them is meant. */
+    private static String name(JSONArray l, JSONObject o) { String n = name(o); int same = 0; for (int i = 0; i < l.length(); i++) if (l.optJSONObject(i) != null && n.equals(name(l.optJSONObject(i)))) same++; return same > 1 && o.optString("user").length() > 0 ? n + " (" + o.optString("user") + ")" : n; }
+    /** The NAS is gone from the list: nothing about it is kept. */
+    static void forget(Context c, String id) { SharedPreferences.Editor e = prefs(c).edit(); for (String k : prefs(c).getAll().keySet()) if (k.endsWith(":" + id)) e.remove(k); e.apply(); }
     private static String name(JSONObject o) { return o.optString("name").length() > 0 ? o.optString("name") : o.optString("model").length() > 0 ? o.optString("model") : "NAS"; }
     /** Is the NAS itself out of reach, or did it only refuse this one question? */
     private static boolean whole(Exception e) { return e instanceof IOException && !(e instanceof Syno.ApiError && !"SYNO.API.Auth".equals(((Syno.ApiError) e).api)); }
@@ -68,7 +72,7 @@ public class WatchJob extends JobService {
     private static synchronized int look(Context c, boolean hand) {
         SharedPreferences p = prefs(c); Store store = new Store(c); JSONArray l = store.list(); int n = 0;
         for (int i = 0; i < l.length(); i++) {
-            JSONObject o = l.optJSONObject(i); if (!o.has("pass")) continue; String id = o.optString("id"), name = name(o);
+            JSONObject o = l.optJSONObject(i); if (!o.has("pass")) continue; String id = o.optString("id"), name = name(l, o);
             Set<String> before = p.getStringSet("seen:" + id, new HashSet<String>()); Map<String, String> now = new LinkedHashMap<String, String>();
             try {
                 Syno s = store.syno(id); try { s.checkHome(); } catch (IOException e) { /* not at home */ }

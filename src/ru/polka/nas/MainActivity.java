@@ -220,14 +220,14 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 return state();
             }
             case "switch": store.current(a.getString("id")); pool.execute(new Runnable() { public void run() { route(); } }); return state();
-            case "name": for (Iterator<String> i = a.keys(); i.hasNext(); ) { String k = i.next(); if (k.equals("name") || k.equals("model") || k.equals("macs")) store.set(a.getString("id"), k, a.get(k)); } return state();
+            case "name": for (Iterator<String> i = a.keys(); i.hasNext(); ) { String k = i.next(); if (k.equals("name") || k.equals("model") || k.equals("macs") || k.equals("wol")) store.set(a.getString("id"), k, a.get(k)); } return state();
             case "leave": { String id = a.getString("id"); int n = 0, k = 0; JSONArray l = Pairs.list(this); for (int i = 0; i < l.length(); i++) if (id.equals(l.optJSONObject(i).optString("nas"))) n++; l = Offline.list(this); for (int i = 0; i < l.length(); i++) if (id.equals(l.optJSONObject(i).optString("nas"))) k++; JSONObject no = store.find(id), cb = Contacts.json(this); return new JSONObject().put("photos", id.equals(Backup.prefs(this).getString("nas", "")) && Backup.prefs(this).getBoolean("on", false)).put("contacts", id.equals(cb.optString("nas")) && cb.optBoolean("on")).put("ssh", store.ownKey(id) != null).put("qbit", no != null && no.has("qb")).put("immich", no != null && no.has("im")).put("arr", no == null || no.optJSONArray("arr") == null ? 0 : no.optJSONArray("arr").length()).put("pairs", n).put("offline", k).put("edits", Edits.waiting(this, id)).put("transfers", Transfers.left(id)); }
             case "remove": case "logout": {
                 String id = a.getString("id");
                 if (id.equals(Backup.prefs(this).getString("nas", "")) && Backup.prefs(this).getBoolean("on", false)) Backup.configure(this, Backup.json(this).put("on", false), id);
                 Offline.remove(this, id, null); Contacts.forget(this, id); Pairs.forget(this, id); Motion.forget(this, id); Past.file(getFilesDir(), id).delete(); Said.forget(Said.file(getFilesDir(), id)); Loader.forget(this, id);
                 if (store.ownKey(id) != null) { final String n = id; final int port = a.optInt("port", 22); final Context c = getApplicationContext(); Thread t = new Thread() { public void run() { try { Shade.key(c, n, "drop", port, null, null); } catch (Exception e) { /* its line stays there, without the key it opens nothing */ } } }; t.start(); try { t.join(6000); } catch (InterruptedException e) { } } // takes the line of this phone off the NAS while it still can
-                Syno s = store.forget(id); final Syno gone = s; runOnUiThread(new Runnable() { public void run() { if (gone != null && !MusicService.list.isEmpty() && MusicService.list.get(0).api == gone) MusicService.command("stop", 0); } }); if (m.equals("remove")) store.remove(id);
+                Syno s = store.forget(id); final Syno gone = s; runOnUiThread(new Runnable() { public void run() { if (gone != null && !MusicService.list.isEmpty() && MusicService.list.get(0).api == gone) MusicService.command("stop", 0); } }); if (m.equals("remove")) { store.remove(id); WatchJob.forget(this, id); }
                 DocsProvider.changed(this); StatusWidget.draw(this);
                 if (!Transfers.needs("/open/")) wipe(OpenProvider.root(this), Long.MAX_VALUE); wipe(new File(getCacheDir(), "full"), Long.MAX_VALUE); Cams.forget(); if (s != null) { Stream.drop(s); Cast.stop(); s.logout(); }
                 return state();
@@ -257,7 +257,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 runOnUiThread(new Runnable() { public void run() { for (Intent i : ways) try { startActivity(i); return; } catch (RuntimeException e) { /* this phone has no such window: the next way */ } emit("nodocs", "null"); } }); return null;
             }
             case "news": Fresh.set(this, a.getBoolean("on"), a.optBoolean("push")); if (a.optBoolean("push")) askNotes(); return Fresh.json(this);
-            case "newsLook": Fresh.schedule(this); Fresh.look(this, a.optBoolean("force") ? 0 : Math.max(1, a.optInt("gap", 60)) * 60000L); return Fresh.json(this);
+            case "newsLook": Fresh.schedule(this); Fresh.look(this, a.optBoolean("force") ? 0 : Math.max(10, a.optInt("gap", 1800)) * 1000L); return Fresh.json(this);
             case "newsSeen": Fresh.seen(this, a.getString("ver")); return null;
             case "said": return Said.read(Said.file(getFilesDir(), store.currentId()));
             case "saidClear": Said.forget(Said.file(getFilesDir(), store.currentId())); return null;
@@ -370,7 +370,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
             case "look": return Where.look(a.getString("url"));
             case "where": return Where.find(a.getString("host"), 5001, 443);
             case "scan": { List<String> l = Lan.scan(); return new JSONArray(l); }
-            case "wake": { JSONArray l = a.getJSONArray("macs"); List<String> k = new ArrayList<String>(); for (int i = 0; i < l.length(); i++) k.add(l.getString(i)); Lan.wake(k); return null; }
+            case "wake": return Wol.send(this, Wol.list(a.getJSONArray("macs"))); case "nasUp": return store.syno(a.getString("id")).alive();
             case "peekOff": { final int n = a.getInt("id"); synchronized (this) { if (n != peekNo) return null; Stream.unpeek(); } runOnUiThread(new Runnable() { public void run() { if (n == peekNo) peek.close(); } }); return null; } // a late goodbye must not close the next one
             case "peekDo": { final String d = a.getString("do"); final int to = a.optInt("to"), no = a.optInt("n"); runOnUiThread(new Runnable() { public void run() { peek.act(no, d, to); } }); return null; }
             case "sceneOpen": { final int n = a.getInt("id"); runOnUiThread(new Runnable() { public void run() { if (!isDestroyed()) scene.open(n); } }); return null; }
