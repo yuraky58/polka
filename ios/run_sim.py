@@ -1,0 +1,128 @@
+"""The app itself in a simulator of the iPhone against the pretend NAS of test/mock_dsm.py. Needs a Mac, a booted simulator and a build with POLKA_FLAGS=POLKA_TEST.
+From the root of the repository: python3 ios/run_sim.py path/to/Polka.app"""
+import sys, os, json, time, queue, threading, subprocess, http.server, io, base64, itertools, hashlib, shutil, re
+sys.path[:0] = ["test"]; import mock_dsm as M; from run_phone import steps, until
+B = "ru.polka.ios"; APP = sys.argv[1]; OUT = "/tmp/sim"; PASS = "p&ss=\u0451"; bad = []; os.makedirs(OUT, exist_ok=True); J = json.dumps
+def ck(ok, what): print(("PASS " if ok else "FAIL ") + what, flush=True); ok or bad.append(what); return ok
+def run(*a, t=120): return subprocess.run(a, capture_output=True, text=True, timeout=t, errors="replace")
+def sim(*a, t=120): return run("xcrun", "simctl", *a, t=t)
+
+# ---- the page is spoken to through the app, which asks for the next script
+todo, said, num = queue.Queue(), {}, itertools.count(1)
+class Talk(http.server.BaseHTTPRequestHandler):
+    def log_message(s, *a): pass
+    def do_POST(s):
+        o = json.loads(s.rfile.read(int(s.headers.get("Content-Length") or 0)) or b"{}"); r = {}
+        if s.path == "/said": said[o["n"]] = o
+        else:
+            try: r = todo.get(timeout=20)
+            except queue.Empty: pass
+        b = J(r).encode(); s.send_response(200); s.send_header("Content-Length", str(len(b))); s.end_headers(); s.wfile.write(b)
+threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 5990), Talk).serve_forever, daemon=True).start()
+def ask(t=20, **k):
+    n = next(num); todo.put(dict(k, n=n)); e = time.time() + t
+    while time.time() < e:
+        if n in said:
+            r = said.pop(n)
+            if "e" in r: raise RuntimeError(str(k)[:90] + ": " + r["e"][:200])
+            return r.get("v")
+        time.sleep(.02)
+    raise RuntimeError("no answer: " + str(k)[:90])
+def E(js): return ask(js=js)
+def act(w, arg="", t=20): return ask(t, do=w, arg=arg)
+def native(m, a={}, t=20):
+    """The answer of the bridge: [true, value] or [false, code]."""
+    k = "r%d" % next(num); E("window.%s=null;native(%s,%s).then(v=>{%s=[true,v===undefined?null:v]},e=>{%s=[false,String(e)]});1" % (k, J(m), J(a), k, k)); return until(lambda: E(k), t) or [None, None]
+def shot(k, show=True):
+    f = f"{OUT}/{k}.png"; sim("io", "booted", "screenshot", f)
+    if show and os.environ.get("SHOW"): # archives cannot be fetched from everywhere, logs can
+        from PIL import Image; b = io.BytesIO(); i = Image.open(f).convert("RGB"); i.thumbnail((420, 760)); i.save(b, "JPEG", quality=62); print("PICTURE", k, base64.b64encode(b.getvalue()).decode(), flush=True)
+def start():
+    while not todo.empty(): todo.get()
+    env = dict(os.environ, SIMCTL_CHILD_POLKA_PORT="5990"); r = subprocess.run(["xcrun", "simctl", "launch", "booted", B, "-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"], capture_output=True, text=True, env=env, timeout=120); print("launch", r.stdout.strip(), r.stderr.strip()[:300])
+    return until(page, 60)
+def page():
+    try: return ask(4, js="document.readyState==='complete'&&typeof closeAll==='function'&&!!document.querySelector('#app').children.length")
+    except RuntimeError: return False
+def stop(): sim("terminate", "booted", B); time.sleep(1)
+def data(): return sim("get_app_container", "booted", B, "data").stdout.strip()
+def files(d): return [os.path.join(a, f) for a, _, l in os.walk(d) for f in l]
+def cert(n):
+    subprocess.run(f"openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/{n}k.pem -out /tmp/{n}c.pem -days 9 -subj /CN=synology 2>/dev/null; cat /tmp/{n}k.pem /tmp/{n}c.pem > /tmp/{n}.pem", shell=True, check=True)
+    return run("openssl", "x509", "-in", f"/tmp/{n}c.pem", "-noout", "-fingerprint", "-sha256").stdout.split("=")[1].strip().replace(":", "").lower()
+
+old = M.H.go; BIG = bytes(range(256)) * 12000; broke = []
+def go(s, q): # a line that breaks in the middle
+    if q.get("api") == "SYNO.FileStation.Download" and "brk" in q.get("path", ""):
+        r = s.headers.get("Range"); broke.append(r)
+        if r: return M.ranged(s, BIG)
+        s.send_response(200); s.send_header("Content-Type", "application/octet-stream"); s.send_header("Content-Disposition", "attachment"); s.send_header("Content-Length", str(len(BIG))); s.end_headers(); s.wfile.write(BIG[:len(BIG) // 3]); s.wfile.flush(); s.close_connection = True; s.connection.shutdown(2); return
+    return old(s, q)
+M.H.go = go
+def main():
+    from PIL import Image; D = "/\u0414\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b"; b = io.BytesIO(); Image.radial_gradient("L").resize((3000, 2000)).convert("RGB").save(b, "JPEG", quality=80); M.DATA[D + "/IMG_2041.jpg"] = b.getvalue()
+    note = D + "/\u0437\u0430\u043c\u0435\u0442\u043a\u0438.txt"; M.DATA[note] = "\u0441\u0442\u0440\u043e\u043a\u0430 \u043e\u0434\u0438\u043d\nstroka 2".encode(); M.add("/backup/brk.bin", False, len(BIG)); M.DATA["/backup/film.mp4"] = open("ios/film.mp4", "rb").read(); M.add("/backup/film.mp4", False, len(M.DATA["/backup/film.mp4"]))
+    fp, _ = cert("one"), cert("two"); nas = M.serve(5001, "/tmp/one.pem"); sim("terminate", "booted", B); sim("uninstall", "booted", B)
+    print(sim("install", "booted", APP, t=300).stderr[:300]); ck(start(), "the app starts and draws its page")
+    E("window.errs=[];addEventListener('error',e=>errs.push(String(e.message)));addEventListener('unhandledrejection',e=>errs.push('promise '+String(e.reason&&e.reason.message||e.reason)));1")
+    def ck2(ok, what):
+        if "asked about" in what: ck(not M.LOGINS and not [x for x in M.LOG if x[1] == "login"], "no login and no password before the person agrees")
+        ck(ok, what)
+    steps(E, shot, ck2, fp)
+
+    # files
+    E("tab('files');go(%s);1" % J(D)); until(lambda: E("S.path&&S.items.length>5"))
+    ck(not E("!!document.querySelector('#list img[src=\"x\"]')") and E("[...document.querySelectorAll('#list .nm')].some(e=>e.textContent.includes('<img'))"), "a name that looks like code is only text")
+    E("openIt(S.items.find(f=>f.name==='IMG_2041.jpg'));1"); ck(until(lambda: E("[...document.querySelectorAll('.view img')].some(i=>i.naturalWidth>100)")), "a picture is looked at"); time.sleep(1); shot("A1picture")
+    r = native("full", dict(space=None, id=D + "/IMG_2041.jpg", key="1", auto=False)); ck(r[0] and r[1]["w"] == 3000 and r[1]["h"] == 2000, "its original: %s" % str(r)[:120])
+    E("window.im=new Image();im.src='/full?n=%s';1" % (r[1] or {}).get("n") if r[0] else "1"); ck(until(lambda: E("im.naturalWidth"), 8) == 3000, "and it gets to the page"); E("closeAll();1")
+    E("openIt(S.items.find(f=>f.name.endsWith('.txt')&&f.size===900));1"); ck(until(lambda: E("[...document.querySelectorAll('textarea,.codev')].some(e=>(e.value||e.textContent).includes('stroka 2'))")), "a text is looked at"); shot("A2text"); E("closeAll();1")
+    up = lambda o, k="download": native(k, dict(items=[o])); docs = data() + "/Documents"; have = lambda n: until(lambda: os.path.exists(docs + "/" + n), 25)
+    ck(up(dict(name="../../x.txt", path=note))[0] and have(".._.._x.txt"), "a download with a wicked name stays in its folder: %s" % os.listdir(docs)); shot("A3done")
+    t0 = time.time(); up(dict(name="brk.bin", path="/backup/brk.bin", size=len(BIG))); ck(have("brk.bin") and hashlib.md5(open(docs + "/brk.bin", "rb").read()).digest() == hashlib.md5(BIG).digest(), "a line broken in the middle: the rest is fetched, asked for %s" % broke)
+    E("closeAll();tab('transfers');1"); time.sleep(.7); shot("A4transfers")
+    up(dict(name="заметки.txt", path=note), "open"); ck(until(lambda: "QLPreview" in str(act("top")), 15), "a file opens in the window of iOS: %s" % act("top")); time.sleep(2); shot("A5open"); act("shut")
+    up(dict(name="заметки.txt", path=note), "share"); ck(until(lambda: "Activity" in str(act("top")), 15), "a file is shared: %s" % act("top")); time.sleep(1); shot("A6share"); act("shut")
+    native("play", dict(item=dict(name="film.mp4", path="/backup/film.mp4", size=1), at=0)); time.sleep(5); ck("AVPlayer" in str(act("top")), "a film plays: %s, at %s" % (act("top"), act("film"))); ck((act("film") or 0) > .5, "and moves on"); shot("A7film"); act("shut")
+    ck(native("peek", {}) == [False, "later"], "what is not there yet answers with a code"); ck(native("textGet", dict(path="/no")) [0] is False, "a missing file answers too")
+
+    # the walls
+    E("location.href='https://example.org/';1"); time.sleep(1.5); ck(E("location.href").startswith("polka://app/index.html"), "the page does not go elsewhere: " + E("location.href"))
+    ck(str(act("go", "https://example.org/")).startswith("polka://app/index.html") , "even when told to from outside")
+    for u in ("/lang/en.json", "/%2e%2e/Info.plist", "/..%2fInfo.plist", "/Info.plist", "//Info.plist", "/assets/app.js", "file:///etc/hosts", "https://example.org/a.js"):
+        E("window.got='';{const s=document.createElement('script');s.src=%s;s.onload=()=>got='in';s.onerror=()=>got='no';document.head.append(s)};1" % J(u)); r = until(lambda: E("got"), 5); ck(r in ("no", None), "not served: %s %s" % (u, r))
+    ck(E("(()=>{try{return eval('1')}catch(e){return 'no'}})()") == "no", "the rules of the page (CSP) are in force"); E("{const f=document.createElement('iframe');f.src='polka://app/index.html';document.body.append(f)};1"); time.sleep(1); ck(E("(()=>{try{return !!frames[0].polkaNative}catch(e){return false}})()") is False, "no bridge in a frame"); E("document.querySelector('iframe').remove();1")
+
+    # turning, leaving, coming back
+    act("turn", "side"); ck(until(lambda: E("innerWidth>innerHeight"), 15), "turned on its side"); E("closeAll();tab('nas');1"); time.sleep(1.5); shot("B1side"); act("turn", "up"); ck(until(lambda: E("innerWidth<innerHeight"), 15) and E("S.signed"), "and back, still signed in")
+    sim("launch", "booted", "com.apple.mobilesafari"); time.sleep(4); sim("launch", "booted", B); time.sleep(2); ck(until(lambda: E("!!document.querySelector('.dock')&&S.signed"), 15), "left and returned"); ck(act("covered") is True, "the picture for the app switcher is covered: %s" % act("covered")); shot("B2back")
+    run("pkill", "-9", "-f", "com.apple.WebKit.WebContent"); time.sleep(2); ck(until(page, 30) and until(lambda: E("S.signed")), "the page comes back after iOS has ended its process")
+    sim("ui", "booted", "appearance", "dark"); ck(until(lambda: E("S.dark===true"), 10), "the dark look of the phone is told"); E("tab('nas');1"); time.sleep(1.5); shot("B3dark"); sim("ui", "booted", "appearance", "light")
+    native("lang", {"is": "en"}); time.sleep(1); ck(until(page, 20) and until(lambda: E("LANG==='en'&&document.querySelector('.dock').innerText"), 15), "English: %s" % E("document.querySelector('.dock').innerText").replace("\n", " ")); shot("B4english"); native("lang", {"is": ""}); time.sleep(1); until(page, 20)
+
+    # what lies on the disk
+    stop(); all_ = files(data()); sids = [x for x in (M.SID["ok"],) if x]; sec = [PASS.encode(), b"p&ss=", b"p%26ss"] + [str(x).encode() for x in sids]; hit = [f for f in all_ if any(s in open(f, "rb").read() for s in sec)]
+    ck(not hit, "no password and no session in %d files: %s" % (len(all_), hit[:3])); hit = [os.path.relpath(f, data()) for f in all_ if b"127.0.0.1" in open(f, "rb").read()]; ck(not hit, "nor the address: %s" % hit[:5])
+    log = sim("spawn", "booted", "log", "show", "--last", "20m", "--info", "--debug", "--predicate", 'process == "Polka"', t=300).stdout; ck("p&ss" not in log and "p%26ss" not in log and not any(str(x) in log for x in sids), "nor in the log of the system, %d lines" % log.count("\n")); n = [l for l in log.splitlines() if "5001" in l]; print("INFO lines with the address:", len(n), n[:2])
+    f = [l for l in log.splitlines() if re.search(r"Fatal error|\*\*\* Terminating|crash", l)]; ck(not f, "nothing has crashed: %s" % f[:2])
+
+    # after a stop
+    ck(start() and until(lambda: E("!!document.querySelector('.dock')&&S.signed"), 30), "after a stop it comes back signed in"); ck(until(lambda: E("document.querySelectorAll('.tube').length>5"), 30), "and the disks are there again"); ck(E("mem.get('skin','')") == "flow", "the page remembers its settings"); shot("C1again")
+    # another certificate at the same address
+    stop(); nas.shutdown(); nas.server_close(); time.sleep(1); nas = M.serve(5001, "/tmp/two.pem"); n = len(M.LOGINS); start(); time.sleep(4); r = native("api", dict(api="SYNO.FileStation.List", version=2, method="list_share", params={})); ck(r[0] is False and str(r[1]).startswith("cert:") and len(M.LOGINS) == n, "a changed certificate stops the sign-in: %s" % str(r)[:60]); shot("C2cert")
+    stop(); nas.shutdown(); nas.server_close(); time.sleep(1); nas = M.serve(5001, "/tmp/one.pem"); start(); until(lambda: E("document.querySelectorAll('.tube').length>5"), 30)
+    # leaving the NAS
+    up(dict(name="заметки.txt", path=note), "open"); until(lambda: "QLPreview" in str(act("top")), 15); E("tab('files');go(%s);1" % J(D)); time.sleep(2); C = data() + "/Library/Caches/polka"; was = [os.path.relpath(f, C) for f in files(C)]; ck(any(x.startswith("thumbs") for x in was) and any(x.startswith("lend") for x in was), "there was something to erase: %d files" % len(was))
+    r = native("logout", dict(id=E("S.cur"))); time.sleep(1); left = files(C); ck(r[0] and not r[1]["list"][0]["signed"] and not left, "leaving erases the password, the previews and the copies: %s" % left[:3]); ck("QLPreview" not in str(act("top")) and os.path.exists(docs + "/brk.bin"), "what was open is closed, downloads stay"); ck(native("api", dict(api="SYNO.FileStation.List", version=2, method="list_share", params={}))[1] == "auth:400", "and the way in is shut"); stop(); start(); ck(until(lambda: E("!S.signed&&!!document.querySelector('.login')"), 20), "also after a stop"); shot("C3left")
+    # signed in once more, then the app is taken off and put on again
+    r = native("login", dict(url="https://127.0.0.1:5001", user="anna", **{"pass": PASS}, otp="", remember=True, pin=":".join(re.findall("..", fp.upper())))); ck(r[0], "signed in again: %s" % str(r)[:80]); stop(); sim("uninstall", "booted", B); sim("install", "booted", APP, t=300); start(); ck(native("boot")[1]["list"] == [], "a new installation finds nothing of the old one")
+    # App Transport Security: which addresses does iOS let through?
+    M.serve(5002); us = ["https://127.0.0.1:5001", "https://nas.polka.example:5001", "http://127.0.0.1:5002", "http://nas.polka.example:5002", "http://nas.local:5002"]
+    for u in us: r = native("look", dict(url=u), 30)[1]; print("INFO look", u, r); ck(r == ("self" if u.startswith("https") else "ok"), "reachable: " + u)
+if __name__ == "__main__":
+    try: main()
+    except Exception as e:
+        import traceback; traceback.print_exc(); ck(False, "broke off: %r" % e)
+        try: shot("broken")
+        except Exception: pass
+    print("sim: " + ("%d FAILED" % len(bad) if bad else "all right")); sys.exit(1 if bad else 0)

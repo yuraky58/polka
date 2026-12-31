@@ -1,0 +1,68 @@
+// Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
+import AVKit
+import QuickLook
+import UIKit
+import UniformTypeIdentifiers
+
+/// The windows of iOS over the page: a document, a film, passing on.
+final class Look: NSObject, QLPreviewControllerDataSource, QLPreviewControllerDelegate {
+    private var file: URL?, nas = "", film: Film?; private weak var shown: UIViewController?
+
+    private func top(_ v: UIViewController) -> UIViewController { var t = v; while let n = t.presentedViewController, !n.isBeingDismissed { t = n }; return t }
+    func open(_ u: URL, _ n: String, over v: UIViewController) {
+        guard QLPreviewController.canPreview(u as NSURL) else { return send([u], over: v) } // no idea what it is: another app may know
+        if let q = shown as? QLPreviewController, q.presentingViewController != nil { return } // one is being looked at already, this one waits in the list
+        file = u; nas = n; let q = QLPreviewController(); q.dataSource = self; q.delegate = self; shown = q; top(v).present(q, animated: true)
+    }
+    func numberOfPreviewItems(in c: QLPreviewController) -> Int { file == nil ? 0 : 1 }
+    func previewController(_ c: QLPreviewController, previewItemAt i: Int) -> QLPreviewItem { (file ?? URL(fileURLWithPath: "/")) as NSURL }
+    func previewController(_ c: QLPreviewController, editingModeFor i: QLPreviewItem) -> QLPreviewItemEditingMode { .disabled }
+    func previewControllerDidDismiss(_ c: QLPreviewController) { file = nil }
+
+    func send(_ l: [Any], over v: UIViewController) {
+        let a = UIActivityViewController(activityItems: l, applicationActivities: nil), t = top(v)
+        if let p = a.popoverPresentationController { p.sourceView = t.view; p.sourceRect = CGRect(x: t.view.bounds.midX, y: t.view.bounds.maxY - 60, width: 1, height: 1); p.permittedArrowDirections = [] }
+        t.present(a, animated: true)
+    }
+    func play(_ s: Syno, _ n: String, _ o: Obj, from: Int, over v: UIViewController) {
+        guard let f = Film(s, o) else { return }; let p = AVPlayerViewController(); p.player = AVPlayer(playerItem: AVPlayerItem(asset: f.asset)); film = f; nas = n; shown = p
+        f.failed = { [weak p] in p?.dismiss(animated: true); Home.it.page?.emit("noapp", o.str("name")) }
+        try? AVAudioSession.sharedInstance().setCategory(.playback); if from > 0 { p.player?.seek(to: CMTime(value: Int64(from), timescale: 1000)) }
+        f.watch(p.player!.currentItem!); top(v).present(p, animated: true) { p.player?.play() }
+    }
+    /// The person leaves this NAS: what is open of it closes.
+    func close(_ n: String) { if n == nas { shown?.dismiss(animated: false); shown = nil; file = nil; film = nil } }
+}
+
+/// A film straight from the NAS: the player asks for its pieces and gets them through the session of the app, so neither the address nor the key goes anywhere.
+final class Film: NSObject, AVAssetResourceLoaderDelegate {
+    let asset: AVURLAsset; var failed: () -> Void = {}
+    private let nas: Syno, api: String, ver: Int, ask: [String: String], type: String; private var going: [ObjectIdentifier: Task<Void, Never>] = [:], eye: NSKeyValueObservation?
+    init?(_ s: Syno, _ o: Obj) {
+        nas = s; let ext = o.str("name").cut.ext.dropFirst().lowercased()
+        if let sp = o.text("space") { guard ["SYNO.Foto", "SYNO.FotoTeam"].contains(sp), let p = try? Syno.photo(o.str("unit"), o.str("key")) else { return nil }; api = sp + ".Download"; ver = 1; ask = p } else { api = "SYNO.FileStation.Download"; ver = 2; ask = Syno.file(o.str("path")) }
+        type = (UTType(filenameExtension: ext) ?? .mpeg4Movie).identifier; asset = AVURLAsset(url: URL(string: "polka-film://film/\(UUID().uuidString)")!)
+        super.init(); asset.resourceLoader.setDelegate(self, queue: .main)
+    }
+    deinit { going.values.forEach { $0.cancel() } }
+    func watch(_ i: AVPlayerItem) { eye = i.observe(\.status) { [weak self] i, _ in if i.status == .failed { DispatchQueue.main.async { self?.failed() } } } }
+
+    func resourceLoader(_ l: AVAssetResourceLoader, shouldWaitForLoadingOfRequestedResource r: AVAssetResourceLoadingRequest) -> Bool {
+        let nas = nas, api = api, ver = ver, ask = ask, type = type, k = ObjectIdentifier(r)
+        going[k] = Task { @MainActor [weak self] in
+            do {
+                let d = r.dataRequest, from = d?.requestedOffset ?? 0, to = d.map { $0.requestsAllDataToEndOfResource ? "" : String(from + Int64($0.requestedLength) - 1) } ?? "1"
+                let a = try await nas.open(api, ver, "download", ask, range: "bytes=\(from)-\(to)"); defer { a.drop() }
+                let all = a.status == 206 ? (a.header("Content-Range")?.split(separator: "/").last).flatMap { Int64($0) } : a.length
+                guard a.status == 206 || from == 0 else { throw Fault("range") } // a NAS that knows no pieces: only from the beginning
+                if let i = r.contentInformationRequest { i.contentType = type; i.contentLength = all ?? 0; i.isByteRangeAccessSupported = a.status == 206 }
+                var left = d.map { $0.requestsAllDataToEndOfResource ? Int64.max : Int64($0.requestedLength) } ?? 0
+                while left > 0, !Task.isCancelled, let b = try await a.next() { let c = Int64(b.count) > left ? b.prefix(Int(left)) : b; left -= Int64(c.count); d?.respond(with: c) }
+                if !Task.isCancelled { r.finishLoading() }
+            } catch { if !Task.isCancelled { r.finishLoading(with: error) } }
+            self?.going[k] = nil
+        }
+        return true
+    }
+    func resourceLoader(_ l: AVAssetResourceLoader, didCancel r: AVAssetResourceLoadingRequest) { going.removeValue(forKey: ObjectIdentifier(r))?.cancel() }
+}

@@ -1,0 +1,40 @@
+# Builds the iPhone app and runs it in a simulator. No secrets and no rights here, nothing is signed: the app for a phone is signed in Xcode by the one who puts it there.
+name: ios
+on:
+  push:
+    branches: [ios]
+permissions: {}
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  sim:
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15, macos-26] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - name: Get the sources
+        run: git init -q . && U="https://github.com/$GITHUB_REPOSITORY"; { git fetch -q --depth 1 "$U" "$GITHUB_SHA" || git fetch -q --depth 1 "$U" "$GITHUB_REF"; } && git checkout -q FETCH_HEAD
+      - name: Tools
+        run: |
+          python3 -m pip install -q --break-system-packages pillow || python3 -m pip install -q pillow
+          xcodebuild -version; xcrun simctl list runtimes | grep iOS
+      - name: The core
+        run: |
+          swift build --package-path ios/Core 2>&1 | grep -E "error|warning|Compiling|Build" | tail -30
+          python3 ios/test_core.py "$(swift build --package-path ios/Core --show-bin-path)/probe"
+      - name: Build
+        run: |
+          cd ios; b() { xcodebuild -project Polka.xcodeproj -scheme Polka "$@" > /tmp/x.txt 2>&1 || { grep -E "error:|warning:" /tmp/x.txt | sort -u | head -60; tail -5 /tmp/x.txt; return 1; }; grep "warning:" /tmp/x.txt | sort -u | head -20; true; }
+          b -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd POLKA_FLAGS=POLKA_TEST build
+          b -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/dr CODE_SIGNING_ALLOWED=NO build
+          A=/tmp/dr/Build/Products/Release-iphoneos/Polka.app; du -sh $A; ls $A; ! grep -q POLKA_PORT $A/Polka # what the tests hold on to must not be in it
+      - name: Simulator
+        run: |
+          echo "127.0.0.1 nas.polka.example nas.local" | sudo tee -a /etc/hosts
+          D=$(xcrun simctl list devices available -j | python3 -c "import json,sys; l=[x for k,v in json.load(sys.stdin)['devices'].items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]; print(l[-1]['udid'])")
+          xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" -b | tail -1; xcrun simctl list devices booted | grep Booted
+      - name: The app on iPhone
+        run: SHOW=${{ matrix.os == 'macos-26' && '1' || '' }} python3 ios/run_sim.py /tmp/dd/Build/Products/Debug-iphonesimulator/Polka.app
