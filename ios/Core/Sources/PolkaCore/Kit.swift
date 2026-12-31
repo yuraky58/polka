@@ -56,7 +56,7 @@ public struct Fault: Error { public let word: String; public init(_ w: String) {
 public enum Errors {
     private static let plain: [String: String] = Dictionary(uniqueKeysWithValues:
         "MAINDUP MAINOTHER MAINBLIND NOARC GITHUB BADNEWS NOTV TVAWAY CAST CASTFILE BIG PAIRED FOLDER LAN PLAIN PERMISSION BIGTEXT BINARY MIXED CHARS CLASH BIGKEY STORAGE SSHDROP".split(separator: " ").map { (String($0), $0.lowercased()) }
-        + [("NOT_DSM", "notdsm"), ("NOT_IMAGE", "notimage"), ("ARCFILE", "arcfile"), ("ARCFORM", "arcfile"), ("lock", "lock"), ("nolock", "nolock")])
+        + [("NOT_DSM", "notdsm"), ("NOT_IMAGE", "notimage"), ("ARCFILE", "arcfile"), ("ARCFORM", "arcfile"), ("later", "later"), ("lock", "lock"), ("nolock", "nolock")])
     private static let heads = [("INSIDE ", "inside:"), ("CAM ", "cam:"), ("QB ", "qb:"), ("ARR ", "arr:"), ("IM ", "im:"), ("QUICK ", "quick:"), ("SSHALG ", "sshalg:"), ("SSHBAD ", "sshbad:"), ("OTHERCERT ", "othercert:"), ("TV ", "tv:"), ("MANY ", "many:")]
 
     public static func of(_ e: Error) -> String {

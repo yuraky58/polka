@@ -33,7 +33,7 @@ def E(js): return ask(js=js)
 def act(w, arg="", t=20): return ask(t, do=w, arg=arg)
 def native(m, a={}, t=20):
     """The answer of the bridge: [true, value] or [false, code]."""
-    k = "r%d" % next(num); E("window.%s=null;native(%s,%s).then(v=>{%s=[true,v===undefined?null:v]},e=>{%s=[false,String(e)]});1" % (k, J(m), J(a), k, k)); return until(lambda: E(k), t) or [None, None]
+    k = "_r%d" % next(num); E("window.%s=null;native(%s,%s).then(v=>{%s=[true,v===undefined?null:v]},e=>{%s=[false,String(e)]});1" % (k, J(m), J(a), k, k)); return until(lambda: E(k), t) or [None, None]
 def shot(k, show=True):
     f = f"{OUT}/{k}.png"; sim("io", "booted", "screenshot", f)
     if show and os.environ.get("SHOW"): # archives cannot be fetched from everywhere, logs can
@@ -76,7 +76,7 @@ def main():
     ck(not E("!!document.querySelector('#list img[src=\"x\"]')") and E("[...document.querySelectorAll('#list .nm')].some(e=>e.textContent.includes('<img'))"), "a name that looks like code is only text")
     E("openIt(S.items.find(f=>f.name==='IMG_2041.jpg'));1"); ck(until(lambda: E("[...document.querySelectorAll('.view img')].some(i=>i.naturalWidth>100)")), "a picture is looked at"); time.sleep(1); shot("A1picture")
     r = native("full", dict(space=None, id=D + "/IMG_2041.jpg", key="1", auto=False)); ck(r[0] and r[1]["w"] == 3000 and r[1]["h"] == 2000, "its original: %s" % str(r)[:120])
-    E("window.im=new Image();im.src='/full?n=%s';1" % (r[1] or {}).get("n") if r[0] else "1"); ck(until(lambda: E("im.naturalWidth"), 8) == 3000, "and it gets to the page"); E("closeAll();1")
+    E("window._im=new Image();_im.src='/full?n=%s';1" % (r[1] or {}).get("n") if r[0] else "1"); ck(until(lambda: E("_im.naturalWidth"), 8) == 3000, "and it gets to the page"); E("closeAll();1")
     E("openIt(S.items.find(f=>f.name.endsWith('.txt')&&f.size===900));1"); ck(until(lambda: E("[...document.querySelectorAll('textarea,.codev')].some(e=>(e.value||e.textContent).includes('stroka 2'))")), "a text is looked at"); shot("A2text"); E("closeAll();1")
     up = lambda o, k="download": native(k, dict(items=[o])); docs = data() + "/Documents"; have = lambda n: until(lambda: os.path.exists(docs + "/" + n), 25)
     ck(up(dict(name="../../x.txt", path=note))[0] and have(".._.._x.txt"), "a download with a wicked name stays in its folder: %s" % os.listdir(docs)); shot("A3done")
@@ -85,7 +85,7 @@ def main():
     up(dict(name="заметки.txt", path=note), "open"); ck(until(lambda: "QLPreview" in str(act("top")), 15), "a file opens in the window of iOS: %s" % act("top")); time.sleep(2); shot("A5open"); act("shut")
     up(dict(name="заметки.txt", path=note), "share"); ck(until(lambda: "Activity" in str(act("top")), 15), "a file is shared: %s" % act("top")); time.sleep(1); shot("A6share"); act("shut")
     native("play", dict(item=dict(name="film.mp4", path="/backup/film.mp4", size=1), at=0)); time.sleep(5); ck("AVPlayer" in str(act("top")), "a film plays: %s, at %s" % (act("top"), act("film"))); ck((act("film") or 0) > .5, "and moves on"); shot("A7film"); act("shut")
-    ck(native("peek", {}) == [False, "later"], "what is not there yet answers with a code"); ck(native("textGet", dict(path="/no")) [0] is False, "a missing file answers too")
+    r = native("peek", {}); ck(r == [False, "later"], "what is not there yet answers with a code: %s" % r); ck(native("textGet", dict(path="/no")) [0] is False, "a missing file answers too")
 
     # the walls
     E("location.href='https://example.org/';1"); time.sleep(1.5); ck(E("location.href").startswith("polka://app/index.html"), "the page does not go elsewhere: " + E("location.href"))
@@ -104,17 +104,19 @@ def main():
     # what lies on the disk
     stop(); all_ = files(data()); sids = [x for x in (M.SID["ok"],) if x]; sec = [PASS.encode(), b"p&ss=", b"p%26ss"] + [str(x).encode() for x in sids]; hit = [f for f in all_ if any(s in open(f, "rb").read() for s in sec)]
     ck(not hit, "no password and no session in %d files: %s" % (len(all_), hit[:3])); hit = [os.path.relpath(f, data()) for f in all_ if b"127.0.0.1" in open(f, "rb").read()]; ck(not hit, "nor the address: %s" % hit[:5])
-    log = sim("spawn", "booted", "log", "show", "--last", "20m", "--info", "--debug", "--predicate", 'process == "Polka"', t=300).stdout; ck("p&ss" not in log and "p%26ss" not in log and not any(str(x) in log for x in sids), "nor in the log of the system, %d lines" % log.count("\n")); n = [l for l in log.splitlines() if "5001" in l]; print("INFO lines with the address:", len(n), n[:2])
-    f = [l for l in log.splitlines() if re.search(r"Fatal error|\*\*\* Terminating|crash", l)]; ck(not f, "nothing has crashed: %s" % f[:2])
+    log = sim("spawn", "booted", "log", "show", "--last", "20m", "--info", "--debug", "--predicate", 'process == "Polka"', t=300).stdout; ck("p&ss" not in log and "p%26ss" not in log and not any(str(x) in log for x in sids), "nor in the log of the system, %d lines" % log.count("\n")); n = [l for l in log.splitlines() if re.search(r"127\.0\.0\.1(?!:5990)", l)]; ck(not n, "and no address there: %s" % n[:2])
+    f = [l for l in log.splitlines() if re.search(r"Fatal error|\*\*\* Terminating|EXC_BAD", l)]; ck(not f, "nothing has crashed: %s" % f[:2])
 
     # after a stop
-    ck(start() and until(lambda: E("!!document.querySelector('.dock')&&S.signed"), 30), "after a stop it comes back signed in"); ck(until(lambda: E("document.querySelectorAll('.tube').length>5"), 30), "and the disks are there again"); ck(E("mem.get('skin','')") == "flow", "the page remembers its settings"); shot("C1again")
+    ck(start() and until(lambda: E("!!document.querySelector('.dock')&&S.signed"), 30), "after a stop it comes back signed in"); ck(until(lambda: E("document.querySelectorAll('.tube').length>5"), 30), "and the disks are there again"); ck(E("mem.get('skin','')") == "flow", "the page remembers its settings"); shot("C1again"); E("mem.set('theme','light');theme();draw();1"); time.sleep(1.5); shot("C1light"); E("mem.set('theme','dark');theme();draw();1")
     # another certificate at the same address
     stop(); nas.shutdown(); nas.server_close(); time.sleep(1); nas = M.serve(5001, "/tmp/two.pem"); n = len(M.LOGINS); start(); time.sleep(4); r = native("api", dict(api="SYNO.FileStation.List", version=2, method="list_share", params={})); ck(r[0] is False and str(r[1]).startswith("cert:") and len(M.LOGINS) == n, "a changed certificate stops the sign-in: %s" % str(r)[:60]); shot("C2cert")
     stop(); nas.shutdown(); nas.server_close(); time.sleep(1); nas = M.serve(5001, "/tmp/one.pem"); start(); until(lambda: E("document.querySelectorAll('.tube').length>5"), 30)
     # leaving the NAS
     up(dict(name="заметки.txt", path=note), "open"); until(lambda: "QLPreview" in str(act("top")), 15); E("tab('files');go(%s);1" % J(D)); time.sleep(2); C = data() + "/Library/Caches/polka"; was = [os.path.relpath(f, C) for f in files(C)]; ck(any(x.startswith("thumbs") for x in was) and any(x.startswith("lend") for x in was), "there was something to erase: %d files" % len(was))
     r = native("logout", dict(id=E("S.cur"))); time.sleep(1); left = files(C); ck(r[0] and not r[1]["list"][0]["signed"] and not left, "leaving erases the password, the previews and the copies: %s" % left[:3]); ck("QLPreview" not in str(act("top")) and os.path.exists(docs + "/brk.bin"), "what was open is closed, downloads stay"); ck(native("api", dict(api="SYNO.FileStation.List", version=2, method="list_share", params={}))[1] == "auth:400", "and the way in is shut"); stop(); start(); ck(until(lambda: E("!S.signed&&!!document.querySelector('.login')"), 20), "also after a stop"); shot("C3left")
+    h = E("innerHeight"); print("INFO keyboard", act("keys")); E("const _p=[...document.querySelectorAll('.login input')].find(i=>i.type==='password');_p.focus();1"); ck(until(lambda: E("innerHeight") < h - 150, 10), "the keyboard takes its height from the page: %s of %s" % (E("innerHeight"), h)); time.sleep(1.5); shot("D1keys")
+    ck(E("(()=>{const r=document.activeElement.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()"), "the field stays in sight"); E("document.activeElement.blur();1"); ck(until(lambda: E("innerHeight") == h, 10), "and gives it back")
     # signed in once more, then the app is taken off and put on again
     r = native("login", dict(url="https://127.0.0.1:5001", user="anna", **{"pass": PASS}, otp="", remember=True, pin=":".join(re.findall("..", fp.upper())))); ck(r[0], "signed in again: %s" % str(r)[:80]); stop(); sim("uninstall", "booted", B); sim("install", "booted", APP, t=300); start(); ck(native("boot")[1]["list"] == [], "a new installation finds nothing of the old one")
     # App Transport Security: which addresses does iOS let through?

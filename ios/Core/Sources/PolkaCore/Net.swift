@@ -78,6 +78,9 @@ public final class Net: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     public override init() {
         super.init(); let c = URLSessionConfiguration.ephemeral
         c.httpCookieStorage = nil; c.httpShouldSetCookies = false; c.urlCache = nil; c.requestCachePolicy = .reloadIgnoringLocalCacheData; c.urlCredentialStorage = nil
+        #if canImport(Security)
+        c.tlsMinimumSupportedProtocolVersion = .TLSv12
+        #endif
         c.httpMaximumConnectionsPerHost = 12; c.timeoutIntervalForResource = 7 * 86400
         let q = OperationQueue(); q.maxConcurrentOperationCount = 1
         session = URLSession(configuration: c, delegate: self, delegateQueue: q)

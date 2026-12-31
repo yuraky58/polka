@@ -15,7 +15,8 @@
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
-		<key>NSAllowsLocalNetworking</key><true/>
+		<!-- With NSAllowsLocalNetworking alone iOS refuses a certificate made by the NAS itself as soon as the NAS has a name of its own (tested), whatever the person has agreed to. The rules are kept by Net.swift: TLS 1.2 or newer, a chain that the system trusts or the very fingerprint the person has confirmed, no redirects. -->
+		<key>NSAllowsArbitraryLoads</key><true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key><string>Polka подключается к вашему NAS в домашней сети.</string>
 	<key>UIFileSharingEnabled</key><true/>

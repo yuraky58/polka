@@ -14,16 +14,26 @@ enum Probe {
         }
         Task.detached { while true { do { try await step("http://127.0.0.1:\(port)/") } catch { try? await nap(300) } } }
     }
-    private static func post(_ u: String, _ o: Obj) async throws -> Data { var r = URLRequest(url: URL(string: u)!); r.httpMethod = "POST"; r.httpBody = Data(Json.text(o).utf8); r.timeoutInterval = 40; return try await URLSession.shared.data(for: r).0 }
+    private static let line = URLSession(configuration: .ephemeral)
+    private static func post(_ u: String, _ o: Obj) async throws -> Data { var r = URLRequest(url: URL(string: u)!); r.httpMethod = "POST"; r.httpBody = Data(Json.text(o).utf8); r.timeoutInterval = 40; return try await line.data(for: r).0 }
     private static func step(_ u: String) async throws {
         guard let q = Json.parse(try await post(u + "next", [:])) as? Obj, let n = q["n"] as? Int else { return }
         var a: Obj = ["n": n]
         do {
             if let js = q.text("js") {
-                a["v"] = try await MainActor.run { page!.web! }.evaluateJavaScript(js) ?? NSNull()
+                a["v"] = try await MainActor.run { page!.web! }.evaluateJavaScript(js) as Any
             } else if let w = q.text("do") { a["v"] = try await act(w, q.str("arg")) }
         } catch { a["e"] = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? "\(error)" }
         _ = try await post(u + "said", a)
+    }
+    /// WebKit opens the keyboard only after a real finger; a test has none, so it says that there was one.
+    private static func freeKeys() -> Bool {
+        typealias F = @convention(c) (Any, Selector, UnsafeRawPointer, Bool, Bool, Bool, Any?) -> Void
+        let s = sel_getUid("_elementDidFocus:userIsInteracting:blurPreviousNode:activityStateChanges:userObject:")
+        guard let c = NSClassFromString("WKContentView"), let m = class_getInstanceMethod(c, s) else { return false }
+        let old = unsafeBitCast(method_getImplementation(m), to: F.self)
+        let new: @convention(block) (Any, UnsafeRawPointer, Bool, Bool, Bool, Any?) -> Void = { me, a, _, b, c, d in old(me, s, a, true, b, c, d) }
+        method_setImplementation(m, imp_implementationWithBlock(new)); return true
     }
     @MainActor private static func act(_ w: String, _ arg: String) async throws -> Any {
         guard let p = page else { return NSNull() }
@@ -35,6 +45,7 @@ enum Probe {
         case "go": _ = p.web.load(URLRequest(url: URL(string: arg)!)); try await nap(700); return p.web.url?.absoluteString ?? ""
         case "film": return (top() as? AVPlayerViewController)?.player?.currentTime().seconds ?? -1
         case "covered": return covered
+        case "keys": return freeKeys()
         default: return NSNull()
         }
     }
