@@ -202,14 +202,22 @@ async function listDir(p) {
 /* The beat comes from Android while a long work goes on: out of sight the page's own clock may tick once a minute. */
 const WAITS = new Set(), wait = ms => new Promise(r => { const w = { at: Date.now() + ms, go() { clearTimeout(t); WAITS.delete(w); r(); } }, t = setTimeout(() => w.go(), ms); WAITS.add(w); });
 const waitsDue = () => [...WAITS].forEach(w => { if (Date.now() >= w.at) w.go(); });
-async function task(name, ver, params, title, secret) { // long server-side jobs: copy, move, delete
-  const t = await (secret ? fsSafe : FS)(name, ver, 'start', params), id = J(t.taskid); let s, bar, stopped = false, d = {}, miss = 0;
-  const timer = setTimeout(() => { s = sheet(x => x.set(h('h2', null, title), h('div', { className: 'bar' }, bar = h('i', { style: { width: '0%' } })), h('div', { className: 'btns' }, h('button', { className: 'btn', on: { click: () => { stopped = true; } } }, _t('Остановить')), h('button', { className: 'btn', on: { click: () => x.close() } }, _t('Свернуть'))))); }, 700);
-  try { for (;;) { if (stopped) { await FS(name, ver, 'stop', { taskid: id }); toast(_t('Остановлено')); return false; }
+/* Long server-side jobs: copy, move, delete. The window may be put away, then the strip above the bar shows how far it is. */
+const TASKS = [];
+/* What to say beside the bar: DSM counts bytes for copying and moving, for other jobs it tells only the share. */
+function taskSay(t, brief) { const l = []; if (brief && t.speed > 0) { /* the ring beside it has the share */ } else if (t.all > 0) l.push(_t`${bytes(Math.min(t.done, t.all))} из ${bytes(t.all)}`); else if (t.pc > 0) l.push(Math.floor(t.pc) + ' %'); if (t.speed > 0) { l.push(_t`${bytes(t.speed)}/с`); const s = (t.all - t.done) / t.speed; if (t.all > t.done && s < 864e3) l.push(_t`осталось ${s < 60 ? _t`${Math.max(5, Math.ceil(s / 5) * 5)} с` : s < 3600 ? _t`${Math.round(s / 60)} мин` : _t`${Math.floor(s / 3600)} ч ${Math.round(s % 3600 / 60)} мин`}`); } return l.join(', '); }
+/* The speed of the last ten seconds, so that it does not jump at every answer. */
+function taskPace(t, d, now) { t.pc = Math.max(0, Math.min(100, num(d.progress) * 100)); const n = num(d.processed_size), a = num(d.total); if (d.processed_size == null || !(a > 0)) return; t.done = n; t.all = a; const p = t.pts; if (p.length && n < p[p.length - 1][1]) p.length = 0; p.push([now, n]); while (p.length > 2 && now - p[1][0] > 1e4) p.shift(); const dt = now - p[0][0]; t.speed = dt >= 1500 ? (n - p[0][1]) / dt * 1000 : 0; }
+async function task(name, ver, params, title, secret) {
+  const j = await (secret ? fsSafe : FS)(name, ver, 'start', params), id = J(j.taskid), t = { title, pc: 0, done: 0, all: 0, speed: 0, pts: [], view: null, stop: false }; let d = {}, miss = 0;
+  const show = () => { if (t.bar) { t.bar.style.width = t.pc + '%'; t.say.textContent = taskSay(t); } };
+  t.open = () => { if (t.view && layers.includes(t.view)) return; t.view = sheet(x => { x.set(h('h2', null, title), h('div', { className: 'bar' }, t.bar = h('i', { style: { width: '0%' } })), t.say = h('p', { className: 'tsay', role: 'status' }), h('div', { className: 'btns' }, h('button', { className: 'btn', on: { click: () => { t.stop = true; } } }, _t('Остановить')), h('button', { className: 'btn', on: { click: () => x.close() } }, _t('Свернуть')))); show(); }, () => jobDraw()); jobDraw(); };
+  const timer = setTimeout(t.open, 700); TASKS.push(t);
+  try { for (;;) { if (t.stop) { await FS(name, ver, 'stop', { taskid: id }); toast(_t('Остановлено')); return false; }
     try { d = await FS(name, ver, 'status', { taskid: id }); miss = 0; } catch (e) { if (!NETERR.includes(e) || ++miss > 20) throw e; await wait(2000); continue; } // the NAS goes on working while the phone changes networks
     if (d.error) throw 'dsm:' + (d.error.code || d.error); if (d.finished) return true;
-    if (bar) bar.style.width = Math.max(0, d.progress || 0) * 100 + '%'; await wait(400); } }
-  finally { clearTimeout(timer); if (s) s.close(); }
+    taskPace(t, d, Date.now()); show(); jobDraw(); await wait(t.pts.length > 20 ? 1000 : 400); } }
+  finally { clearTimeout(timer); TASKS.splice(TASKS.indexOf(t), 1); if (t.view && layers.includes(t.view)) t.view.close(); jobDraw(); }
 }
 let loadId = 0, slide = '';
 /* The place in a folder. While it is still being read there is nothing to scroll, and that must not pass for its top. */

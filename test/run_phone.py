@@ -56,6 +56,11 @@ def main():
     start=lambda:sh("shell","am","start","-W","-n",P+"/.MainActivity")
     try:
         start(); link(); steps(E,shot,ck,fp); pid=box["pid"]
+        # the look that watches the NAS lives in Java alone: whole, refused in parts, out of reach
+        def look(): E("window.lk_=null;native('watchNow').then(r=>{lk_=r},e=>{lk_={bad:String(e)}});1"); until(lambda:E("!!lk_"),90); return E("lk_") or {}
+        E("native('watch',{on:true,docker:true}).then(w=>{S.watch=w});1"); time.sleep(1); r=look(); ck(r.get("state") and r["state"][0].get("ok") and not r["state"][0].get("why") and not [x for x in r["silent"] if x["part"] not in("arc","pkg")],"the look at the NAS goes through: %s"%json.dumps(r)[:400])
+        M.NON_ADMIN[0]=True; r=look(); M.NON_ADMIN[0]=False; ck(r.get("state") and r["state"][0].get("ok") and all(x["part"] for x in r["silent"]),"what is refused does not stop the rest: %s"%json.dumps(r)[:400])
+        sh("reverse","--remove","tcp:5001"); r=look(); sh("reverse","tcp:5001","tcp:5901"); ck(r.get("state") and r["state"][0].get("why") and [x["why"] for x in r["silent"] if not x["part"]],"out of reach: named, with the reason: %s"%json.dumps(r)[:400]); E("closeAll();watchSheet();1"); time.sleep(1); shot("9watch"); r=look(); ck(r["state"][0].get("ok") and not r["state"][0].get("why"),"and well again when it is back"); E("closeAll();1")
         E("void disksPage();1"); until(lambda:E("layers.length")==1); sh("shell","input","keyevent","4"); ck(until(lambda:E("layers.length")==0,8),"the Back button closes a page")
         sh("shell","settings","put","system","accelerometer_rotation","0"); sh("shell","settings","put","system","user_rotation","1"); ck(until(lambda:E("innerWidth>innerHeight"),15),"turned on its side"); time.sleep(1); shot("9side"); sh("shell","settings","put","system","user_rotation","0"); ck(until(lambda:E("innerWidth<innerHeight"),15) and E("S.signed"),"and back, still signed in")
         sh("shell","input","keyevent","3"); time.sleep(4); start(); time.sleep(1); ck(sh("shell","pidof",P)==pid and E("!!document.querySelector('.dock')"),"left and returned: the same app goes on")
