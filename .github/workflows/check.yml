@@ -5,6 +5,9 @@ on:
     branches: ['**'] # not the tags: a release stands on a commit that has been checked already
   pull_request:
 permissions: {}
+concurrency: # a newer change of a branch makes the older check of it needless
+  group: ${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   check:
     runs-on: ubuntu-24.04
@@ -44,7 +47,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -q
-          sudo apt-get install -yq openjdk-21-jdk aapt apksigner zipalign dalvik-exchange libandroid-23-java android-framework-res python3-websocket
+          sudo apt-get install -yq openjdk-21-jdk aapt apksigner zipalign dalvik-exchange libandroid-23-java android-framework-res python3-websocket python3-pil ffmpeg
       - name: Build
         run: |
           export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 PATH=/usr/lib/jvm/java-21-openjdk-amd64/bin:$PATH
