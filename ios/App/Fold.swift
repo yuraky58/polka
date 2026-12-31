@@ -25,7 +25,7 @@ struct Fold: Equatable {
     /// What the page needs to know. The panes meet at the fold itself, also when iOS has taken a strip at the side for the clock and the camera; while the phone is half open nothing to press lies on the fold.
     var css: String {
         let mid = (from + to) / 2, gap = bent ? (to - from + 1) / 2 : 0
-        if across { return bent ? ":root.wide .shade{justify-content:flex-start;padding-top:\(to)px}:root.wide .sh{max-height:calc(100% - 14px)}" : "" }
+        if across { return bent ? ":root .shade{padding-top:\(to)px}:root.wide .shade{justify-content:flex-start}:root .sh{max-height:calc(100% - 14px)}" : "" }
         var s = ":root.fold{--split:\(mid)px!important}.fold .shade{padding-left:\(mid)px}.fold .sh{width:calc(100vw - \(mid + 28)px)}"
         if gap > 0 {
             s += ".fold .page.left{padding-right:\(gap)px}.fold .side,.fold .spage:not(.master,.finder),.fold .tpage:not(.scan){padding-left:\(gap)px}.fold .spage.master>.top,.fold .spage.master>.scroll{width:calc(var(--split) - var(--rail) - \(gap)px)}.fold .shade{padding-left:\(mid + gap)px}.fold .sh{width:calc(100vw - \(mid + gap + 28)px)}.fold .dash2{grid-template-columns:calc(var(--split) - var(--rail) - \(gap)px) minmax(0,1fr);column-gap:\(gap * 2)px}"

@@ -44,4 +44,4 @@ jobs:
           D=$(ON=${{ matrix.on }} python3 ios/run_sim.py device)
           xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" -b | tail -1; xcrun simctl list devices booted | grep Booted
       - name: The app
-        run: SHOW=${{ matrix.on != 'iphone' && '1' || '' }} ROOMS=${{ matrix.on != 'iphone' && matrix.on || '' }} python3 ios/run_sim.py /tmp/dd/Build/Products/Debug-iphonesimulator/Polka.app
+        run: SHOW=${{ (matrix.on != 'iphone' || matrix.os == 'xcode-27') && '1' || '' }} ROOMS=${{ matrix.on != 'iphone' && matrix.on || '' }} python3 ios/run_sim.py /tmp/dd/Build/Products/Debug-iphonesimulator/Polka.app

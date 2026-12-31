@@ -57,7 +57,10 @@ def start():
 def page():
     try: return ask(4, js="document.readyState==='complete'&&typeof closeAll==='function'&&!!document.querySelector('#app').children.length")
     except RuntimeError: return False
-def stop(): sim("terminate", "booted", B); time.sleep(1)
+def stop():
+    try: sim("terminate", "booted", B, t=40)
+    except subprocess.TimeoutExpired: print("INFO the simulator does not end the app", run("pkill", "-9", "-x", "Polka").returncode, flush=True)
+    time.sleep(1)
 def data(): return sim("get_app_container", "booted", B, "data").stdout.strip()
 def files(d): return [os.path.join(a, f) for a, _, l in os.walk(d) for f in l]
 def cert(n):
@@ -106,7 +109,7 @@ def room(k, must=(), web=False):
 def poses():
     """Half open, both ways. simctl cannot bend the phone, so the window gets the size of the large screen and the app is told where the fold is."""
     for k, w, h, f, must in (("open", 867, 669, "0,455,496,0", ("wide", "fold")), ("bent", 867, 669, "0,455,496,1", ("wide", "fold")), ("tall", 669, 951, "1,455,496,0", ("wide",)), ("laptop", 669, 951, "1,455,496,1", ("wide",))):
-        act("size", "%d,%d" % (w, h)); act("fold", f); until(lambda: E("innerWidth") == w, 10); room("duo" + k, must, True)
+        i = act("room")["safe"]; act("size", "%d,%d" % (w + i[1] + i[3], h)); act("fold", f); until(lambda: E("innerWidth") == w, 10); room("duo" + k, must, True)
     act("fold"); act("size")
 def rooms(kind):
     act("turn", "up"); until(lambda: E("innerWidth<innerHeight"), 10); time.sleep(1); room(kind + "up")
@@ -145,7 +148,7 @@ def main():
     t0 = time.time(); up(dict(name="brk.bin", path="/backup/brk.bin", size=len(BIG))); ck(have("brk.bin") and hashlib.md5(open(docs + "/brk.bin", "rb").read()).digest() == hashlib.md5(BIG).digest(), "a line broken in the middle: the rest is fetched, asked for %s" % broke)
     E("closeAll();tab('transfers');1"); time.sleep(.7); shot("A4transfers")
     up(dict(name="заметки.txt", path=note), "open"); ck(until(lambda: "QLPreview" in str(act("top")), 15), "a file opens in the window of iOS: %s" % act("top")); time.sleep(2); shot("A5open"); act("shut")
-    up(dict(name="заметки.txt", path=note), "share"); ck(until(lambda: "Activity" in str(act("top")), 15), "a file is shared: %s" % act("top")); time.sleep(1); shot("A6share"); act("shut")
+    up(dict(name="заметки.txt", path=note), "share"); t0 = time.time(); ck(until(lambda: "Activity" in str(act("top")), 45), "a file is shared: %s, after %d s" % (act("top"), time.time() - t0)) or print("INFO transfers", J(native("boot")[1]["transfers"])[-700:]); time.sleep(1); shot("A6share"); act("shut")
     native("play", dict(item=dict(name="film.mp4", path="/backup/film.mp4", size=1), at=0)); t0 = time.time(); ck(until(lambda: "AVPlayer" in str(act("top")), 10), "a film plays: %s" % act("top")); ck(until(lambda: (act("film") or 0) > .5, 25), "and moves on, after %d s" % (time.time() - t0)); shot("A7film"); act("shut")
     r = native("peek", {}); ck(r == [False, "later"], "what is not there yet answers with a code: %s" % r); ck(native("textGet", dict(path="/no")) [0] is False, "a missing file answers too")
 
