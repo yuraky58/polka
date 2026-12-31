@@ -13,6 +13,7 @@ function uptime(s) { const [hh, mm] = String(s || '').split(':').map(num); if (!
 
 const DEAD = /^dsm:(106|107|119|150)$/; // the session is gone: a second try opens a new one, there is no need to show it
 async function nasLoad() {
+  if (isAny()) return anyLoad(); /* ANY */
   const me = S.cur; if (N.for !== me) Object.assign(N, { sys: null, util: null, hist: [], st: null, vols: null, err: '', user: false, for: me, copies: undefined, conts: null }); N.at = Date.now(); N.busy = true; const my = N.seq = (N.seq || 0) + 1, gone = () => S.cur !== me || my !== N.seq;
   try {
     N.sys = await syno('Core.System', 3, 'info').then(r => { if (gone()) throw 'gone'; return r; }); N.err = ''; N.dead = 0; N.user = false; draw();
@@ -30,7 +31,7 @@ async function nasTick() {
   if (S.signed && S.tab === 'nas' && !document.hidden && !layers.length && (N.copies || []).some(copyBusy) && Date.now() - (N.copyAt || 0) > 15000) { N.copyAt = Date.now(); copiesLoad(); }
   if (S.signed && S.tab === 'nas' && !document.hidden && !layers.length && !S.up && Date.now() - (N.devAt || 0) > 30000) { N.devAt = Date.now(); if (N.fans) fansLoad(); if (N.ups) upsLoad(); }
   if (polling || !S.signed || S.tab !== 'nas' || S.up || document.hidden || !N.sys || N.err) return; polling = true; const me = S.cur, my = N.run = (N.run || 0) + 1;
-  try { const u = await syno('Core.System.Utilization', 1, 'get'); if (me === S.cur && my === N.run) { N.util = u; const net = (u.network || []).find(n => n.device === 'total') || {}; N.hist.push({ cpu: num(u.cpu.user_load) + num(u.cpu.system_load) + num(u.cpu.other_load), mem: num(u.memory.real_usage), rx: num(net.rx), tx: num(net.tx) }); if (N.hist.length > 40) N.hist.shift(); const g = $('#live'); if (g) g.replaceWith(live()); if (skin().conts && Date.now() - (N.contAt || 0) > 15000) contsLoad(); } }
+  try { const u = await syno('Core.System.Utilization', 1, 'get'); if (me === S.cur && my === N.run) { N.util = u; const net = (u.network || []).find(n => n.device === 'total') || {}; N.hist.push({ cpu: num(u.cpu.user_load) + num(u.cpu.system_load) + num(u.cpu.other_load), mem: num(u.memory.real_usage), rx: num(net.rx), tx: num(net.tx) }); if (N.hist.length > 40) N.hist.shift(); const g = $('#live'); if (g) g.replaceWith(live()); if (skin().conts && !isAny() && Date.now() - (N.contAt || 0) > 15000) contsLoad(); } }
   catch (e) { if (my === N.run && NETERR.includes(e)) { N.err = e; draw(); } } if (my === N.run) polling = false;
 }
 setInterval(nasTick, 3000);
@@ -65,6 +66,7 @@ function disk(d) { const i = poolOf(d), p = i >= 0 ? N.st.storagePools[i] : null
 /* What is wrong with the disks and the volumes, in words. */
 const stoBad = () => N.st ? [...(N.st.disks || []).filter(d => level(d.status, d.smart_status) !== 'ok').map(d => (d.name || d.id) + ': ' + stateName(level(d.status) !== 'ok' ? d.status : d.smart_status)), ...(N.st.volumes || []).filter(v => level(v.status) !== 'ok').map(v => (v.vol_path || v.id).replace(/^\/?volume_?/, _t('Том ')) + ': ' + stateName(v.status))] : [];
 function drawNas() {
+  if (isAny()) return drawAny(); /* ANY */
   if (N.for !== S.cur || Date.now() - N.at > 60000) queueMicrotask(nasLoad);
   const p = S.list.find(x => x.id === S.cur) || {}, y = N.sys || {}, offline = comes(N.err) && !/^(cert|tls)/.test(N.err);
   const top = h('div', { className: 'top' }, h('h1', null, h('button', { className: 'pickh', on: { click: nasSheet } }, p.name || p.model || 'NAS', ic('chev'))), ib('search', _t('Поиск'), finder), again(() => { newsNow(); N.hand = true; return nasLoad(); }), ib('gear', _t('Настройки'), settings));

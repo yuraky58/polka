@@ -99,7 +99,7 @@ final class Store {
         JSONArray a = list(), b = new JSONArray();
         for (int i = 0; i < a.length(); i++) {
             JSONObject x = a.getJSONObject(i);
-            b.put(new JSONObject().put("id", x.getString("id")).put("url", x.getString("url")).put("user", x.getString("user")).put("name", x.optString("name"))
+            b.put(new JSONObject().put("id", x.getString("id")).put("url", x.getString("url")).put("user", x.getString("user")).put("name", x.optString("name")).put("at", x.optString("at"))
                 .put("model", x.optString("model")).put("macs", x.optJSONArray("macs")).put("wol", x.optJSONObject("wol")).put("home", x.optString("home")).put("qc", x.optString("qc")).put("qb", x.has("qb") ? new JSONObject().put("url", x.getJSONObject("qb").optString("url")).put("user", x.getJSONObject("qb").optString("user")) : JSONObject.NULL).put("arr", arrOpen(x)).put("im", x.has("im") ? new JSONObject().put("url", x.getJSONObject("im").optString("url")).put("home", x.getJSONObject("im").optString("home")).put("user", x.getJSONObject("im").optString("user")).put("version", x.getJSONObject("im").optString("version")) : JSONObject.NULL).put("signed", live.containsKey(x.getString("id")) || x.has("pass")));
         }
         return b;
@@ -117,6 +117,13 @@ final class Store {
         String id = o.getString("id"); put(o, false); link(o, s); live.put(id, s); current(id);
         return id;
     }
+    private static Any any(JSONObject o, String pw) throws IOException { return new Any(o.optString("url"), o.optString("user"), pw, o.has("sshKey") ? o.optString("sshKey") : null, o.optString("at")); }
+    /** ANY: signs in to a NAS that is not Synology. It is kept only when it has let us in. */
+    void any(String url, String user, String pass, String key, String at, boolean keep) throws Exception {
+        JSONObject o = null; JSONArray a = list(); for (int i = 0; i < a.length(); i++) { JSONObject x = a.getJSONObject(i); if (x.optString("url").equals(url) && x.optString("user").equals(user)) o = x; } if (o == null) o = new JSONObject().put("id", UUID.randomUUID().toString()).put("url", url).put("user", user);
+        if (key != null) o.put("sshKey", key); o.put("at", at); Any s = any(o, pass); s.login(""); JSONObject now = find(o.getString("id")); if (now != null) o = now; if (key != null) o.put("sshKey", key); o.put("at", s.shown()); if (s.kind().length() > 0) o.put("model", s.kind()); o.remove("pass"); if (keep) o.put("pass", seal(pass));
+        String id = o.getString("id"); put(o, false); Syno old = live.put(id, s); link(o, s); if (old != null && old != s) old.logout(); current(id);
+    }
     /** An address and an account stay in the list, the password goes away. */
     Syno forget(String id) throws JSONException { dropKey(id); synchronized (LOCK) { JSONObject o = find(id); if (o != null) { o.remove("pass"); o.remove("device"); o.remove("qb"); o.remove("arr"); o.remove("im"); put(o, false); } bits.remove(id); arrGone(id); return live.remove(id); } }
 
@@ -124,7 +131,7 @@ final class Store {
         Syno s = live.get(id); if (s != null) return s;
         JSONObject o = find(id); String pw = o == null || !o.has("pass") ? null : unseal(o.optString("pass"));
         if (pw == null) throw new Syno.ApiError(400, "SYNO.API.Auth");
-        s = new Syno(o.optString("url"), o.optString("user"), pw, o.has("device") ? unseal(o.optString("device")) : null, o.has("pin") ? o.optString("pin") : null);
+        s = Any.is(o.optString("url")) ? any(o, pw) : /* ANY */ new Syno(o.optString("url"), o.optString("user"), pw, o.has("device") ? unseal(o.optString("device")) : null, o.has("pin") ? o.optString("pin") : null);
         if (o.has("home")) { s.home(o.optString("home"), o.optString("homePin", null)); s.demand(o.optBoolean("homeSure")); } if (o.has("qc")) s.quick(o.optString("qc"));
         link(o, s); live.put(id, s); return s;
     } }

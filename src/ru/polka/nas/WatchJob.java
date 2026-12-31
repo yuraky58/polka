@@ -76,6 +76,7 @@ public class WatchJob extends JobService {
             Set<String> before = p.getStringSet("seen:" + id, new HashSet<String>()); Map<String, String> now = new LinkedHashMap<String, String>();
             try {
                 Syno s = store.syno(id); try { s.checkHome(); } catch (IOException e) { /* not at home */ }
+                if (s instanceof Any) { s.call("SYNO.FileStation.List", 2, "list_share", new HashMap<String, String>()); p.edit().remove("miss:" + id).remove("blind:" + id).putStringSet("seen:" + id, new HashSet<String>()).apply(); state(p, id, ""); continue; } // ANY: whether it answers is all that is asked
                 try { JSONObject st = s.call("SYNO.Storage.CGI.Storage", 1, "load_info", new HashMap<String, String>()); StatusWidget.report(c, id, st); now.putAll(Health.of(st, 55)); }
                 catch (Exception e) { if (whole(e)) throw e; missed(name, "disk", e); stay(before, now, "disk:", "smart:", "hot:", "vol:", "full:"); } // one refusal must not call off the rest
                 final boolean say = p.getBoolean("on", false) && p.getBoolean("copies", true); if (say || StatusWidget.any(c)) try { if (s.has("SYNO.Backup.Task")) { Map<String, String> q = new HashMap<String, String>(); q.put("additional", "[\"last_bkp_time\",\"next_bkp_time\",\"last_bkp_result\",\"is_modified\",\"last_bkp_progress\"]"); long t = System.currentTimeMillis(); t += TimeZone.getDefault().getOffset(t); JSONObject r = s.call("SYNO.Backup.Task", 1, "list", q); StatusWidget.copies(c, id, Copies.line(r, t)); if (say) now.putAll(Copies.of(r, t)); } }

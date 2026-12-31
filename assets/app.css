@@ -442,3 +442,5 @@ button.f.memo{display:flex;justify-content:space-between;align-items:center;widt
 .files:has(>.shm) .pad:not(.end){height:0}
 .jobon.dk .spage>.scroll{padding-bottom:158px}.jobon.dk.mus .spage>.scroll{padding-bottom:228px}.jobon.dk .spage .savebar{bottom:calc(158px + var(--sb))}.jobon.dk.mus .spage .savebar{bottom:calc(228px + var(--sb))}
 [data-g=shares] .long8,[data-a=shares] .long8,[data-t=shares] .long9{letter-spacing:-.055em!important}
+.anyb{margin-top:10px!important}.lfoot .anyb{background:none;box-shadow:none;color:var(--soft)}.anym h3{margin:0 0 4px}.anym .opt{padding-left:0;padding-right:0}
+/* figures of any NAS lead nowhere: history and disks belong to DSM */.anyp .live button{pointer-events:none}.anyp .live button p>svg{display:none}.anyp .live .k3{display:none}.anyp .live .k4{grid-column:1/-1}

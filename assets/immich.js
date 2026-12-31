@@ -5,7 +5,7 @@
    It tells beforehand how many pictures each month has, so the feed has its full height at once and nothing in it ever moves. */
 const IM = 'IMMICH', imOf = () => (S.list.find(x => x.id === S.cur) || {}).im || null, im = (m, p, q, b) => native('im', { m, p, q: q || null, b: b === undefined ? null : b });
 /* 'photos': ds, im or all; 'loads': ds, qb or all. What is not chosen is only not shown: nothing is stopped on the NAS. */
-const appOf = k => mem.get('app:' + k + ':' + S.cur, 'all'), appSet = (k, v) => mem.set('app:' + k + ':' + S.cur, v);
+const appOf = k => /* ANY */ isAny() ? k === 'photos' ? 'im' : 'qb' : mem.get('app:' + k + ':' + S.cur, 'all'), appSet = (k, v) => mem.set('app:' + k + ':' + S.cur, v);
 const imOn = () => !!imOf() && appOf('photos') !== 'ds', dsPhotos = () => !(imOf() && appOf('photos') === 'im');
 /* The space that is shown must be one that is there: another NAS may have no Immich. */
 function spaceFit() { const v = F.space === IM && !imOn() ? 'SYNO.Foto' : F.space !== IM && !dsPhotos() ? IM : F.space; if (v !== F.space) { F.space = v; F.open = null; F.sel = null; } if (v === IM ? F.view === '' : F.view === 'bin') F.view = 'feed'; }

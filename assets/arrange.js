@@ -10,7 +10,7 @@ const gridMoved = () => { if (mem.get('gridv', 1) >= 2) return; mem.set('gridv',
 const gridKeys = () => { gridMoved();
   const saved = listOf('grid'), off = listOf('gone') || [], on = barNow(), l = saved || GRIDWAS.filter(k => !(skin().skip || []).includes(k));
   const lost = [...Object.keys(TABS).filter(k => k !== 'nas'), ...barKeys()].filter(k => !l.includes(k)); // tabs and what waits for a wide screen
-  return [...new Set([...lost, ...l, ...(saved ? GRIDWAS : [])])].filter(k => !on.includes(k) && !off.includes(k)); };
+  return [...new Set([...lost, ...l, ...(saved ? GRIDWAS : [])])].filter(k => !on.includes(k) && !off.includes(k) && /* ANY */ fits(k)); };
 const slotName = k => k === 'arc' ? KNAME[arcKind()] || 'ARC' : SLOT[k][1], slotGo = k => TABS[k] ? () => tab(k) : SLOT[k][3];
 /* The colour goes with the button, not with the place. */
 const hueOf = k => { const n = Object.keys(SLOT).indexOf(k); return n % 5 ? 'c' + n % 5 : 'c0'; };

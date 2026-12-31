@@ -233,7 +233,7 @@ function photoSel() { const p = $('#app .page.ph'); if (!p || !F.sel || !p.query
 /* And back: only what is around the pictures is changed. Taken off the page and put on it again, they would count as not loaded and might blink. */
 function photoUnsel() { const p = $('#app > .page.ph.sel_'), g = F.grid; if (!p || !g || !g.mark || !g.wrap || !p.contains(g.wrap) || D.wide) return false;
   const n = drawPhotos(), a = p.querySelector('.host'), b = n.querySelector('.host'), kids = [...n.children], at = kids.indexOf(b); [...p.children].forEach(e => { if (e !== a) e.remove(); }); a.before(...kids.slice(0, at)); a.after(...kids.slice(at + 1)); p.className = n.className; if (!$('#app > .dock')) p.after(mainDock()); g.mark(); g.paint(); return true; }
-function drawPhotos() { F.net = false; spaceFit(); const im_ = F.space === IM;
+function drawPhotos() { if (isAny() && !imOf()) return drawAnyPhotos(); /* ANY */ F.net = false; spaceFit(); const im_ = F.space === IM;
   const host = h('div', { className: 'host ' + slide }), b = S.backup; let top, chips = null;
   if (F.sel) { top = photoSelTop(); if (!F.open && F.q == null) chips = photoSelHint(); }
   else if (F.q != null) { const i = h('input', { className: 'find', type: 'search', enterKeyHint: 'search', value: F.q, placeholder: im_ ? _t('Что на снимке: собака на пляже') : _t('Место, имя, камера, метка'), 'aria-label': _t('Поиск фото') }); top = h('form', { className: 'top in', on: { submit: e => { e.preventDefault(); F.q = i.value.trim(); i.blur(); if (F.q) draw(); } } }, ib('back', _t('Закрыть поиск'), () => { F.q = null; draw(); }), i, h('button', { type: 'submit', className: 'ib', 'aria-label': _t('Найти') }, ic('search'))); }

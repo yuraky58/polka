@@ -219,6 +219,13 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 DocsProvider.changed(this); Transfers.signed(this, store.currentId()); looksee();
                 return state();
             }
+            case "anyPort": { JSONArray l = a.getJSONArray("ports"); int[] n = new int[l.length()]; for (int i = 0; i < n.length; i++) n[i] = l.getInt(i); return Any.port(a.getString("host"), n); } // ANY
+            case "anyLogin": { // ANY
+                String host = a.getString("host"), key = a.isNull("trust") ? null : a.getString("trust");
+                try { store.any(Any.MARK + (host.indexOf(':') >= 0 ? "[" + host + "]" : host) + ":" + a.getInt("port"), a.getString("user"), a.getString("pass"), key, a.optString("at"), a.optBoolean("remember")); }
+                catch (IOException e) { String s = Errors.of(e); if (s.startsWith("anykey:") || s.startsWith("anychanged:")) return new JSONObject().put("need", s.startsWith("anykey:") ? "key" : "changed").put("fp", s.substring(s.indexOf(':') + 1)); throw e; }
+                DocsProvider.changed(this); Transfers.signed(this, store.currentId()); looksee(); return state();
+            }
             case "switch": store.current(a.getString("id")); pool.execute(new Runnable() { public void run() { route(); } }); return state();
             case "name": for (Iterator<String> i = a.keys(); i.hasNext(); ) { String k = i.next(); if (k.equals("name") || k.equals("model") || k.equals("macs") || k.equals("wol")) store.set(a.getString("id"), k, a.get(k)); } return state();
             case "leave": { String id = a.getString("id"); int n = 0, k = 0; JSONArray l = Pairs.list(this); for (int i = 0; i < l.length(); i++) if (id.equals(l.optJSONObject(i).optString("nas"))) n++; l = Offline.list(this); for (int i = 0; i < l.length(); i++) if (id.equals(l.optJSONObject(i).optString("nas"))) k++; JSONObject no = store.find(id), cb = Contacts.json(this); return new JSONObject().put("photos", id.equals(Backup.prefs(this).getString("nas", "")) && Backup.prefs(this).getBoolean("on", false)).put("contacts", id.equals(cb.optString("nas")) && cb.optBoolean("on")).put("ssh", store.ownKey(id) != null).put("qbit", no != null && no.has("qb")).put("immich", no != null && no.has("im")).put("arr", no == null || no.optJSONArray("arr") == null ? 0 : no.optJSONArray("arr").length()).put("pairs", n).put("offline", k).put("edits", Edits.waiting(this, id)).put("transfers", Transfers.left(id)); }

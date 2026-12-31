@@ -22,6 +22,8 @@ class Any extends Syno {
         host = url.substring(MARK.length(), c).replaceAll("^\\[|\\]$", ""); port = Integer.parseInt(url.substring(c + 1)); this.user = user; this.pass = pass; this.known = known; this.at = at == null || at.trim().length() == 0 ? null : tidy(at);
     }
     static boolean is(String url) { return url != null && url.startsWith(MARK); }
+    /** The first of these ports where an SSH server says its word, or 0. */
+    static int port(String host, int[] ports) { for (int p : ports) { Socket s = new Socket(); try { s.connect(new InetSocketAddress(host, p), 3500); s.setSoTimeout(4000); byte[] b = new byte[4]; new DataInputStream(s.getInputStream()).readFully(b); if (new String(b, "US-ASCII").equals("SSH-")) return p; } catch (IOException e) { } catch (IllegalArgumentException e) { } finally { try { s.close(); } catch (IOException e) { } } } return 0; }
     static String tidy(String p) { p = "/" + p.trim().replaceAll("/+", "/").replaceAll("^/|/$", ""); return p.equals("/") ? "/*" : p; }
     String shown() { return at; }
 
