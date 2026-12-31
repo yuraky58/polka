@@ -100,7 +100,7 @@ def room(k, must=(), web=False):
     for n, go in (("nas", "tab('nas')"), ("disks", "void disksPage()"), ("files", "tab('files')"), ("sheet", "settings()")):
         E("closeAll();%s;1" % go); time.sleep(1.2); ck(not E("document.documentElement.scrollWidth>innerWidth"), "%s, %s: fits" % (k, n)); shot(k + n, web)
         if f and f[3] and (not f[0] or n == "sheet"):
-            h = E("(([x,a,b])=>[...document.querySelectorAll('button,input,a')].filter(e=>{const r=e.getBoundingClientRect(),p=x?r.top:r.left,q=x?r.bottom:r.right;if(!r.width||q<=a+1||p>=b-1)return false;const m=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return m&&e.contains(m)}).map(e=>(e.className+' '+e.innerText).slice(0,40)))(%s)" % J(f[:3])); ck(not h, "%s, %s: nothing to press on the fold %s" % (k, n, h))
+            h = E("(([x,a,b])=>{const l=new Set();for(let p=a+3;p<b-2;p+=6)for(let q=4;q<(x?innerWidth:innerHeight);q+=8){const e=x?document.elementFromPoint(q,p):document.elementFromPoint(p,q),c=e&&e.closest('button,input,a');if(c&&getComputedStyle(c).opacity!=='0')l.add((c.className+' '+c.innerText).slice(0,40))}return [...l]})(%s)" % J(f[:3])); ck(not h, "%s, %s: nothing to press on the fold %s" % (k, n, h)) # what a finger would really meet there
         if f and not f[0] and n == "disks": x = E("(document.querySelector('.spage')||document.body).getBoundingClientRect().left"); ck(abs(x - (f[1] + f[2]) / 2) <= 1, "%s: the panes meet at the fold, %s of %s" % (k, x, f))
     E("closeAll();tab('nas');1"); return r
 def poses():
