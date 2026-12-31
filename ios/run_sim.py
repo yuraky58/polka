@@ -62,7 +62,14 @@ def go(s, q): # a line that breaks in the middle
 M.H.go = go
 def serve(port, pem):
     """As M.serve, but one client that breaks off its handshake does not hold up the others."""
-    import ssl; v = http.server.ThreadingHTTPServer(("127.0.0.1", port), M.H); c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain(pem); v.socket = c.wrap_socket(v.socket, server_side=True, do_handshake_on_connect=False); v.daemon_threads = True
+    import ssl
+    class V(http.server.ThreadingHTTPServer):
+        request_queue_size = 64
+        def get_request(v):
+            try: return super().get_request()
+            except OSError: raise
+            except Exception as e: print("INFO server", repr(e), flush=True); raise OSError(str(e)) # anything else would end the server for good
+    v = V(("127.0.0.1", port), M.H); c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain(pem); v.socket = c.wrap_socket(v.socket, server_side=True, do_handshake_on_connect=False); v.daemon_threads = True
     v.handle_error = lambda *a: None; threading.Thread(target=v.serve_forever, daemon=True).start(); return v
 def tell(sec=40):
     """What the network was doing when nothing came."""
