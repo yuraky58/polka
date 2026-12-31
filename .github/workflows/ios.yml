@@ -3,14 +3,30 @@ on:
   push:
     branches: [ios]
 permissions: {}
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
 jobs:
-  look:
+  headers:
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 5
     steps:
       - run: |
-          sw_vers; ls -d /Applications/Xcode*; xcodebuild -version; swift --version 2>&1 | head -2; xcrun simctl list runtimes; xcrun simctl list devicetypes | grep -i "duo\|ipad" | tail -8
-          for X in /Applications/Xcode*.app; do S=$X/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk; echo "== $X"; I=$(find $S -path '*UIKitCore*arm64*-apple-ios.swiftinterface' -o -path '*UIKit.swiftmodule/arm64-apple-ios.swiftinterface' | head -3); echo "$I"; for i in $I; do head -8 $i | cut -c1-600; grep -n -i "ReservedRegion\|UIHinge" $i | head -60; done; grep -rln "ReservedRegion\|UIHinge" $S/System/Library/Frameworks/UIKit.framework $S/System/Library/PrivateFrameworks/UIKitCore.framework 2>/dev/null | head; done
-          X=$(ls -d /Applications/Xcode_27.1*.app /Applications/Xcode*.app | head -1); S=$X/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk; for h in $(find $S -name "UIReservedRegion*.h" -o -name "UIHinge*.h" -o -name "UIViewReservedRegion*.h"); do echo "== $h"; grep -v "^//" $h; done
+          F=$DEVELOPER_DIR/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk/System/Library/Frameworks/UIKit.framework
+          for h in UIHinge UIHingeInteraction UIViewReservedRegion; do echo "== $h"; grep -v '^//' $F/Headers/$h.h; done
+          grep -n -B3 -A3 -i "reservedRegion" $F/Headers/UIView.h
+          grep -n -A12 "ReservedRegion\|UIHinge" $F/Modules/UIKit.swiftmodule/arm64e-apple-ios.swiftinterface | head -120
+          grep -rn "verticalBarEdge" $F/Headers | head
+  fold:
+    runs-on: xcode-27
+    timeout-minutes: 8
+    steps:
       - run: |
-          X=$(ls -d /Applications/Xcode_27.1*.app 2>/dev/null | head -1); [ -n "$X" ] && sudo xcode-select -s $X; time xcodebuild -downloadPlatform iOS 2>&1 | tail -3; xcrun simctl list runtimes; xcrun simctl help | head -80
+          xcrun simctl help ui; xcrun simctl help io; xcrun simctl help | grep -i "pose\|fold\|hinge\|rotate\|orient"
+          xcrun --find devicehub; xcrun devicectl help 2>&1 | head -40; ls $DEVELOPER_DIR/usr/bin | grep -i "sim\|device\|hub"; ls $DEVELOPER_DIR/Applications
+          xcrun simctl list devices available | grep -i "duo\|ipad"
+          D=$(xcrun simctl create duo com.apple.CoreSimulator.SimDeviceType.iPhone-Duo com.apple.CoreSimulator.SimRuntime.iOS-27-1)
+          time xcrun simctl bootstatus $D -b | tail -2
+          xcrun simctl io $D enumerate | head -80
+          xcrun simctl spawn $D notifyutil -h 2>&1 | head -5
+          xcrun devicectl device help 2>&1 | head -40
+          for a in "pose" "hinge" "orientation"; do echo "== $a"; xcrun devicectl device $a --help 2>&1 | head -20; done
