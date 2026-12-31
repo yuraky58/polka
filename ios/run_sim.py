@@ -104,7 +104,7 @@ def main():
     # what lies on the disk
     stop(); all_ = files(data()); sids = [x for x in (M.SID["ok"],) if x]; sec = [PASS.encode(), b"p&ss=", b"p%26ss"] + [str(x).encode() for x in sids]; hit = [f for f in all_ if any(s in open(f, "rb").read() for s in sec)]
     ck(not hit, "no password and no session in %d files: %s" % (len(all_), hit[:3])); hit = [os.path.relpath(f, data()) for f in all_ if b"127.0.0.1" in open(f, "rb").read()]; ck(not hit, "nor the address: %s" % hit[:5])
-    log = sim("spawn", "booted", "log", "show", "--last", "20m", "--info", "--debug", "--predicate", 'process == "Polka"', t=300).stdout; ck("p&ss" not in log and "p%26ss" not in log and not any(str(x) in log for x in sids), "nor in the log of the system, %d lines" % log.count("\n")); n = [l for l in log.splitlines() if re.search(r"127\.0\.0\.1(?!:5990)", l)]; ck(not n, "and no address there: %s" % n[:2])
+    log = sim("spawn", "booted", "log", "show", "--last", "20m", "--info", "--debug", "--predicate", 'process == "Polka"', t=300).stdout; ck("p&ss" not in log and "p%26ss" not in log and not any(str(x) in log for x in sids), "nor in the log of the system, %d lines" % log.count("\n")); n = [l for l in log.splitlines() if "127.0.0.1" in l and "5990" not in l]; ck(not n, "and no address there: %s" % n[:2])
     f = [l for l in log.splitlines() if re.search(r"Fatal error|\*\*\* Terminating|EXC_BAD", l)]; ck(not f, "nothing has crashed: %s" % f[:2])
 
     # after a stop

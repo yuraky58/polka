@@ -63,6 +63,7 @@ public final class Syno: @unchecked Sendable {
         if try await Syno.parse(try await net.send(a), "SYNO.API.Info")["SYNO.API.Auth"] == nil { throw Fault("NOT_DSM") }
     }
     public func alive() async -> Bool { (try? await greet(wait: 6)) != nil }
+    public var underWay: [Answer] { net.underWay }
     /// The phone is on another network: what hangs on the old one would wait for a minute.
     public func moved() { net.dropAll() }
 
@@ -173,7 +174,7 @@ public final class Syno: @unchecked Sendable {
         try await signed { s in
             let path = try await cgi(api), v = await fit(api, ver)
             var a = ask("/webapi/\(path)?api=\(api)&version=\(v)&method=\(method)" + p.sorted { $0.key < $1.key }.map { "&" + enc($0.key) + "=" + enc($0.value) }.joined(), secrets: true)
-            if let r = range { a.headers["Range"] = r; a.headers["Accept-Encoding"] = "identity" }
+            a.headers["Accept-Encoding"] = "identity"; if let r = range { a.headers["Range"] = r } // packed on the way, a file would not have the length it is said to have
             let r = try await net.send(a); if range == nil || r.status != 206 { try Syno.good(r) }
             let t = r.header("Content-Type") ?? ""
             // a real .json file is sent with a Content-Disposition, a fault is not

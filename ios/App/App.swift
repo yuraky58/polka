@@ -16,5 +16,5 @@ import UIKit
         guard cover == nil, let s = s as? UIWindowScene else { return }
         let w = UIWindow(windowScene: s), c = UIViewController(); c.view.backgroundColor = UIColor(named: "Ground"); w.windowLevel = .alert + 1; w.rootViewController = c; w.isHidden = false; w.layoutIfNeeded(); cover = w
     }
-    func sceneWillEnterForeground(_ s: UIScene) { cover?.isHidden = true; cover = nil; Home.it.page?.awake(); Home.it.transfers.revive() }
+    func sceneWillEnterForeground(_ s: UIScene) { cover?.isHidden = true; cover = nil; Net.patience = 40; Home.it.page?.awake(); Home.it.transfers.revive() }
 }

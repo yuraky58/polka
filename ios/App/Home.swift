@@ -17,10 +17,12 @@ final class Home: @unchecked Sendable {
         store = Store(Safe()); let lend = cache.appendingPathComponent("lend"); transfers = Transfers(store, keep: docs, lend: lend)
         try? fm.removeItem(at: lend) // copies to look at do not outlive the app
         for d in [cache, lend] { try? fm.createDirectory(at: d, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.completeUnlessOpen]) }
-        for d in [docs, cache] { var u = d, v = URLResourceValues(); v.isExcludedFromBackup = true; try? u.setResourceValues(v) }
+        // as on Android, nothing goes into a backup: neither what the page remembers nor copies of what is on the NAS
+        for d in [docs, cache, fm.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("WebKit")] { var u = d, v = URLResourceValues(); v.isExcludedFromBackup = true; try? u.setResourceValues(v) }
         let c = cache; Task.detached(priority: .background) { Home.trim(c.appendingPathComponent("thumbs")); Home.trim(c.appendingPathComponent("full")) }
         transfers.changed = { [weak self] in DispatchQueue.main.async { self?.told() } }
         transfers.ready = { [weak self] t in DispatchQueue.main.async { self?.done(t) } }
+        let p = paths; Net.online = { p.currentPath.status == .satisfied }
         paths.pathUpdateHandler = { [weak self] p in self?.moved(p) }; paths.start(queue: .main)
     }
     /// Nobody needs last month's previews.

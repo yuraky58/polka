@@ -54,7 +54,8 @@ final class Page: UIViewController {
         // Without maximum-scale iOS enlarges the page whenever a small field is tapped.
         u.addUserScript(WKUserScript(source: """
             (() => { const p = webkit.messageHandlers.polka; window.polkaNative = Object.freeze({ call: (i, m, a) => p.postMessage([\(turn), i, m, a]) });
-            document.addEventListener('DOMContentLoaded', () => { const v = document.querySelector('meta[name=viewport]'); if (v) v.content += ',maximum-scale=1'; }); })();
+            document.addEventListener('DOMContentLoaded', () => { const v = document.querySelector('meta[name=viewport]'); if (v) v.content += ',maximum-scale=1'; });
+            for (const k of ['touchstart', 'focusin']) document.addEventListener(k, e => { const i = e.target; if (i && i.getAttribute && /^(off|none)$/.test(i.getAttribute('autocapitalize')) && !i.hasAttribute('autocorrect')) i.setAttribute('autocorrect', 'off'); }, { capture: true, passive: true }); })();
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web.load(URLRequest(url: URL(string: "\(Page.scheme)://\(Page.host)/index.html")!))
     }
@@ -108,7 +109,7 @@ final class Page: UIViewController {
         case "logout", "remove":
             let id = try a.need("id"), s = try store.forget(id); if m == "remove" { try store.remove(id) } // the password goes first, whatever comes of the rest
             look.close(id); await home.transfers.forget(id); await s?.logout(); s?.close(); home.wipe(id); return try state()
-        case "ping": let s = try need(); guard await s.alive() else { return false }; if a.bool("down") { home.transfers.revive() }; return true
+        case "ping": let s = try need(); old = s.underWay; guard await s.alive() else { return false }; if a.bool("down") { old.forEach { $0.drop() }; home.transfers.revive() }; return true
 
         // DSM
         case "api":

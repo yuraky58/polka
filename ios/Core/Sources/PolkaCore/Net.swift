@@ -89,7 +89,22 @@ public final class Net: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     /// Requests left on a network that is gone would wait for a minute.
     public func dropAll() { lock.lock(); let l = Array(live.values); lock.unlock(); l.forEach { $0.drop() } }
 
+    /// Does the phone have a network at all? Set by the app.
+    @Guarded public static var online: () -> Bool = { false }
+    /// How often to ask again while iOS shows its question about the local network. None after it has been in vain.
+    @Guarded public static var patience = 40
+    /// Requests under way, to be dropped when it turns out that their connections are dead.
+    public var underWay: [Answer] { lock.withLock { Array(live.values) } }
+
     public func send(_ a: Ask) async throws -> Answer {
+        var n = 0
+        while true {
+            do { let r = try await once(a); Net.patience = 40; return r }
+            // "Not connected" while there is a network: the person has not yet answered the question about the local network. Nothing has been sent.
+            catch let e as URLError where e.code == .notConnectedToInternet && Net.online() { n += 1; if n > Net.patience { Net.patience = 0; throw e }; try await nap(500) }
+        }
+    }
+    private func once(_ a: Ask) async throws -> Answer {
         guard let u = URL(string: a.url) else { throw URLError(.badURL) }
         var r = URLRequest(url: u); r.httpMethod = a.method; r.timeoutInterval = a.wait; r.httpShouldHandleCookies = false
         for (k, v) in a.headers { r.setValue(v, forHTTPHeaderField: k) }
