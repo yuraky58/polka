@@ -37,7 +37,7 @@ jobs:
           cd ios; b() { xcodebuild -project Polka.xcodeproj -scheme Polka "$@" > /tmp/x.txt 2>&1 || { grep -E "error:|warning:" /tmp/x.txt | sort -u | head -60; tail -5 /tmp/x.txt; return 1; }; grep "warning:" /tmp/x.txt | sort -u | head -20; true; }
           b -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd POLKA_FLAGS=POLKA_TEST build
           b -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/dr CODE_SIGNING_ALLOWED=NO build
-          A=/tmp/dr/Build/Products/Release-iphoneos/Polka.app; du -sh $A; ls $A; ! grep -q POLKA_PORT $A/Polka # what the tests hold on to must not be in it
+          A=/tmp/dr/Build/Products/Release-iphoneos/Polka.app; du -sh $A; ls $A; test -f $A/PrivacyInfo.xcprivacy; ! grep -q POLKA_PORT $A/Polka # what the tests hold on to must not be in it
       - name: Simulator
         run: |
           echo "127.0.0.1 nas.polka.example nas.local" | sudo tee -a /etc/hosts
