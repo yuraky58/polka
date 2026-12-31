@@ -21,7 +21,8 @@ final class Look: NSObject, QLPreviewControllerDataSource, QLPreviewControllerDe
 
     func send(_ l: [Any], over v: UIViewController) {
         let a = UIActivityViewController(activityItems: l, applicationActivities: nil), t = top(v)
-        if let p = a.popoverPresentationController { p.sourceView = t.view; p.sourceRect = CGRect(x: t.view.bounds.midX, y: t.view.bounds.maxY - 60, width: 1, height: 1); p.permittedArrowDirections = [] }
+        if let p = a.popoverPresentationController { p.sourceView = t.view; let x = Fold.of(t.view).flatMap { $0.across ? nil : (CGFloat($0.to) + t.view.bounds.maxX) / 2 } ?? t.view.bounds.midX // in a pane, not on the fold
+            p.sourceRect = CGRect(x: x, y: t.view.bounds.maxY - 60, width: 1, height: 1); p.permittedArrowDirections = [] }
         t.present(a, animated: true)
     }
     func play(_ s: Syno, _ n: String, _ o: Obj, from: Int, over v: UIViewController) {

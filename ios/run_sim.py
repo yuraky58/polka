@@ -2,7 +2,12 @@
 From the root of the repository: python3 ios/run_sim.py path/to/Polka.app"""
 import sys, os, json, time, queue, threading, subprocess, http.server, io, base64, itertools, hashlib, shutil, re
 sys.path[:0] = ["test"]; import mock_dsm as M; from run_phone import steps, until
-B = "ru.polka.ios"; APP = sys.argv[1]; OUT = "/tmp/sim"; PASS = "p&ss=\u0451"; bad = []; os.makedirs(OUT, exist_ok=True); J = json.dumps
+B = "ru.polka.ios"; APP = sys.argv[1]
+if APP == "device": # which simulator to start; the phone that folds is made here, its system knows no other phone
+    k, l = os.environ["ON"], json.loads(subprocess.run("xcrun simctl list devices available -j", shell=True, capture_output=True, text=True).stdout)["devices"]; l = [x for s in sorted((s for s in l if "iOS" in s), key=lambda s: [int(n) for n in re.findall(r"\d+", s)]) for x in l[s]]
+    pick = [x["udid"] for x in l if x["name"].startswith({"iphone": "iPhone", "ipad": "iPad", "duo": "iPhone Duo"}[k]) and (k == "duo" or "Duo" not in x["name"])]
+    print(pick[-1] if pick else subprocess.run("xcrun simctl create duo com.apple.CoreSimulator.SimDeviceType.iPhone-Duo $(xcrun simctl list runtimes | grep -o 'com.apple.CoreSimulator.SimRuntime.iOS-27-1$')", shell=True, capture_output=True, text=True).stdout.strip()); sys.exit()
+OUT = "/tmp/sim"; PASS = "p&ss=\u0451"; bad = []; os.makedirs(OUT, exist_ok=True); J = json.dumps
 T0 = time.time()
 def ck(ok, what): print(("PASS " if ok else "FAIL ") + what + " [%ds]" % (time.time() - T0), flush=True); ok or bad.append(what); return ok
 def run(*a, t=120): return subprocess.run(a, capture_output=True, text=True, timeout=t, errors="replace")
@@ -81,6 +86,26 @@ def cycles(n):
     for i in range(n):
         stop(); start(); ok = until(lambda: E("document.querySelectorAll('.tube').length>5"), 15); ck(ok, "start %d" % i)
         if not ok: tell(25); return
+def room(k, must=()):
+    """The room the page has on this screen: nothing beyond its edge, nothing to press on a fold that is bent."""
+    time.sleep(1); r = act("room"); c = E("document.documentElement.className"); print("INFO room", k, J(r), "page", E("[innerWidth,innerHeight]"), c); w = r["web"]; f = r.get("fold")
+    ck(w[0] >= r["safe"][1] and w[2] <= r["view"][0] - r["safe"][3] and w[2] - w[0] == E("innerWidth"), k + ": the page lies beside the camera, not under it"); ck(all(x in c.split() for x in must), k + ": drawn as %s" % (must or "a phone",))
+    for n, go in (("nas", "tab('nas')"), ("disks", "void disksPage()"), ("files", "tab('files')"), ("sheet", "settings()")):
+        E("closeAll();%s;1" % go); time.sleep(1.2); ck(not E("document.documentElement.scrollWidth>innerWidth"), "%s, %s: fits" % (k, n)); shot(k + n)
+        if f and f[3] and (not f[0] or n == "sheet"):
+            h = E("(([x,a,b])=>[...document.querySelectorAll('button,input,a')].filter(e=>{const r=e.getBoundingClientRect(),p=x?r.top:r.left,q=x?r.bottom:r.right;if(!r.width||q<=a+1||p>=b-1)return false;const m=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return m&&e.contains(m)}).map(e=>(e.className+' '+e.innerText).slice(0,40)))(%s)" % J(f[:3])); ck(not h, "%s, %s: nothing to press on the fold %s" % (k, n, h))
+        if f and not f[0] and n == "disks": x = E("(document.querySelector('.spage')||document.body).getBoundingClientRect().left"); ck(abs(x - (f[1] + f[2]) / 2) <= 1, "%s: the panes meet at the fold, %s of %s" % (k, x, f))
+    E("closeAll();tab('nas');1"); return r
+def poses():
+    """Half open, both ways. simctl cannot bend the phone, so the app is told that it is bent, at the very place where iOS says the fold is."""
+    for w, across in (("side", 0), ("up", 1)):
+        act("turn", w); until(lambda: E("innerWidth>innerHeight") != bool(across), 10); time.sleep(1.5); f = act("room").get("fold"); print("INFO fold", w, f)
+        if not ck(bool(f), "iOS tells where the fold is, " + w): f = [across, 455, 496, 0] if across else [0, 455, 496, 0]
+        act("fold", "%d,%d,%d,1" % tuple(f[:3])); room("bent" + w); act("fold", "")
+def rooms(kind):
+    act("turn", "up"); until(lambda: E("innerWidth<innerHeight"), 10); time.sleep(1); room(kind + "up"); act("turn", "side"); until(lambda: E("innerWidth>innerHeight"), 10); time.sleep(1); room(kind + "side")
+    if kind == "duo": poses()
+    ck(not E("errs"), "no errors in the page: %s" % E("errs"))
 def main():
     from PIL import Image; D = "/\u0414\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b"; b = io.BytesIO(); Image.radial_gradient("L").resize((3000, 2000)).convert("RGB").save(b, "JPEG", quality=80); M.DATA[D + "/IMG_2041.jpg"] = b.getvalue()
     note = D + "/\u0437\u0430\u043c\u0435\u0442\u043a\u0438.txt"; M.DATA[note] = "\u0441\u0442\u0440\u043e\u043a\u0430 \u043e\u0434\u0438\u043d\nstroka 2".encode(); M.add("/backup/brk.bin", False, len(BIG)); M.DATA["/backup/film.mp4"] = open("ios/film.mp4", "rb").read(); M.add("/backup/film.mp4", False, len(M.DATA["/backup/film.mp4"]))
@@ -92,6 +117,7 @@ def main():
         ck(ok, what)
     steps(E, shot, ck2, fp)
 
+    if os.environ.get("ROOMS"): return rooms(os.environ["ROOMS"])
     if os.environ.get("CYCLES"): return cycles(int(os.environ["CYCLES"]))
     # files
     E("tab('files');go(%s);1" % J(D)); until(lambda: E("S.path&&S.items.length>5"))

@@ -46,6 +46,11 @@ enum Probe {
         case "film": return (top() as? AVPlayerViewController)?.player?.currentTime().seconds ?? -1
         case "covered": return covered
         case "keys": return freeKeys()
+        case "fold": // x,from,to,bent as if the phone said so; empty: what it really says
+            let v = arg.split(separator: ",").compactMap { Int($0) }; Fold.pretend = v.count == 4 ? Fold(across: v[0] == 1, from: v[1], to: v[2], bent: v[3] == 1) : nil; p.tellFold(); return true
+        case "room":
+            let i = p.view.safeAreaInsets, w = p.web.frame; var o: Obj = ["view": [Int(p.view.bounds.width), Int(p.view.bounds.height)], "web": [w.minX, w.minY, w.maxX, w.maxY].map { Int($0) }, "safe": [i.top, i.left, i.bottom, i.right].map { Int($0) }, "wide": p.traitCollection.horizontalSizeClass == .regular]
+            if let f = Fold.of(p.web) { o["fold"] = [f.across ? 1 : 0, f.from, f.to, f.bent ? 1 : 0] }; return o
         default: return NSNull()
         }
     }

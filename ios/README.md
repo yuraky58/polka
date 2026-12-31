@@ -1,17 +1,17 @@
-# Polka for iPhone
+# Polka for iPhone and iPad
 
 The page is the same as on Android (`../assets`, not a copy). Everything the page cannot do itself is written anew in Swift, without third-party libraries.
 
 - `Core/` talks to DSM and knows nothing of the screen: sessions, certificates, transfers, previews. Tested on its own by `test_core.py`.
 - `App/` is the iPhone part: the page with its own address `polka://app/`, the bridge, the Keychain, the windows of iOS.
-- `Polka.xcodeproj` needs Xcode 16 or newer. The app needs iOS 16 or newer.
+- `Polka.xcodeproj` needs Xcode 16 or newer. The app needs iOS 16 or newer. The whole screen of iPhone Duo and its fold (`App/Fold.swift`) need Xcode 27.1 or newer; an older one builds the same app without them.
 - `run_sim.py` runs the app in a simulator against the pretend NAS of `../test/mock_dsm.py`. GitHub does it on every change of the branch `ios`.
 
 What there is so far: signing in, the NAS page, files with looking, downloading and passing on, films.
 
 ## Установка на свой iPhone с Mac
 
-Нужны Mac с Xcode 16 или новее, iPhone с iOS 16 или новее, кабель и обычный Apple ID. Платный аккаунт не нужен.
+Нужны Mac с Xcode 16 или новее, iPhone с iOS 16 или новее, кабель и обычный Apple ID. Платный аккаунт не нужен. На iPad всё так же. Для iPhone Duo нужен Xcode 27.1 или новее: собранное в более старом iOS покажет не во весь экран и без режима раскладушки.
 
 1. Скачайте ветку: `git clone -b ios https://github.com/yuraky58/polka.git`, затем откройте `polka/ios/Polka.xcodeproj`.
 2. Xcode, Settings, Accounts: войдите в свой Apple ID. Больше нигде его вводить не нужно.
