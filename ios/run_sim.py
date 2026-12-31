@@ -60,10 +60,14 @@ def go(s, q): # a line that breaks in the middle
         s.send_response(200); s.send_header("Content-Type", "application/octet-stream"); s.send_header("Content-Disposition", "attachment"); s.send_header("Content-Length", str(len(BIG))); s.end_headers(); s.wfile.write(BIG[:len(BIG) // 3]); s.wfile.flush(); s.close_connection = True; s.connection.shutdown(2); return
     return old(s, q)
 M.H.go = go
+def serve(port, pem):
+    """As M.serve, but one client that breaks off its handshake does not hold up the others."""
+    import ssl; v = http.server.ThreadingHTTPServer(("127.0.0.1", port), M.H); c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain(pem); v.socket = c.wrap_socket(v.socket, server_side=True, do_handshake_on_connect=False); v.daemon_threads = True
+    v.handle_error = lambda *a: None; threading.Thread(target=v.serve_forever, daemon=True).start(); return v
 def main():
     from PIL import Image; D = "/\u0414\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b"; b = io.BytesIO(); Image.radial_gradient("L").resize((3000, 2000)).convert("RGB").save(b, "JPEG", quality=80); M.DATA[D + "/IMG_2041.jpg"] = b.getvalue()
     note = D + "/\u0437\u0430\u043c\u0435\u0442\u043a\u0438.txt"; M.DATA[note] = "\u0441\u0442\u0440\u043e\u043a\u0430 \u043e\u0434\u0438\u043d\nstroka 2".encode(); M.add("/backup/brk.bin", False, len(BIG)); M.DATA["/backup/film.mp4"] = open("ios/film.mp4", "rb").read(); M.add("/backup/film.mp4", False, len(M.DATA["/backup/film.mp4"]))
-    fp, _ = cert("one"), cert("two"); nas = M.serve(5001, "/tmp/one.pem"); sim("terminate", "booted", B); sim("uninstall", "booted", B)
+    fp, _ = cert("one"), cert("two"); nas = serve(5001, "/tmp/one.pem"); sim("terminate", "booted", B); sim("uninstall", "booted", B)
     print(sim("install", "booted", APP, t=300).stderr[:300]); ck(start(), "the app starts and draws its page")
     E("window.errs=[];addEventListener('error',e=>errs.push(String(e.message)));addEventListener('unhandledrejection',e=>errs.push('promise '+String(e.reason&&e.reason.message||e.reason)));1")
     def ck2(ok, what):
@@ -110,8 +114,8 @@ def main():
     # after a stop
     ck(start() and until(lambda: E("!!document.querySelector('.dock')&&S.signed"), 30), "after a stop it comes back signed in"); ck(until(lambda: E("document.querySelectorAll('.tube').length>5"), 30), "and the disks are there again"); ck(E("mem.get('skin','')") == "flow", "the page remembers its settings"); shot("C1again"); E("mem.set('theme','light');theme();draw();1"); time.sleep(1.5); shot("C1light"); E("mem.set('theme','dark');theme();draw();1")
     # another certificate at the same address
-    stop(); nas.shutdown(); nas.server_close(); time.sleep(1); nas = M.serve(5001, "/tmp/two.pem"); n = len(M.LOGINS); start(); time.sleep(4); r = native("api", dict(api="SYNO.FileStation.List", version=2, method="list_share", params={})); ck(r[0] is False and str(r[1]).startswith("cert:") and len(M.LOGINS) == n, "a changed certificate stops the sign-in: %s" % str(r)[:60]); shot("C2cert")
-    stop(); nas.shutdown(); nas.server_close(); time.sleep(1); nas = M.serve(5001, "/tmp/one.pem"); start(); until(lambda: E("document.querySelectorAll('.tube').length>5"), 30)
+    stop(); nas.shutdown(); nas.server_close(); time.sleep(1); nas = serve(5001, "/tmp/two.pem"); n = len(M.LOGINS); start(); time.sleep(4); r = native("api", dict(api="SYNO.FileStation.List", version=2, method="list_share", params={})); ck(r[0] is False and str(r[1]).startswith("cert:") and len(M.LOGINS) == n, "a changed certificate stops the sign-in: %s" % str(r)[:60]); shot("C2cert")
+    stop(); nas.shutdown(); nas.server_close(); time.sleep(1); nas = serve(5001, "/tmp/one.pem"); start(); until(lambda: E("document.querySelectorAll('.tube').length>5"), 30)
     # leaving the NAS
     up(dict(name="заметки.txt", path=note), "open"); until(lambda: "QLPreview" in str(act("top")), 15); E("tab('files');go(%s);1" % J(D)); time.sleep(2); C = data() + "/Library/Caches/polka"; was = [os.path.relpath(f, C) for f in files(C)]; ck(any(x.startswith("thumbs") for x in was) and any(x.startswith("lend") for x in was), "there was something to erase: %d files" % len(was))
     r = native("logout", dict(id=E("S.cur"))); time.sleep(1); left = files(C); ck(r[0] and not r[1]["list"][0]["signed"] and not left, "leaving erases the password, the previews and the copies: %s" % left[:3]); ck("QLPreview" not in str(act("top")) and os.path.exists(docs + "/brk.bin"), "what was open is closed, downloads stay"); ck(native("api", dict(api="SYNO.FileStation.List", version=2, method="list_share", params={}))[1] == "auth:400", "and the way in is shut"); stop(); start(); ck(until(lambda: E("!S.signed&&!!document.querySelector('.login')"), 20), "also after a stop"); shot("C3left")
