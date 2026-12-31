@@ -39,8 +39,15 @@ def act(w, arg="", t=20): return ask(t, do=w, arg=arg)
 def native(m, a={}, t=20):
     """The answer of the bridge: [true, value] or [false, code]."""
     k = "_r%d" % next(num); E("window.%s=null;native(%s,%s).then(v=>{%s=[true,v===undefined?null:v]},e=>{%s=[false,String(e)]});1" % (k, J(m), J(a), k, k)); return until(lambda: E(k), t) or [None, None]
-def shot(k, show=True):
-    f = f"{OUT}/{k}.png"; sim("io", "booted", "screenshot", f)
+def shot(k, web=False):
+    f = f"{OUT}/{k}.png"
+    if web: from PIL import Image; Image.open(io.BytesIO(base64.b64decode(act("look")))).save(f)
+    else: r = sim("io", "booted", "screenshot", f)
+    if not os.path.exists(f): # two screens: the one that is dark makes the smaller file
+        for d in ("primary", "primary-1"): r = sim("io", "booted", "screenshot", "--display", d, f"{OUT}/{d}.png")
+        l = [x for x in (f"{OUT}/primary.png", f"{OUT}/primary-1.png") if os.path.exists(x)]
+        if not l: return print("INFO no picture", k, r.stderr.strip()[-200:], flush=True)
+        os.replace(max(l, key=os.path.getsize), f)
     if show and os.environ.get("SHOW"): # archives cannot be fetched from everywhere, logs can
         from PIL import Image; b = io.BytesIO(); i = Image.open(f).convert("RGB"); i.thumbnail((420, 760)); i.save(b, "JPEG", quality=62); print("PICTURE", k, base64.b64encode(b.getvalue()).decode(), flush=True)
 def start():
@@ -86,25 +93,28 @@ def cycles(n):
     for i in range(n):
         stop(); start(); ok = until(lambda: E("document.querySelectorAll('.tube').length>5"), 15); ck(ok, "start %d" % i)
         if not ok: tell(25); return
-def room(k, must=()):
+def room(k, must=(), web=False):
     """The room the page has on this screen: nothing beyond its edge, nothing to press on a fold that is bent."""
     time.sleep(1); r = act("room"); c = E("document.documentElement.className"); print("INFO room", k, J(r), "page", E("[innerWidth,innerHeight]"), c); w = r["web"]; f = r.get("fold")
     ck(w[0] >= r["safe"][1] and w[2] <= r["view"][0] - r["safe"][3] and w[2] - w[0] == E("innerWidth"), k + ": the page lies beside the camera, not under it"); ck(all(x in c.split() for x in must), k + ": drawn as %s" % (must or "a phone",))
     for n, go in (("nas", "tab('nas')"), ("disks", "void disksPage()"), ("files", "tab('files')"), ("sheet", "settings()")):
-        E("closeAll();%s;1" % go); time.sleep(1.2); ck(not E("document.documentElement.scrollWidth>innerWidth"), "%s, %s: fits" % (k, n)); shot(k + n)
+        E("closeAll();%s;1" % go); time.sleep(1.2); ck(not E("document.documentElement.scrollWidth>innerWidth"), "%s, %s: fits" % (k, n)); shot(k + n, web)
         if f and f[3] and (not f[0] or n == "sheet"):
             h = E("(([x,a,b])=>[...document.querySelectorAll('button,input,a')].filter(e=>{const r=e.getBoundingClientRect(),p=x?r.top:r.left,q=x?r.bottom:r.right;if(!r.width||q<=a+1||p>=b-1)return false;const m=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return m&&e.contains(m)}).map(e=>(e.className+' '+e.innerText).slice(0,40)))(%s)" % J(f[:3])); ck(not h, "%s, %s: nothing to press on the fold %s" % (k, n, h))
         if f and not f[0] and n == "disks": x = E("(document.querySelector('.spage')||document.body).getBoundingClientRect().left"); ck(abs(x - (f[1] + f[2]) / 2) <= 1, "%s: the panes meet at the fold, %s of %s" % (k, x, f))
     E("closeAll();tab('nas');1"); return r
 def poses():
     """Half open, both ways. simctl cannot bend the phone, so the app is told that it is bent, at the very place where iOS says the fold is."""
-    for w, across in (("side", 0), ("up", 1)):
-        act("turn", w); until(lambda: E("innerWidth>innerHeight") != bool(across), 10); time.sleep(1.5); f = act("room").get("fold"); print("INFO fold", w, f)
-        if not ck(bool(f), "iOS tells where the fold is, " + w): f = [across, 455, 496, 0] if across else [0, 455, 496, 0]
-        act("fold", "%d,%d,%d,1" % tuple(f[:3])); room("bent" + w); act("fold", "")
+    ck(act("room").get("fold") or act("room")["view"][0] < 600, "iOS tells where the fold is, when the large screen is on")
+    for k, w, h, f, must in (("open", 867, 669, "0,455,496,0", ("wide", "fold")), ("bent", 867, 669, "0,455,496,1", ("wide", "fold")), ("tall", 669, 951, "1,455,496,0", ("wide",)), ("laptop", 669, 951, "1,455,496,1", ("wide",))):
+        act("size", "%d,%d" % (w, h)); act("fold", f); until(lambda: E("innerWidth") == w, 10); room("duo" + k, must, True)
+    act("fold"); act("size")
 def rooms(kind):
-    act("turn", "up"); until(lambda: E("innerWidth<innerHeight"), 10); time.sleep(1); room(kind + "up"); act("turn", "side"); until(lambda: E("innerWidth>innerHeight"), 10); time.sleep(1); room(kind + "side")
-    if kind == "duo": poses()
+    act("turn", "up"); until(lambda: E("innerWidth<innerHeight"), 10); time.sleep(1); room(kind + "up")
+    if kind == "duo": act("turn", "side"); until(lambda: E("innerWidth>innerHeight"), 10); room(kind + "side"); act("turn", "up"); poses()
+    else: # an app cannot turn an iPad by itself, so its window gets the sizes
+        for k, w, h, must in (("side", 1210, 834, ("wide", "desk")), ("half", 417, 1210, ()), ("third", 605, 834, ("wide",))): act("size", "%d,%d" % (w, h)); until(lambda: E("innerWidth") == w, 10); room(kind + k, must, True)
+        act("size")
     ck(not E("errs"), "no errors in the page: %s" % E("errs"))
 def main():
     from PIL import Image; D = "/\u0414\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b"; b = io.BytesIO(); Image.radial_gradient("L").resize((3000, 2000)).convert("RGB").save(b, "JPEG", quality=80); M.DATA[D + "/IMG_2041.jpg"] = b.getvalue()
@@ -115,7 +125,7 @@ def main():
     def ck2(ok, what):
         if "asked about" in what: ck(not M.LOGINS and not [x for x in M.LOG if x[1] == "login"], "no login and no password before the person agrees")
         ck(ok, what)
-    steps(E, shot, ck2, fp)
+    steps((lambda js: E(js.replace("'.dock'", "'.dock,.rail'"))) if os.environ.get("ROOMS") else E, shot, ck2, fp) # on a wide screen the tabs stand at the side
 
     if os.environ.get("ROOMS"): return rooms(os.environ["ROOMS"])
     if os.environ.get("CYCLES"): return cycles(int(os.environ["CYCLES"]))

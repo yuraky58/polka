@@ -10,7 +10,7 @@ struct Fold: Equatable {
         #if POLKA_TEST
         if let f = pretend { return f }
         #endif
-        #if compiler(>=6.4)
+        #if canImport(UIKit, _version: 9127.0.85) // Xcode 27.1
         if #available(iOS 27.1, *), let r = v.reservedRegions(kind: .division, options: .includeInactive).first {
             let f = r.frame, across = f.width > f.height
             return Fold(across: across, from: Int((across ? f.minY : f.minX).rounded()), to: Int((across ? f.maxY : f.maxX).rounded()), bent: r.isActive)

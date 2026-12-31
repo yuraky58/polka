@@ -48,6 +48,9 @@ enum Probe {
         case "keys": return freeKeys()
         case "fold": // x,from,to,bent as if the phone said so; empty: what it really says
             let v = arg.split(separator: ",").compactMap { Int($0) }; Fold.pretend = v.count == 4 ? Fold(across: v[0] == 1, from: v[1], to: v[2], bent: v[3] == 1) : nil; p.tellFold(); return true
+        case "size": // a window of another size, as in half of an iPad; empty: the whole screen again
+            let v = arg.split(separator: ",").compactMap { Double($0) }; if let w = p.view.window { w.frame = v.count == 2 ? CGRect(x: 0, y: 0, width: v[0], height: v[1]) : w.windowScene!.screen.bounds; w.layoutIfNeeded() }; return true
+        case "look": return try await p.web.takeSnapshot(configuration: nil).jpegData(compressionQuality: 0.8)?.base64EncodedString() ?? ""
         case "room":
             let i = p.view.safeAreaInsets, w = p.web.frame; var o: Obj = ["view": [Int(p.view.bounds.width), Int(p.view.bounds.height)], "web": [w.minX, w.minY, w.maxX, w.maxY].map { Int($0) }, "safe": [i.top, i.left, i.bottom, i.right].map { Int($0) }, "wide": p.traitCollection.horizontalSizeClass == .regular]
             if let f = Fold.of(p.web) { o["fold"] = [f.across ? 1 : 0, f.from, f.to, f.bent ? 1 : 0] }; return o
