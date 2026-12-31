@@ -25,3 +25,21 @@ What there is so far: signing in, the NAS page, files with looking, downloading 
 
 Скачанное лежит в приложении «Файлы», раздел «На iPhone», папка Polka.
 В резервную копию iPhone ничего из Polka не попадает: ни пароли, ни скачанное. После переноса на новый телефон войдите заново.
+
+## TestFlight: сборка на серверах Apple, без кабеля
+
+Нужны платный Apple Developer Program и один раз Mac с Xcode. Ключей подписи на GitHub не будет: подписывает Apple.
+
+1. В Xcode, Settings, Accounts войдите в Apple ID с платным аккаунтом. Откройте `ios/Polka.xcodeproj`, вкладка Signing & Capabilities: оставьте «Automatically manage signing» и выберите в Team свой платный аккаунт. Идентификатор `ru.polka.ios` не меняйте.
+2. Слева откройте Report navigator, кнопка Cloud, Get Started. Выберите Polka.
+3. В окне Review Workflow нажмите Edit Workflow:
+   - Start Conditions: уберите Branch Changes, добавьте Tag Changes для меток, которые начинаются с `ios-`. Иначе каждая правка тратила бы часы сборки.
+   - Environment: Xcode 27.1 или новее, иначе не будет режима раскладушки.
+   - Actions: Archive, iOS.
+   - Post-Actions: TestFlight Internal Testing. Группу тестеров можно добавить и позже.
+4. Нажмите Grant Access и дайте Xcode Cloud доступ к одному репозиторию `polka`. Он откроет GitHub.
+5. Xcode предложит создать запись приложения в App Store Connect: согласитесь. Имя в App Store должно быть свободным, на телефоне всё равно будет Polka.
+6. Start Build, ветка `ios`. Письмо придёт, когда сборка готова.
+7. На [appstoreconnect.apple.com](https://appstoreconnect.apple.com) откройте Polka, TestFlight, добавьте себя во внутреннюю группу. На iPhone или iPad поставьте приложение TestFlight и примите приглашение.
+
+Внутренних тестеров бывает до 100. Посторонним Apple сначала проверяет первую сборку. Сборка живёт 90 дней.
