@@ -99,7 +99,7 @@ def cycles(n):
 def room(k, must=(), web=False):
     """The room the page has on this screen: nothing beyond its edge, nothing to press on a fold that is bent."""
     time.sleep(1); r = act("room"); c = E("document.documentElement.className"); print("INFO room", k, J(r), "page", E("[innerWidth,innerHeight]"), c); w = r["web"]; f = r.get("fold")
-    ck(w[0] >= r["safe"][1] and w[2] <= r["view"][0] - r["safe"][3] and w[2] - w[0] == E("innerWidth"), k + ": the page lies beside the camera, not under it"); ck(all(x in c.split() for x in must), k + ": drawn as %s" % (must or "a phone",))
+    ck(w[0] >= r["safe"][1] and w[2] <= r["view"][0] - r["safe"][3] and w[2] - w[0] == E("innerWidth"), k + ": the page lies beside the camera, not under it"); ck(until(lambda: all(x in E("document.documentElement.className").split() for x in must), 8), k + ": drawn as %s" % (must or "a phone",))
     for n, go in (("nas", "tab('nas')"), ("disks", "void disksPage()"), ("files", "tab('files')"), ("sheet", "settings()")):
         E("closeAll();%s;1" % go); time.sleep(1.2); ck(not E("document.documentElement.scrollWidth>innerWidth"), "%s, %s: fits" % (k, n)); shot(k + n, web)
         if f and f[3] and (not f[0] or n == "sheet"):
@@ -181,8 +181,14 @@ def main():
     up(dict(name="заметки.txt", path=note), "open"); until(lambda: "QLPreview" in str(act("top")), 15); E("tab('files');go(%s);1" % J(D)); time.sleep(2); C = data() + "/Library/Caches/polka"; was = [os.path.relpath(f, C) for f in files(C)]; ck(any(x.startswith("thumbs") for x in was) and any(x.startswith("lend") for x in was), "there was something to erase: %d files" % len(was))
     E("for(let i=0;i<30;i++)native('api',{api:'SYNO.FileStation.List',version:2,method:'list_share',params:{}}).catch(()=>{});for(let i=0;i<5;i++)native('textGet',{path:%s}).catch(()=>{});1" % J(note)) # in the middle of work
     r = native("logout", dict(id=E("S.cur"))); time.sleep(1); left = files(C); ck(r[0] and not r[1]["list"][0]["signed"] and not left, "leaving erases the password, the previews and the copies: %s" % left[:3]); ck("QLPreview" not in str(act("top")) and os.path.exists(docs + "/brk.bin"), "what was open is closed, downloads stay"); ck(native("api", dict(api="SYNO.FileStation.List", version=2, method="list_share", params={}))[1] == "auth:400", "and the way in is shut"); stop(); start(); ck(until(lambda: E("!S.signed&&!!document.querySelector('.login')"), 20), "also after a stop"); shot("C3left")
-    h = E("innerHeight"); print("INFO keyboard", act("keys")); E("const _p=[...document.querySelectorAll('.login input')].find(i=>i.type==='password');_p.focus();1"); ck(until(lambda: E("innerHeight") < h - 150, 10), "the keyboard takes its height from the page: %s of %s" % (E("innerHeight"), h)); time.sleep(1.5); shot("D1keys")
-    ck(E("(()=>{const r=document.activeElement.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()"), "the field stays in sight"); E("document.activeElement.blur();1"); ck(until(lambda: E("innerHeight") == h, 10), "and gives it back")
+    h = E("innerHeight"); print("INFO keyboard", act("keys")); E("const _p=[...document.querySelectorAll('.login input')].find(i=>i.type==='password');_p.focus();1"); less = lambda: E("innerHeight") < h - 150; ok = until(less, 10)
+    if not ok: # the way round WebKit's wish for a finger does not work in every iOS
+        print("INFO focus", E("document.activeElement.tagName+' '+document.hasFocus()"), act("field")); ok = until(less, 10); print("INFO a field of iOS opens it:", ok); shot("D0field"); act("field"); time.sleep(1)
+        if not ok: act("told", "336"); ok = until(less, 5); print("INFO this simulator shows no keyboard, the page was told of one")
+        else: act("told", "336")
+        E("_p.focus();1")
+    ck(ok, "the keyboard takes its height from the page: %s of %s" % (E("innerHeight"), h)); time.sleep(1.5); shot("D1keys")
+    ck(E("(()=>{const r=document.activeElement.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()"), "the field stays in sight"); E("document.activeElement.blur();1"); until(lambda: E("innerHeight") == h, 3) or act("told", "0"); ck(until(lambda: E("innerHeight") == h, 10), "and gives it back")
     # signed in once more, then the app is taken off and put on again
     r = native("login", dict(url="https://127.0.0.1:5001", user="anna", **{"pass": PASS}, otp="", remember=True, pin=":".join(re.findall("..", fp.upper())))); ck(r[0], "signed in again: %s" % str(r)[:80]) or tell(35); stop(); sim("uninstall", "booted", B); sim("install", "booted", APP, t=300); start(); ck(native("boot")[1]["list"] == [], "a new installation finds nothing of the old one")
     # App Transport Security: which addresses does iOS let through?

@@ -46,6 +46,12 @@ enum Probe {
         case "film": return (top() as? AVPlayerViewController)?.player?.currentTime().seconds ?? -1
         case "covered": return covered
         case "keys": return freeKeys()
+        case "field": // a field of iOS itself: does this simulator show a keyboard at all?
+            if let f = p.view.viewWithTag(77) as? UITextField { f.resignFirstResponder(); f.removeFromSuperview(); return true }
+            let f = UITextField(frame: CGRect(x: 0, y: 90, width: 200, height: 40)); f.tag = 77; p.view.addSubview(f); return f.becomeFirstResponder()
+        case "told": // what iOS tells when a keyboard of this height comes
+            let b = p.view.window!.bounds, h = CGFloat(Int(arg) ?? 0)
+            NotificationCenter.default.post(name: UIResponder.keyboardWillChangeFrameNotification, object: nil, userInfo: [UIResponder.keyboardFrameEndUserInfoKey: CGRect(x: 0, y: b.height - h, width: b.width, height: max(h, 300))]); return true
         case "fold": // x,from,to,bent as if the phone said so; empty: what it really says
             let v = arg.split(separator: ",").compactMap { Int($0) }; Fold.pretend = v.count == 4 ? Fold(across: v[0] == 1, from: v[1], to: v[2], bent: v[3] == 1) : nil; p.tellFold(); return true
         case "size": // a window of another size, as in half of an iPad; empty: the whole screen again
