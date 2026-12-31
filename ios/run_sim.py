@@ -64,6 +64,16 @@ def serve(port, pem):
     """As M.serve, but one client that breaks off its handshake does not hold up the others."""
     import ssl; v = http.server.ThreadingHTTPServer(("127.0.0.1", port), M.H); c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain(pem); v.socket = c.wrap_socket(v.socket, server_side=True, do_handshake_on_connect=False); v.daemon_threads = True
     v.handle_error = lambda *a: None; threading.Thread(target=v.serve_forever, daemon=True).start(); return v
+def tell(sec=40):
+    """What the network was doing when nothing came."""
+    import traceback; print("DIAG server saw", len(M.LOG), M.LOG[-3:], "logins", len(M.LOGINS))
+    for i, f in sys._current_frames().items(): t = traceback.extract_stack(f)[-1]; print("DIAG thread", t.filename.split("/")[-1], t.lineno, t.name)
+    print("DIAG", run("sh", "-c", "netstat -an | grep '[.]5001 ' | head -20").stdout); pid = run("pgrep", "-n", "Polka").stdout.strip(); print("DIAG", run("sh", "-c", "sample %s 1 2>/dev/null | grep -v '^ *[+!:| ]*[0-9]* *\\(start_wqthread\\|_pthread\\)' | grep -i 'polka\\|cfnet\\|SecTrust\\|lock' | head -60" % pid).stdout)
+    l = sim("spawn", "booted", "log", "show", "--last", "%ds" % sec, "--info", "--debug", "--predicate", 'process == "Polka" AND (subsystem == "com.apple.CFNetwork" OR subsystem == "com.apple.network" OR subsystem == "com.apple.securityd")', t=200).stdout.splitlines(); print("DIAG log", len(l)); print("\n".join(x[:330] for x in l[:130]), flush=True)
+def cycles(n):
+    for i in range(n):
+        stop(); start(); ok = until(lambda: E("document.querySelectorAll('.tube').length>5"), 15); ck(ok, "start %d" % i)
+        if not ok: tell(25); return
 def main():
     from PIL import Image; D = "/\u0414\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b"; b = io.BytesIO(); Image.radial_gradient("L").resize((3000, 2000)).convert("RGB").save(b, "JPEG", quality=80); M.DATA[D + "/IMG_2041.jpg"] = b.getvalue()
     note = D + "/\u0437\u0430\u043c\u0435\u0442\u043a\u0438.txt"; M.DATA[note] = "\u0441\u0442\u0440\u043e\u043a\u0430 \u043e\u0434\u0438\u043d\nstroka 2".encode(); M.add("/backup/brk.bin", False, len(BIG)); M.DATA["/backup/film.mp4"] = open("ios/film.mp4", "rb").read(); M.add("/backup/film.mp4", False, len(M.DATA["/backup/film.mp4"]))
@@ -75,6 +85,7 @@ def main():
         ck(ok, what)
     steps(E, shot, ck2, fp)
 
+    if os.environ.get("CYCLES"): return cycles(int(os.environ["CYCLES"]))
     # files
     E("tab('files');go(%s);1" % J(D)); until(lambda: E("S.path&&S.items.length>5"))
     ck(not E("!!document.querySelector('#list img[src=\"x\"]')") and E("[...document.querySelectorAll('#list .nm')].some(e=>e.textContent.includes('<img'))"), "a name that looks like code is only text")
@@ -108,7 +119,7 @@ def main():
     # what lies on the disk
     stop(); all_ = files(data()); sids = [x for x in (M.SID["ok"],) if x]; sec = [PASS.encode(), b"p&ss=", b"p%26ss"] + [str(x).encode() for x in sids]; hit = [f for f in all_ if any(s in open(f, "rb").read() for s in sec)]
     ck(not hit, "no password and no session in %d files: %s" % (len(all_), hit[:3])); hit = [os.path.relpath(f, data()) for f in all_ if b"127.0.0.1" in open(f, "rb").read()]; ck(not hit, "nor the address: %s" % hit[:5])
-    log = sim("spawn", "booted", "log", "show", "--last", "20m", "--info", "--debug", "--predicate", 'process == "Polka"', t=300).stdout; ck("p&ss" not in log and "p%26ss" not in log and not any(str(x) in log for x in sids), "nor in the log of the system, %d lines" % log.count("\n")); n = [l for l in log.splitlines() if "127.0.0.1" in l and "5990" not in l]; ck(not n, "and no address there: %s" % n[:2])
+    log = sim("spawn", "booted", "log", "show", "--last", "20m", "--info", "--debug", "--predicate", 'process == "Polka"', t=300).stdout; ck("p&ss" not in log and "p%26ss" not in log and not any(str(x) in log for x in sids), "nor in the log of the system, %d lines" % log.count("\n")); n = [l for l in log.splitlines() if "127.0.0.1" in re.sub(r"127\.0\.0\.1:\d+<->", "", l) and "5990" not in l] # the first is the own end of a connection; ck(not n, "and no address there: %s" % n[:2])
     f = [l for l in log.splitlines() if re.search(r"Fatal error|\*\*\* Terminating|EXC_BAD", l)]; ck(not f, "nothing has crashed: %s" % f[:2])
 
     # after a stop
