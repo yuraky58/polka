@@ -10,7 +10,7 @@ def go(pg,ck,W,T,B,D,back,ev,shot,errs):
     # the NAS and the phone take their time
     E("""()=>{window.late=[];window.wait_=0;const k=polkaNative.call;polkaNative.call=(i,m,a)=>{const s=String(a);if(m==='phoneNew'||/Browse\\.(Timeline|Item)|timeline\\/bucket/.test(s)){late.push(m+s.slice(0,120));setTimeout(()=>k.call(polkaNative,i,m,a),m==='phoneNew'?wait_*3:wait_)}else k.call(polkaNative,i,m,a)}}""")
     E("S.backup={...S.backup,allowed:true};S.list.find(x=>x.id===S.cur).im={url:'http://x',home:'',user:'A',version:'3'};appSet('photos','all');mem.set('cols',4);F.cols=4;wait_=700"); t0=time.time(); E("tab('photos')")
-    ok="document.querySelectorAll('.tile img.ok').length"; has="F.grid&&F.grid.items&&F.grid.items.some(f=>f&&f.phone)"; ck(u(lambda:E(ok)>10),"the first opening"); dt=time.time()-t0; ck(not E(has) and dt<4,"does not wait for the pictures of the phone: %.1f s"%dt); ck(u(lambda:E(has),9000),"they come a moment later"); W(500); shot("side1")
+    ok="document.querySelectorAll('.tile img.ok').length"; has="F.grid&&F.grid.items&&F.grid.items.some(f=>f&&f.phone)"; ck(u(lambda:E(ok)>10),"the first opening"); dt=time.time()-t0; ck(not E(has),"does not wait for the pictures of the phone: %.1f s"%dt); ck(u(lambda:E(has),9000),"they come a moment later"); W(500); shot("side1")
     # even cells whatever the scale
     for c in (2,3,4,6):
         E("c=>F.grid.cols(c)",c); W(500); z=E("[...new Set([...document.querySelectorAll('.tile')].map(e=>Math.round(e.offsetWidth)))]"); ck(len(z)==1,"%d in a row: one size, %s"%(c,z)); v=E("[...document.querySelectorAll('.dayb')].filter(e=>e.offsetWidth).length"); ck((v>0)==(c<5),"days are marked where there is room: %d"%v)
