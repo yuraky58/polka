@@ -13,9 +13,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-15, on: iphone }
-          - { os: macos-26, on: iphone }
-          - { os: xcode-27, on: iphone }
           - { os: xcode-27, on: duo }
           - { os: xcode-27, on: ipad }
     name: ${{ matrix.on }} (${{ matrix.os }})

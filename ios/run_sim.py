@@ -48,7 +48,7 @@ def shot(k, web=False):
         l = [x for x in (f"{OUT}/primary.png", f"{OUT}/primary-1.png") if os.path.exists(x)]
         if not l: return print("INFO no picture", k, r.stderr.strip()[-200:], flush=True)
         os.replace(max(l, key=os.path.getsize), f)
-    if show and os.environ.get("SHOW"): # archives cannot be fetched from everywhere, logs can
+    if os.environ.get("SHOW"): # archives cannot be fetched from everywhere, logs can
         from PIL import Image; b = io.BytesIO(); i = Image.open(f).convert("RGB"); i.thumbnail((420, 760)); i.save(b, "JPEG", quality=62); print("PICTURE", k, base64.b64encode(b.getvalue()).decode(), flush=True)
 def start():
     while not todo.empty(): todo.get()
@@ -104,7 +104,7 @@ def room(k, must=(), web=False):
         if f and not f[0] and n == "disks": x = E("(document.querySelector('.spage')||document.body).getBoundingClientRect().left"); ck(abs(x - (f[1] + f[2]) / 2) <= 1, "%s: the panes meet at the fold, %s of %s" % (k, x, f))
     E("closeAll();tab('nas');1"); return r
 def poses():
-    """Half open, both ways. simctl cannot bend the phone, so the app is told that it is bent, at the very place where iOS says the fold is."""
+    """Half open, both ways. simctl cannot bend the phone, so the window gets the size of the large screen and the app is told where the fold is."""
     ck(act("room").get("fold") or act("room")["view"][0] < 600, "iOS tells where the fold is, when the large screen is on")
     for k, w, h, f, must in (("open", 867, 669, "0,455,496,0", ("wide", "fold")), ("bent", 867, 669, "0,455,496,1", ("wide", "fold")), ("tall", 669, 951, "1,455,496,0", ("wide",)), ("laptop", 669, 951, "1,455,496,1", ("wide",))):
         act("size", "%d,%d" % (w, h)); act("fold", f); until(lambda: E("innerWidth") == w, 10); room("duo" + k, must, True)
