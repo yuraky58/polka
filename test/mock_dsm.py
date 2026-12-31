@@ -427,7 +427,7 @@ def extra(s,q,a,m):
         for i,e in list(PEND.items()):
             e[0]-=1
             if e[0]<=0: PEND.pop(i); PK[i][2]="stop" if CAT["off"] else e[1]
-        J("additional"); return s.ok({"packages":[dict(id=k,name=v[0],version=v[1],additional={"status":v[2],"startable":k!="FileStation","install_type":"system" if k=="FileStation" else "","is_uninstall_pages":k=="HyperBackup","installed_info":{"path":"/volume1/@appstore/"+k}}) for k,v in PK.items()]})
+        return s.ok({"packages":[dict(id=k,name=v[0],version=v[1],additional={"status":v[2],"startable":k!="FileStation","install_type":"system" if k=="FileStation" else "","is_uninstall_pages":k=="HyperBackup","installed_info":{"path":"/volume1/@appstore/"+k}}) for k,v in PK.items()]})
     if n=="Core.Package.Server":
         if CAT["fail"]: return s.er(CAT["fail"])
         pass
