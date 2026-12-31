@@ -6,27 +6,19 @@ permissions: {}
 env:
   DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
 jobs:
-  headers:
-    runs-on: xcode-27
-    timeout-minutes: 5
-    steps:
-      - run: |
-          F=$DEVELOPER_DIR/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk/System/Library/Frameworks/UIKit.framework
-          for h in UIHinge UIHingeInteraction UIViewReservedRegion; do echo "== $h"; grep -v '^//' $F/Headers/$h.h; done
-          grep -n -B3 -A3 -i "reservedRegion" $F/Headers/UIView.h
-          grep -n -A12 "ReservedRegion\|UIHinge" $F/Modules/UIKit.swiftmodule/arm64e-apple-ios.swiftinterface | head -120
-          grep -rn "verticalBarEdge" $F/Headers | head
   fold:
     runs-on: xcode-27
     timeout-minutes: 8
     steps:
-      - run: |
-          xcrun simctl help ui; xcrun simctl help io; xcrun simctl help | grep -i "pose\|fold\|hinge\|rotate\|orient"
-          xcrun --find devicehub; xcrun devicectl help 2>&1 | head -40; ls $DEVELOPER_DIR/usr/bin | grep -i "sim\|device\|hub"; ls $DEVELOPER_DIR/Applications
-          xcrun simctl list devices available | grep -i "duo\|ipad"
-          D=$(xcrun simctl create duo com.apple.CoreSimulator.SimDeviceType.iPhone-Duo com.apple.CoreSimulator.SimRuntime.iOS-27-1)
-          time xcrun simctl bootstatus $D -b | tail -2
-          xcrun simctl io $D enumerate | head -80
-          xcrun simctl spawn $D notifyutil -h 2>&1 | head -5
-          xcrun devicectl device help 2>&1 | head -40
-          for a in "pose" "hinge" "orientation"; do echo "== $a"; xcrun devicectl device $a --help 2>&1 | head -20; done
+      - shell: bash {0}
+        run: |
+          for v in 27.0 27.1 27.3; do F=/Applications/Xcode_$v.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk/System/Library/Frameworks/UIKit.framework; echo "== $v"; head -5 $F/Modules/UIKit.swiftmodule/arm64e-apple-ios.swiftinterface | grep -o "user-module-version [0-9.]*"; grep current-version $F/UIKit.tbd | head -2; done
+          ls $DEVELOPER_DIR/usr/bin | grep -i "sim\|device\|hub"; ls $DEVELOPER_DIR/Applications /Applications/Xcode_27.1.app/Contents/Applications
+          xcrun devicectl help 2>&1 | head -40; xcrun devicectl device help 2>&1 | head -40
+          xcrun simctl list devices available | grep -i "duo\|ipad\|--"
+          D=$(xcrun simctl create duo com.apple.CoreSimulator.SimDeviceType.iPhone-Duo com.apple.CoreSimulator.SimRuntime.iOS-27-1); echo $D
+          time xcrun simctl bootstatus $D -b | tail -1
+          xcrun simctl io $D enumerate | grep -i "screen\|display\|power\|size\|name\|uuid" | head -50
+          for f in $(find $DEVELOPER_DIR/.. /Library/Developer/PrivateFrameworks -name "DeviceHub*" -maxdepth 6 2>/dev/null | head); do echo $f; done
+          strings -a /Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/CoreSimulator | grep -i "hinge\|fold\b\|posture" | head -30
+          xcrun simctl spawn $D notifyutil -h 2>&1 | head -3

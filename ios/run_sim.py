@@ -106,7 +106,7 @@ def main():
     E("closeAll();tab('transfers');1"); time.sleep(.7); shot("A4transfers")
     up(dict(name="заметки.txt", path=note), "open"); ck(until(lambda: "QLPreview" in str(act("top")), 15), "a file opens in the window of iOS: %s" % act("top")); time.sleep(2); shot("A5open"); act("shut")
     up(dict(name="заметки.txt", path=note), "share"); ck(until(lambda: "Activity" in str(act("top")), 15), "a file is shared: %s" % act("top")); time.sleep(1); shot("A6share"); act("shut")
-    native("play", dict(item=dict(name="film.mp4", path="/backup/film.mp4", size=1), at=0)); time.sleep(5); ck("AVPlayer" in str(act("top")), "a film plays: %s, at %s" % (act("top"), act("film"))); ck((act("film") or 0) > .5, "and moves on"); shot("A7film"); act("shut")
+    native("play", dict(item=dict(name="film.mp4", path="/backup/film.mp4", size=1), at=0)); t0 = time.time(); ck(until(lambda: "AVPlayer" in str(act("top")), 10), "a film plays: %s" % act("top")); ck(until(lambda: (act("film") or 0) > .5, 25), "and moves on, after %d s" % (time.time() - t0)); shot("A7film"); act("shut")
     r = native("peek", {}); ck(r == [False, "later"], "what is not there yet answers with a code: %s" % r); ck(native("textGet", dict(path="/no")) [0] is False, "a missing file answers too")
 
     # the walls

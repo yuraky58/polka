@@ -5,7 +5,7 @@ import WebKit
 /// The page of the app, the same as on Android, and the bridge to it.
 final class Page: UIViewController {
     static let scheme = "polka", host = "app"
-    private(set) var web: WKWebView!; private var low: NSLayoutConstraint!, light = false, insets: [Int] = [], ready = false, dead = false, falls: [Date] = []
+    private(set) var web: WKWebView!; private var low: NSLayoutConstraint!, light = false, insets: [Int] = [], fold: Fold?, ready = false, dead = false, falls: [Date] = []
     /// Grows with every load, so an answer never gets to a page that has not asked.
     private var turn = 0
     fileprivate var serving: [ObjectIdentifier: Task<Void, Never>] = [:]
@@ -25,7 +25,7 @@ final class Page: UIViewController {
         #endif
         web.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(web); low = web.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         NSLayoutConstraint.activate([web.topAnchor.constraint(equalTo: view.topAnchor), low, web.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor), web.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor)])
-        let g = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(back)); g.edges = .left; web.addGestureRecognizer(g)
+        let g = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(back)); g.edges = .left; view.addGestureRecognizer(g) // not of the web view: beside a camera it does not begin at the edge
         NotificationCenter.default.addObserver(self, selector: #selector(keys), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
         Home.it.page = self; load()
     }
@@ -38,9 +38,19 @@ final class Page: UIViewController {
     /// The way back of the phone: a swipe from the left edge.
     @objc private func back(_ g: UIScreenEdgePanGestureRecognizer) { if g.state == .ended, g.translation(in: view).x > 60 || g.velocity(in: view).x > 500, ready { web.evaluateJavaScript("__polka.back();1") } }
     override func viewSafeAreaInsetsDidChange() { super.viewSafeAreaInsetsDidChange(); tellInsets() }
-    override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); tellInsets() }
+    override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); tellInsets(); tellFold() }
+    /// iOS repeats this when what was read here changes: the phone is being folded, the camera has moved to another side.
+    override func viewWillLayoutSubviews() { super.viewWillLayoutSubviews(); _ = Fold.of(view); _ = nowInsets() }
+    func tellFold(again: Bool = false) { let f = Fold.of(web); if again || f != fold { fold = f; if ready { web.evaluateJavaScript("polkaFold(\(Json.quote(f?.css ?? "")));1") } } }
     private func tellInsets() { let v = nowInsets(); if v != insets { insets = v; emit("insets", v) } }
-    private func nowInsets() -> [Int] { [Int(view.safeAreaInsets.top.rounded()), low == nil || low.constant < 0 ? 0 : Int(view.safeAreaInsets.bottom.rounded())] }
+    private func nowInsets() -> [Int] { [Int(roof.rounded()), low == nil || low.constant < 0 ? 0 : Int(view.safeAreaInsets.bottom.rounded())] }
+    /// The height taken at the top. In a window on an iPad the buttons of the window lie over its corner.
+    private var roof: CGFloat {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *), traitCollection.userInterfaceIdiom == .pad { return max(view.safeAreaInsets.top, view.edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top) }
+        #endif
+        return view.safeAreaInsets.top
+    }
     override var preferredStatusBarStyle: UIStatusBarStyle { light ? .darkContent : .lightContent }
     override func traitCollectionDidChange(_ p: UITraitCollection?) { super.traitCollectionDidChange(p); if p?.userInterfaceStyle != traitCollection.userInterfaceStyle, UIApplication.shared.applicationState != .background { emit("dark", dark) } }
     private var dark: Bool { traitCollection.userInterfaceStyle == .dark }
@@ -55,6 +65,7 @@ final class Page: UIViewController {
         u.addUserScript(WKUserScript(source: """
             (() => { const p = webkit.messageHandlers.polka; window.polkaNative = Object.freeze({ call: (i, m, a) => p.postMessage([\(turn), i, m, a]) });
             document.addEventListener('DOMContentLoaded', () => { const v = document.querySelector('meta[name=viewport]'); if (v) v.content += ',maximum-scale=1'; });
+            \(Fold.script)
             for (const k of ['touchstart', 'focusin']) document.addEventListener(k, e => { const i = e.target; if (i && i.getAttribute && /^(off|none)$/.test(i.getAttribute('autocapitalize')) && !i.hasAttribute('autocorrect')) i.setAttribute('autocorrect', 'off'); }, { capture: true, passive: true }); })();
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web.load(URLRequest(url: URL(string: "\(Page.scheme)://\(Page.host)/index.html")!))
@@ -97,7 +108,7 @@ final class Page: UIViewController {
                 "offline": ["list": none, "running": false, "name": "", "got": 0] as Obj, "pairs": ["list": none, "running": false, "name": ""] as Obj,
                 "free": ["running": false, "stage": "", "done": 0, "total": 0, "n": 0, "bytes": 0, "missing": 0, "name": "", "error": "", "im": false, "can": false] as Obj,
                 "contacts": ["on": false, "nas": "", "dir": "", "last": 0, "count": 0, "error": "", "allowed": false] as Obj]) { _, n in n }
-            ready = true; DispatchQueue.main.async { self.emit("route", "main") }; return o
+            ready = true; tellFold(again: true); DispatchQueue.main.async { self.emit("route", "main") }; return o
 
         // the way in
         case "alive": return await Where.alive(try a.need("url"))
