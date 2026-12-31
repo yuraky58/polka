@@ -220,9 +220,10 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 return state();
             }
             case "anyPort": { JSONArray l = a.getJSONArray("ports"); int[] n = new int[l.length()]; for (int i = 0; i < n.length; i++) n[i] = l.getInt(i); return Any.port(a.getString("host"), n); } // ANY
+            case "anyDo": { Syno s = need(); if (!(s instanceof Any)) throw new Syno.ApiError(102, "SSH"); return AnyOps.run((Any) s, a); } // ANY
             case "anyLogin": { // ANY
                 String host = a.getString("host"), key = a.isNull("trust") ? null : a.getString("trust");
-                try { store.any(Any.MARK + (host.indexOf(':') >= 0 ? "[" + host + "]" : host) + ":" + a.getInt("port"), a.getString("user"), a.getString("pass"), key, a.optString("at"), a.optBoolean("remember")); }
+                try { store.any(Any.MARK + (host.indexOf(':') >= 0 ? "[" + host + "]" : host) + ":" + a.getInt("port"), a.getString("user"), a.getString("pass"), key, a.optString("at"), a.optString("sys"), a.optBoolean("remember")); }
                 catch (IOException e) { String s = Errors.of(e); if (s.startsWith("anykey:") || s.startsWith("anychanged:")) return new JSONObject().put("need", s.startsWith("anykey:") ? "key" : "changed").put("fp", s.substring(s.indexOf(':') + 1)); throw e; }
                 DocsProvider.changed(this); Transfers.signed(this, store.currentId()); looksee(); return state();
             }

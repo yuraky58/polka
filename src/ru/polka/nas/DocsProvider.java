@@ -111,7 +111,7 @@ public class DocsProvider extends DocumentsProvider {
     @Override public void deleteDocument(String id) throws FileNotFoundException {
         if (path(id).lastIndexOf('/') <= 0) throw new FileNotFoundException(Say.t("Общую папку удалить нельзя"));
         try {
-            new NasSide(nas(id), "", "", new Syno.Progress() { public void at(long d) { } }).job("SYNO.FileStation.Delete", 2, map("path", "[" + q(path(id)) + "]", "recursive", "true"));
+            new NasSide(nas(id), "", "", new Syno.Progress() { public void at(long d) { } }).job("SYNO.FileStation.Delete", 2, map("path", "[" + q(path(id)) + "]", "recursive", "true", "bin", "true")); // ANY: DSM has a bin of its own and does not know this word
             touched(parent(id));
         } catch (Exception e) { throw fail(e); }
     }

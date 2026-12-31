@@ -444,3 +444,4 @@ button.f.memo{display:flex;justify-content:space-between;align-items:center;widt
 [data-g=shares] .long8,[data-a=shares] .long8,[data-t=shares] .long9{letter-spacing:-.055em!important}
 .anyb{margin-top:10px!important}.lfoot .anyb{background:none;box-shadow:none;color:var(--soft)}.anym h3{margin:0 0 4px}.anym .opt{padding-left:0;padding-right:0}
 /* figures of any NAS lead nowhere: history and disks belong to DSM */.anyp .live button{pointer-events:none}.anyp .live button p>svg{display:none}.anyp .live .k3{display:none}.anyp .live .k4{grid-column:1/-1}
+.anys{width:100%;text-align:left}.anys b{font-size:16.5px;font-weight:500}.anys>svg{margin-right:16px;color:var(--soft);flex:none}.anyh{margin:8px 6px 2px;color:var(--soft);font-size:14px;line-height:1.4}.row.dim .ricon,.row.dim .txt{opacity:.6}

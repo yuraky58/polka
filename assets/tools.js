@@ -28,6 +28,7 @@ let DIMG = { for: '', at: 0, l: [] }; const imgFresh = async () => { if (DIMG.fo
 /* Containers and machines are two sides of one page; the switch is there when the NAS has machines at all. by: which side is asked for, otherwise the last one. */
 const vmmKey = () => 'vmm:' + S.cur, dockKey = () => 'dock:' + S.cur;
 function dockPage(by) {
+  if (isAny()) return anyDocks(); /* ANY */
   const asked = by; by = by || (mem.get(vmmKey(), false) ? mem.get(dockKey(), 'c') : 'c');
   const conts = async () => { try { return await stkData(); } catch (e) { throw e === 'dsm:102' ? { say: _t('Container Manager не установлен. Контейнеры появятся здесь после его установки.') } : e; } };
   const vms = async () => { const me = vmmKey(); try { const l = await vmList(); mem.set(me, true); return l; } catch (e) { if (e !== 'dsm:102') throw e; mem.set(me, false); throw { none: true, say: _t('Virtual Machine Manager не установлен. Машины появятся здесь после его установки.') }; } };
