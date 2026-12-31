@@ -42,7 +42,9 @@ def native(m, a={}, t=20):
 def shot(k, web=False):
     f = f"{OUT}/{k}.png"
     if web: from PIL import Image; Image.open(io.BytesIO(base64.b64decode(act("look")))).save(f)
-    else: r = sim("io", "booted", "screenshot", f)
+    else:
+        try: r = sim("io", "booted", "screenshot", f, t=40)
+        except subprocess.TimeoutExpired: return print("INFO the simulator gives no picture", k, flush=True)
     if not os.path.exists(f): # two screens: the one that is dark makes the smaller file
         for d in ("primary", "primary-1"): r = sim("io", "booted", "screenshot", "--display", d, f"{OUT}/{d}.png")
         l = [x for x in (f"{OUT}/primary.png", f"{OUT}/primary-1.png") if os.path.exists(x)]
