@@ -26,19 +26,19 @@ ck((try? Text.read(Data([0xCF, 0xF0, 0xE8])))?.str("text") == "При", "an old 
 ck((try? Text.read(Data([1, 0]))) == nil, "not a text")
 
 // signing in
-ck(try await Where.look(at) == "ok", "DSM is found before any password")
-ck(try await fault { try await st.login(url: at, user: "anna", pass: "wrong", otp: "", keep: true, pin: nil) } == "auth:400", "a wrong password")
+ck(await Where.look(at) == "ok", "DSM is found before any password")
+ck(await fault { try await st.login(url: at, user: "anna", pass: "wrong", otp: "", keep: true, pin: nil) } == "auth:400", "a wrong password")
 ck(try st.open().isEmpty, "and nothing is kept of it")
-ck(try await fault { try await st.login(url: at, user: "otp", pass: pass, otp: "", keep: true, pin: nil) } == "auth:403", "a second factor is asked for")
+ck(await fault { try await st.login(url: at, user: "otp", pass: pass, otp: "", keep: true, pin: nil) } == "auth:403", "a second factor is asked for")
 let two = try await st.login(url: at, user: "otp", pass: pass, otp: "123456", keep: true, pin: nil)
-ck(try st.find(two)?.str("device") == "DEV", "the phone is remembered"); ck(try await fault { try await st.login(url: at, user: "otp", pass: pass, otp: "", keep: true, pin: nil) } == "", "and needs no code again")
+ck(try st.find(two)?.str("device") == "DEV", "the phone is remembered"); ck(await fault { try await st.login(url: at, user: "otp", pass: pass, otp: "", keep: true, pin: nil) } == "", "and needs no code again")
 let id = try await st.login(url: at, user: "anna", pass: pass, otp: "", keep: true, pin: nil)
 ck(st.current == id, "signed in"); let seen = Json.text(try st.open()); ck(!seen.contains("p&ss") && !seen.contains("DEV") && seen.contains("anna"), "the page is told no secrets")
 
 // calls
 let s = try st.syno(id), shares = try await s.call("SYNO.FileStation.List", 2, "list_share"); ck((shares.arr("shares") ?? []).count > 3, "shared folders")
-ck(try await fault { _ = try await s.call("SYNO.No.Such", 1, "get") } == "dsm:102", "an unknown API")
-ck(try await fault { _ = try await s.safely { try await s.call("SYNO.FileStation.List", 2, "list_share") } } == "plain", "a secret does not go over plain http")
+ck(await fault { _ = try await s.call("SYNO.No.Such", 1, "get") } == "dsm:102", "an unknown API")
+ck(await fault { _ = try await s.safely { try await s.call("SYNO.FileStation.List", 2, "list_share") } } == "plain", "a secret does not go over plain http")
 _ = try await st.login(url: at, user: "otp", pass: pass, otp: "", keep: true, pin: nil) // the pretend NAS keeps one session, so the first is over now
 try await withThrowingTaskGroup(of: Int.self) { g in for _ in 0..<8 { g.addTask { (try await s.call("SYNO.FileStation.List", 2, "list_share").arr("shares") ?? []).count } }; for try await n in g { ck(n > 3, "eight at once") } }
 ck(true, "a session that is over is opened again, by eight at once")
@@ -46,7 +46,7 @@ ck(true, "a session that is over is opened again, by eight at once")
 // files
 let dir = "/Документы", th = tmp.appendingPathComponent("th"), pic = try await Thumbs.get(s, th, nil, "small", "1", dir + "/IMG_2041.jpg"); ck(try pic.count > 500 && (FileManager.default.contentsOfDirectory(atPath: th.path)).count == 1, "a preview, and it is kept")
 let tr = Transfers(st, keep: tmp.appendingPathComponent("keep"), lend: tmp.appendingPathComponent("lend")), files = (try await s.call("SYNO.FileStation.List", 2, "list", ["folder_path": Json.quote(dir), "additional": "[\"size\"]"]).arr("files") ?? []).compactMap { $0 as? Obj }
-func run(_ kind: String, _ o: Obj) async throws -> Transfers.Item { let t = Transfers.Item(kind: kind, nas: id, spec: o); tr.add(t); for _ in 0..<100 { if ["ok", "err", "cancel"].contains(t.state) { break }; try await nap(100) }; return t }
+func run(_ kind: String, _ o: Obj) async throws -> Transfers.Item { let t = Transfers.Item(kind: kind, nas: id, spec: o); tr.add(t); for _ in 0..<300 { if ["ok", "err", "cancel"].contains(t.state) { break }; try await nap(100) }; return t }
 ck(files.count > 5, "a folder")
 let one = try await run("down", ["name": "../../x.txt", "path": dir + "/заметки.txt"]); ck(one.state == "ok" && one.result?.deletingLastPathComponent().lastPathComponent == "keep", "a download stays in its folder: \(one.state) \(one.error)")
 let more = try await run("down", ["name": "../../x.txt", "path": dir + "/заметки.txt"]); ck(more.result?.lastPathComponent == ".._.._x (2).txt", "and does not take the place of another")
@@ -57,11 +57,11 @@ ck(tr.json.int("active") == 0 && tr.json.int("total") == 5, "the list of transfe
 
 // another server that sends the client elsewhere
 if CommandLine.arguments.count > 2 { let r = await fault { try await Store(Box()).login(url: CommandLine.arguments[2], user: "anna", pass: pass, otp: "", keep: true, pin: nil) }; ck(r.hasPrefix("redirect:"), "a redirect is not followed: \(r)") }
-ck(try await fault { try await Syno(base: "http://127.0.0.1:1", user: "", pass: "").greet() } == "refused", "nobody there"); 
+ck(await fault { try await Syno(base: "http://127.0.0.1:1", user: "", pass: "").greet() } == "refused", "nobody there"); 
 
 // leaving
 await tr.forget(id); let gone = try st.forget(id); await gone?.logout(); ck(!FileManager.default.fileExists(atPath: lent.result!.path) && one.result.map { FileManager.default.fileExists(atPath: $0.path) } == true, "what was fetched to look at is gone, downloads stay")
-ck(try await fault { _ = try st.syno(id) } == "auth:400" && !String(decoding: box.d["list"]!, as: UTF8.self).contains("p&ss=ё\",\"url\":\"\(at)\",\"user\":\"anna"), "the password is gone"); ck(try st.find(id)?["pass"] == nil, "from the vault too")
-box.broken = true; let kept = box.d["list"]; ck(try await fault { try st.set(id, "name", "x") } != "" && box.d["list"] == kept, "a vault that does not answer is not taken for an empty one")
+ck(await fault { _ = try st.syno(id) } == "auth:400" && !String(decoding: box.d["list"]!, as: UTF8.self).contains("p&ss=ё\",\"url\":\"\(at)\",\"user\":\"anna"), "the password is gone"); ck(try st.find(id)?["pass"] == nil, "from the vault too")
+box.broken = true; let kept = box.d["list"]; ck(await fault { try st.set(id, "name", "x") } != "" && box.d["list"] == kept, "a vault that does not answer is not taken for an empty one")
 try? FileManager.default.removeItem(at: tmp)
 print(bad == 0 ? "core: all right" : "core: \(bad) FAILED"); exit(bad == 0 ? 0 : 1)

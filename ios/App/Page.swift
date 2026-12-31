@@ -78,7 +78,7 @@ final class Page: UIViewController {
 
     func need() throws -> Syno { try Home.it.store.syno(Home.it.store.current) }
     private func state() throws -> Obj { ["list": try Home.it.store.open(), "current": Home.it.store.current] }
-    private var app: Obj { ["lang": ["is": Tongue.saved, "have": Tongue.have], "lock": false, "docs": false] }
+    private var app: Obj { ["os": "ios", "lang": ["is": Tongue.saved, "have": Tongue.have], "lock": false, "docs": false] }
     private var news: Obj { ["mine": Bundle.main.infoDictionary?.str("CFBundleShortVersionString") ?? "", "asked": true, "on": false, "push": false, "at": 0, "last": NSNull()] }
     private static func words(_ o: Obj) -> [String: String] { o.keys.reduce(into: [:]) { $0[$1] = o.str($1) } }
 

@@ -3,7 +3,8 @@ From the root of the repository: python3 ios/run_sim.py path/to/Polka.app"""
 import sys, os, json, time, queue, threading, subprocess, http.server, io, base64, itertools, hashlib, shutil, re
 sys.path[:0] = ["test"]; import mock_dsm as M; from run_phone import steps, until
 B = "ru.polka.ios"; APP = sys.argv[1]; OUT = "/tmp/sim"; PASS = "p&ss=\u0451"; bad = []; os.makedirs(OUT, exist_ok=True); J = json.dumps
-def ck(ok, what): print(("PASS " if ok else "FAIL ") + what, flush=True); ok or bad.append(what); return ok
+T0 = time.time()
+def ck(ok, what): print(("PASS " if ok else "FAIL ") + what + " [%ds]" % (time.time() - T0), flush=True); ok or bad.append(what); return ok
 def run(*a, t=120): return subprocess.run(a, capture_output=True, text=True, timeout=t, errors="replace")
 def sim(*a, t=120): return run("xcrun", "simctl", *a, t=t)
 
@@ -120,6 +121,8 @@ def main():
     M.serve(5002); us = ["https://127.0.0.1:5001", "https://nas.polka.example:5001", "http://127.0.0.1:5002", "http://nas.polka.example:5002", "http://nas.local:5002"]
     for u in us: r = native("look", dict(url=u), 30)[1]; print("INFO look", u, r); ck(r == ("self" if u.startswith("https") else "ok"), "reachable: " + u)
 if __name__ == "__main__":
+    def late(): print("FAIL it takes too long", flush=True); os._exit(1)
+    w = threading.Timer(840, late); w.daemon = True; w.start()
     try: main()
     except Exception as e:
         import traceback; traceback.print_exc(); ck(False, "broke off: %r" % e)
