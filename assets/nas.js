@@ -71,7 +71,7 @@ function drawNas() {
   const p = S.list.find(x => x.id === S.cur) || {}, y = N.sys || {}, offline = comes(N.err) && !/^(cert|tls)/.test(N.err);
   const top = h('div', { className: 'top' }, h('h1', null, h('button', { className: 'pickh', on: { click: nasSheet } }, p.name || p.model || 'NAS', ic('chev'))), ib('search', _t('Поиск'), finder), again(() => { newsNow(); N.hand = true; return nasLoad(); }), ib('gear', _t('Настройки'), settings));
   const body = [];
-  if (N.err) body.push(h('div', { className: 'off' }, h('b', null, offline ? _t('NAS не отвечает') : _t('Не удалось получить данные')), h('p', null, offline ? _t('Он выключен, спит или вы не в той сети. Polka подключится сама, как только он ответит.') : err(N.err)), h('div', { className: 'btns' }, h('button', { className: 'btn', on: { click: () => { N.err = ''; draw(); nasLoad(); } } }, _t('Повторить')), offline && p.macs && p.macs.length > 0 && h('button', { className: 'btn gold', on: { click: () => wolWake(p.id) } }, ic('power'), _t('Разбудить')))), offCard());
+  if (N.err) body.push(h('div', { className: 'off' }, h('b', null, offline ? _t('NAS не отвечает') : _t('Не удалось получить данные')), h('p', null, offline ? _t('Он выключен, спит или вы не в той сети. Polka подключится сама, как только он ответит.') : err(N.err)), h('div', { className: 'btns' }, h('button', { className: 'btn', on: { click: () => { N.err = ''; draw(); nasLoad(); } } }, _t('Повторить')), offline && p.macs && p.macs.length > 0 && h('button', { className: 'btn gold', on: { click: () => wolWake(p.id) } }, ic('power'), _t('Разбудить')), offline && /* ANY */ pveRaiseBtn())), offCard());
   else if (N.user) body.push(newsLine() && h('div', { className: 'say' }, newsLine()), h('div', { className: 'off' }, h('b', null, _t('Управление доступно администратору')), h('p', null, _t('Под этой учётной записью работают файлы и фото.'))), offCard(), camCard() && h('div', { className: 'dash' }, camCard()), ...(N.vols || []).map(v => h('div', { className: 'vol' }, h('div', { className: 'vr' }, h('b', null, _t('Хранилище')), h('span', { className: 'fr' }, _t`Свободно ${bytes(v.freespace)}`)), h('div', { className: 'bar' }, h('i', { style: { width: (1 - v.freespace / v.totalspace) * 100 + '%' } })), h('div', { className: 'vr mt' }, h('span'), h('span', null, bytes(v.totalspace))))));
   else {
     const bad = stoBad();
@@ -79,7 +79,7 @@ function drawNas() {
       set = h('button', { className: 'card2 wideb', on: { click: dsmHome } }, ic('gear'), h('span', null, h('b', null, _t('Настройки DSM'))), ic('next')),
       acts8 = gridCard();
     // Wide: what opens other pages stays on the left, the figures on the right give way to the opened page.
-    const fr = favRow(['cam', 'cmd', 'proj', 'cont', 'dir', 'file'], true), cc = copyCard(), fc = devCard(), cm = camCard();
+    const fr = favRow(['cam', 'cmd', 'proj', 'cont', 'dir', 'file'], true), cc = copyCard(), fc = devCard(), cm = [svcCard(), camCard()];
     const own = skin().home; if (own) body.push(...own({ info, say_, fr, cm, dc, sc, cc, fc, set, acts8, bad, y, p }).filter(Boolean)); else body.push(say_, fr, wide() ? h('div', { className: 'dash2' }, h('div', { className: 'dash' }, cm, set, acts8, sc, cc, fc), h('div', { className: 'dash' }, dc, live())) : h('div', { className: 'dash' }, dc, sc, cm, cc, fc, live(), set, acts8));
   }
   return h('div', { className: 'page' }, top, h('div', { className: 'scroll nas', id: 'list' }, body, h('div', { className: 'pad' })));

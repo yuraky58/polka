@@ -35,7 +35,9 @@ final class Store {
         for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i).optString("id").equals(id)) return a.optJSONObject(i);
         return null;
     }
-    String currentId() { return p.getString("current", ""); }
+    /** ANY: Proxmox stands by itself only while there is no NAS; next to one it is a service of it and never the current one. */
+    String currentId() { String id = p.getString("current", ""); JSONObject o = id.length() == 0 ? null : find(id); String n = o != null && Pve.is(o.optString("url")) ? firstNas() : null; return n == null ? id : n; }
+    private String firstNas() { JSONArray a = list(); for (int i = 0; i < a.length(); i++) { JSONObject x = a.optJSONObject(i); if (x != null && !Pve.is(x.optString("url"))) return x.optString("id"); } return null; }
     void current(String id) { p.edit().putString("current", id).apply(); }
     private void put(JSONObject o, boolean remove) throws JSONException { synchronized (LOCK) {
         JSONArray a = list(), b = new JSONArray(); boolean done = false;
@@ -129,7 +131,7 @@ final class Store {
     void pve(String url, String user, String pass, String pin, boolean keep) throws Exception {
         JSONObject o = null; JSONArray a = list(); for (int i = 0; i < a.length(); i++) { JSONObject x = a.getJSONObject(i); if (x.optString("url").equals(url) && x.optString("user").equals(user)) o = x; } if (o == null) o = new JSONObject().put("id", UUID.randomUUID().toString()).put("url", url).put("user", user);
         if (pin != null) o.put("pin", pin); Pve s = new Pve(url, user, pass, o.has("pin") ? o.optString("pin") : null); s.login(""); JSONObject now = find(o.getString("id")); if (now != null) o = now; if (pin != null) o.put("pin", pin); o.put("model", "Proxmox VE"); o.remove("pass"); if (keep) o.put("pass", seal(pass));
-        String id = o.getString("id"); put(o, false); Syno old = live.put(id, s); link(o, s); if (old != null && old != s) old.logout(); current(id);
+        String id = o.getString("id"); put(o, false); Syno old = live.put(id, s); link(o, s); if (old != null && old != s) old.logout(); if (firstNas() == null) current(id);
     }
     /** ANY: the rights of an administrator on this NAS, given or taken back by the person. */
     void sudo(String id, boolean on) throws JSONException { set(id, "sudo", on); Syno s = live.get(id); if (s instanceof Any) ((Any) s).sudo = on; }

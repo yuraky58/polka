@@ -10,7 +10,7 @@ const gridMoved = () => { if (mem.get('gridv', 1) >= 2) return; mem.set('gridv',
 const gridKeys = () => { gridMoved();
   const saved = listOf('grid'), off = listOf('gone') || [], on = barNow(), l = saved || GRIDWAS.filter(k => !(skin().skip || []).includes(k));
   const lost = [...Object.keys(TABS).filter(k => k !== 'nas'), ...barKeys()].filter(k => !l.includes(k)); // tabs and what waits for a wide screen
-  return [...new Set([...lost, ...l, ...(saved ? GRIDWAS : [])])].filter(k => !on.includes(k) && !off.includes(k) && /* ANY */ fits(k)); };
+  return [...new Set([...lost, ...l, ...(saved ? GRIDWAS : [])])].filter(k => !on.includes(k) && !off.includes(k) && /* ANY */ fits(k) && (k !== 'media' || !svcs().length)); };
 const slotName = k => k === 'arc' ? KNAME[arcKind()] || 'ARC' : SLOT[k][1], slotGo = k => TABS[k] ? () => tab(k) : SLOT[k][3];
 /* The colour goes with the button, not with the place. */
 const hueOf = k => { const n = Object.keys(SLOT).indexOf(k); return n % 5 ? 'c' + n % 5 : 'c0'; };
@@ -19,6 +19,13 @@ const guardNum = () => { const n = (mem.get('guard:' + S.cur, null) || {}).bad; 
 /* The page below stays as it was drawn, so its mark is changed at once when a check ends or a remark is put away. */
 const guardMark = () => document.querySelectorAll('button[data-g="guard"]').forEach(b => { const o = b.querySelector('.gbad'), n = guardNum(); if (o) o.remove(); if (n) b.append(n); });
 const gridCard = () => { const l = gridKeys(); return l.length > 0 && h('div', { className: 'card2 acts8 util' }, l.map(gridBtn)); };
+/* What is connected stands on the main page by itself, one tap away. Its button in the tools is there only while there is nothing to show. */
+const svcs = () => !S.signed || !fits('media') ? [] : [...arrsOf().map(s => ({ k: 'arr:' + s.id, ic: AK[s.kind].ic, n: s.name, go: () => arrOpen(s), look: () => arrGlance(s).then(g => ({ bad: g.warn, n: num(g.hot) })) })),
+  imOf() && { k: 'im', ic: 'photo', n: 'Immich', go: imGo }, qbOf() && { k: 'qb', ic: 'down', n: 'qBittorrent', go: () => { mem.set('loads:' + S.cur, 'qb'); loadsPage(); } }, .../* ANY */ S.pves.map(p => ({ k: 'pve:' + p.id, ic: 'cpu', n: pveNm(p.id), go: () => pvePage(p.id), look: () => pveFetch(p.id).then(x => ({ bad: pveBad(x).length > 0 })) }))].filter(Boolean);
+/* How each of them is doing: asked at most every five minutes and only while the page is looked at. A mark means trouble, a number means that something waits. */
+const SVM = {}, svcMark = b => { const m = SVM[S.cur + b.dataset.s] || {}, o = b.querySelector('em'); if (o) o.remove(); if (m.bad || m.n) b.append(h('em', { className: m.bad ? 'gbad dot' : 'gbad', 'aria-label': m.bad ? _t('требует внимания') : '' }, m.bad ? '' : String(m.n))); };
+function svcCard() { const l = svcs(); if (!l.length) return null; const nas = S.cur; return h('div', { className: 'card2 svcx' }, h('h3', null, h('button', { className: 'svch', on: { click: () => mediaPage() } }, _t('Сервисы'), ic('next')), ib('plus', _t('Подключить сервис'), () => arrNew(() => draw()))), h('div', { className: 'acts8 util' }, l.map((s, i) => { const key = nas + s.k, b = h('button', { className: 'c' + (i % 4 + 1), 'data-s': s.k, on: { click: s.go } }, ic(s.ic), h('span', null, s.n)); svcMark(b); const m = SVM[key];
+    if (s.look && !document.hidden && (!m || Date.now() - m.at > 300000)) { SVM[key] = { ...m, at: Date.now() }; s.look().catch(() => ({ bad: true })).then(r => { SVM[key] = { at: Date.now(), ...r }; if (S.cur === nas) document.querySelectorAll('.svcx [data-s="' + CSS.escape(s.k) + '"]').forEach(svcMark); }); } return b; }))); }
 const offCard = () => { const l = gridKeys().filter(k => TABS[k]); return l.length > 0 && h('div', { className: 'dash' }, h('div', { className: 'card2 acts8 util' }, l.map(gridBtn))); };
 
 function arrangeSheet() {

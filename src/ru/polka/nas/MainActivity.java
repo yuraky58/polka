@@ -222,8 +222,8 @@ public class MainActivity extends Activity implements Transfers.Listener {
             case "anyPort": { JSONArray l = a.getJSONArray("ports"); int[] n = new int[l.length()]; for (int i = 0; i < n.length; i++) n[i] = l.getInt(i); return Any.port(a.getString("host"), n); } // ANY
             case "anyDo": { Syno s = need(); if (!(s instanceof Any)) throw new Syno.ApiError(102, "SSH"); return AnyOps.run((Any) s, a); } // ANY
             case "anyMay": store.sudo(store.currentId(), a.getBoolean("on")); return state(); // ANY
-            case "pveDo": { Syno s = need(); if (!(s instanceof Pve)) throw new Syno.ApiError(102, "PVE"); return ((Pve) s).run(a); } // ANY
-            case "pveLogin": { String host = a.getString("host"); store.pve(Pve.MARK + (host.indexOf(':') >= 0 ? "[" + host + "]" : host) + ":" + a.getInt("port"), a.getString("user"), a.getString("pass"), a.isNull("pin") ? null : a.getString("pin"), a.optBoolean("remember")); DocsProvider.changed(this); Transfers.signed(this, store.currentId()); return state(); } // ANY
+            case "pveDo": { Syno s = store.syno(a.getString("nas")); if (!(s instanceof Pve)) throw new Syno.ApiError(102, "PVE"); return ((Pve) s).run(a); } // ANY
+            case "pveLogin": { String host = a.getString("host"); store.pve(Pve.MARK + (host.indexOf(':') >= 0 ? "[" + host + "]" : host) + ":" + a.getInt("port"), a.getString("user"), a.getString("pass"), a.isNull("pin") ? null : a.getString("pin"), a.optBoolean("remember")); DocsProvider.changed(this); return state(); } // ANY
             case "anyLogin": { // ANY
                 String host = a.getString("host"), key = a.isNull("trust") ? null : a.getString("trust");
                 try { store.any(Any.MARK + (host.indexOf(':') >= 0 ? "[" + host + "]" : host) + ":" + a.getInt("port"), a.getString("user"), a.getString("pass"), key, a.optString("at"), a.optString("sys"), a.optBoolean("remember")); }

@@ -59,7 +59,7 @@ function err(e) { const s = String(e && e.message || e), i = s.indexOf(':'), c =
 let tt; function toast(m) { $('#toast').replaceChildren(h('div', null, m)); clearTimeout(tt); tt = setTimeout(() => $('#toast').replaceChildren(), 3800); }
 
 /* ---- state ---- */
-const S = { signed: false, list: [], cur: '', url: '', user: '', name: '', backup: {}, tab: 'nas', path: '', items: [], load: null, fail: '', filter: '', q: null, found: null, sel: null, tr: [], act: 0, up: null, dark: false, scroll: {} };
+const S = { signed: false, list: [], pves: [], cur: '', url: '', user: '', name: '', backup: {}, tab: 'nas', path: '', items: [], load: null, fail: '', filter: '', q: null, found: null, sel: null, tr: [], act: 0, up: null, dark: false, scroll: {} };
 const DEF = { by: 'name', dir: 1 };
 const sortFor = p => mem.get('sort:' + p, null) || mem.get('sort', DEF);
 

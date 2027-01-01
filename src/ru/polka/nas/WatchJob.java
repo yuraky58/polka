@@ -100,7 +100,8 @@ public class WatchJob extends JobService {
             p.edit().putStringSet("seen:" + id, new HashSet<String>(now.keySet())).apply();
             if (fresh.isEmpty()) continue; n += fresh.size();
             StringBuilder t = new StringBuilder(); for (String f : fresh) t.append(t.length() > 0 ? "\n" : "").append(f);
-            Said.add(Said.file(c.getFilesDir(), id), fresh, "nas", System.currentTimeMillis()); JSONObject to = new JSONObject(); try { to.put("k", "said").put("nas", id); } catch (JSONException e) { } Intent in = new Intent(c, MainActivity.class).putExtra("goto", to.toString());
+            List<String> book = fresh; String shelf = id; if (Pve.is(o.optString("url")) && !store.currentId().equals(id)) { shelf = store.currentId(); book = new ArrayList<String>(); for (String f : fresh) book.add(name + ": " + f); } // ANY: a service writes into the list of the NAS that is open
+            Said.add(Said.file(c.getFilesDir(), shelf), book, "nas", System.currentTimeMillis()); JSONObject to = new JSONObject(); try { to.put("k", "said").put("nas", id); } catch (JSONException e) { } Intent in = new Intent(c, MainActivity.class).putExtra("goto", to.toString());
             ((NotificationManager) c.getSystemService(NOTIFICATION_SERVICE)).notify("watch:" + id, 2, TransferService.builder(c, "alerts", Say.t("Состояние NAS"), 4).setSmallIcon(R.drawable.ic_note).setContentTitle(name)
                 .setContentText(fresh.get(0)).setStyle(new Notification.BigTextStyle().bigText(t)).setAutoCancel(true).setContentIntent(PendingIntent.getActivity(c, 0x4000 + (id.hashCode() & 0xFFF), in, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).build());
         }

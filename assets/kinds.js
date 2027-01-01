@@ -6,7 +6,7 @@
 const SRCS = {
   dsm: { is: () => true, page: {} },
   any: { is: anyUrl, can: ANYCAN, find: ANYFIND, host: u => anyAt(u).host, port: u => anyAt(u).port, alive: u => anyAlive(u), form: (m, st) => anyForm(m, st), page: { load: () => anyLoad(), draw: () => drawAny(), disks: () => anyDisksPage(), conts: () => anyDocks() } },
-  pve: { own: true, is: pveUrl, can: PVECAN, find: PVEFIND, host: u => pveAt(u).host, port: () => 22, alive: u => pveAlive(u), form: (m, st) => pveForm(m, st), page: { load: () => pveLoad(), draw: () => drawPve(), disks: () => pveDisksPage(), conts: () => pveGuests() } },
+  pve: { own: true, is: pveUrl, can: PVECAN, find: PVEFIND, host: u => pveAt(u).host, port: () => 22, alive: u => pveAlive(u), form: (m, st) => pveForm(m, st), page: { load: () => pveLoad(), draw: () => drawPve(), disks: () => pveDisksPage(S.cur), conts: () => pveGuests(S.cur) } },
 };
 const srcOf = u => Object.values(SRCS).reverse().find(x => x.is(u)), src = () => srcOf(S.url), isDsm = () => src() === SRCS.dsm, page_ = k => src().page[k];
 const fits = k => !src().can || src().can.has(k);

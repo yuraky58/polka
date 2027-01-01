@@ -29,17 +29,19 @@ let DIMG = { for: '', at: 0, l: [] }; const imgFresh = async () => { if (DIMG.fo
 const vmmKey = () => 'vmm:' + S.cur, dockKey = () => 'dock:' + S.cur;
 function dockPage(by) {
   if (page_('conts')) return page_('conts')(); /* ANY */
-  const asked = by; by = by || (mem.get(vmmKey(), false) ? mem.get(dockKey(), 'c') : 'c');
+  const has = () => mem.get(vmmKey(), false) || S.pves.length > 0, asked = by; by = by || (has() ? mem.get(dockKey(), 'c') : 'c');
   const conts = async () => { try { return await stkData(); } catch (e) { throw e === 'dsm:102' ? { say: _t('Container Manager не установлен. Контейнеры появятся здесь после его установки.') } : e; } };
-  const vms = async () => { const me = vmmKey(); try { const l = await vmList(); mem.set(me, true); return l; } catch (e) { if (e !== 'dsm:102') throw e; mem.set(me, false); throw { none: true, say: _t('Virtual Machine Manager не установлен. Машины появятся здесь после его установки.') }; } };
-  const p = livePage(_t('Контейнеры'), async () => { const b = by; try { return { by: b, l: await (b === 'v' ? vms() : conts()) }; } catch (e) { if (e && e.none && !asked) { by = 'c'; return { by, l: await conts() }; } if (!mem.get(vmmKey(), false)) throw e; return { by: b, bad: adminErr(e) }; } }, (d, p) => {
-    const host = h('div'), job = h('div'); let had = false, was = ''; PG.dock = p; p.job = () => { const r = by === 'c' && workRow(), o = job.firstChild, k = r && r.dataset.k; if (r && o && o.dataset.k === k) { o.querySelector('.mt').textContent = r.querySelector('.mt').textContent; return; } job.replaceChildren(...(r ? [r] : [])); }; p.job();
-    const seg = () => p.head(mem.get(vmmKey(), false) ? h('div', { className: 'seg' }, [['c', _t('Контейнеры')], ['v', _t('Машины')]].map(([k, t]) => h('button', { className: by === k ? 'on' : '', 'aria-pressed': String(by === k), on: { click: () => { if (by === k) return; by = k; mem.set(dockKey(), k); p.reload(); } } }, t))) : null);
+  const own = async () => { const me = vmmKey(); try { const l = await vmList(); mem.set(me, true); return l; } catch (e) { if (e !== 'dsm:102') throw e; mem.set(me, false); throw { none: true, say: _t('Virtual Machine Manager не установлен. Машины появятся здесь после его установки или когда вы подключите Proxmox в «Сервисах».') }; } };
+  /* The machines of the NAS itself and those of Proxmox: when one of them does not answer, the other is still shown. */
+  const vms = async () => { const q = S.pves.length ? pveAll() : []; let l = null, bad = ''; try { l = await own(); } catch (e) { if (!S.pves.length) throw e; if (!(e && e.none)) bad = adminErr(e); } return { l, bad, px: await q }; };
+  const p = livePage(_t('Контейнеры'), async () => { const b = by; try { return { by: b, l: await (b === 'v' ? vms() : conts()) }; } catch (e) { if (e && e.none && !asked) { by = 'c'; return { by, l: await conts() }; } if (!has()) throw e; return { by: b, bad: adminErr(e) }; } }, (d, p) => {
+    const host = h('div'), job = h('div'); let had = false; PG.dock = p; p.job = () => { const r = by === 'c' && workRow(), o = job.firstChild, k = r && r.dataset.k; if (r && o && o.dataset.k === k) { o.querySelector('.mt').textContent = r.querySelector('.mt').textContent; return; } job.replaceChildren(...(r ? [r] : [])); }; p.job();
+    const seg = () => p.head(has() ? dockSeg(by, k => { by = k; p.reload(); }) : null);
     const show = d => { if (d.by !== by || d.bad && had) return; // one lost answer does not wipe the list
       if (d.bad) return host.replaceChildren(none(_t('Список не открылся'), d.bad), h('div', { className: 'pads btns' }, h('button', { className: 'btn', on: { click: () => p.reload() } }, _t('Повторить'))));
-      had = true; const l = d.l; if (by === 'v') { const k = J(l); if (k === was) return; was = k; return host.replaceChildren(...vmRows(l, p)); }
+      had = true; const l = d.l; if (by === 'v') return swapIn(host, [l.bad && h('p', { className: 'lead alarm' }, l.bad), l.l && l.px.length > 0 && l.l.length > 0 && h('h3', { className: 'sect' }, 'Virtual Machine Manager'), l.l && (l.l.length || !l.px.length) ? vmRows(l.l, p) : null, pveParts(l.px)]);
       const r = dockRows(l, p); host.replaceChildren(...(r.length ? r : [none(_t('Контейнеров нет'), _t('Добавьте первый кнопкой «плюс».'))])); };
-    p.el.querySelector('h1').textContent = by === 'v' ? _t('Виртуальные машины') : _t('Контейнеры'); fitTitle(p.el); seg(); show(d); p.tick = d => { p.job(); show(d); }; if (by === 'c') vms().then(seg, seg); const plus = p.el.querySelector('.top [aria-label="' + _t('Новый контейнер') + '"]'); if (plus) plus.hidden = by !== 'c'; return [job, host]; }, 4000, [_t('Новый контейнер'), contAdd]);
+    p.el.querySelector('h1').textContent = by === 'v' ? _t('Виртуальные машины') : _t('Контейнеры'); fitTitle(p.el); seg(); show(d); p.tick = d => { p.job(); show(d); }; if (by === 'c') own().then(seg, seg); const plus = p.el.querySelector('.top [aria-label="' + _t('Новый контейнер') + '"]'); if (plus) plus.hidden = by !== 'c'; return [job, host]; }, 4000, [_t('Новый контейнер'), contAdd]);
   return p;
 }
 function contPage(name, image) {
