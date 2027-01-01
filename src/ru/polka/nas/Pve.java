@@ -78,6 +78,7 @@ final class Pve extends Other {
         String k = name(a, "kind", KIND), id = name(a, "id", ID), at = nd + k + "/" + id;
         if (op.equals("edit")) { String dg = a.optString("digest"); if (dg.length() > 0) p.put("digest", name(a, "digest", "[0-9a-f]{40}")); if (a.has("cores")) p.put("cores", num(a, "cores", 1, 512)); if (a.has("memory")) p.put("memory", num(a, "memory", 16, 4194304)); if (a.has("onboot")) p.put("onboot", flag(a, "onboot")); if (a.has("kvm") && k.equals("qemu")) p.put("kvm", flag(a, "kvm")); if (a.has("name")) p.put(k.equals("lxc") ? "hostname" : "name", name(a, "name", HOSTN));
             if (a.has("cd") && k.equals("qemu")) p.put(name(a, "cdslot", "(ide|sata|scsi)\\d{1,2}"), (a.optString("cd").length() == 0 ? "none" : name(a, "cd", VOL)) + ",media=cdrom"); if (a.has("boot") && k.equals("qemu")) p.put("boot", "order=" + name(a, "boot", "[a-z]+\\d{1,2}(;[a-z]+\\d{1,2}){0,9}")); go("PUT", at + "/config", p); return r; }
+        if (op.equals("net")) { JSONObject c = (JSONObject) get(at + "/config"); String slot = name(a, "slot", "net\\d{1,2}"), br = a.optString("bridge"); if (c.optString("digest").matches("[0-9a-f]{40}")) p.put("digest", c.optString("digest")); if (br.length() == 0) p.put("delete", slot); else p.put(slot, net(c.optString(slot), k.equals("lxc"), c.optString("ostype"), slot, name(a, "bridge", BRIDGE), !a.has("ip") ? null : a.optString("ip").length() == 0 ? "dhcp" : name(a, "ip", IP4 + "/\\d{1,2}"), !a.has("gw") ? null : a.optString("gw").length() == 0 ? "" : name(a, "gw", IP4))); go("PUT", at + "/config", p); return r; }
         if (op.equals("grow")) { p.put("disk", name(a, "disk", DISK)); p.put("size", "+" + num(a, "add", 1, 131072) + "G"); return r.put("upid", up(go("PUT", at + "/resize", p))); }
         if (op.equals("snaps")) return r.put("list", get(at + "/snapshot")).put("can", soft(new Get() { public Object run() throws Exception { return get(at + "/feature?feature=snapshot"); } }));
         if (op.equals("snap")) { p.put("snapname", name(a, "snap", SNAP)); String d = a.optString("text").replaceAll("[\\p{Cntrl}]+", " "); if (d.length() > 0) p.put("description", d.length() > 500 ? d.substring(0, 500) : d); if (k.equals("qemu")) p.put("vmstate", flag(a, "ram")); return r.put("upid", up(go("POST", at + "/snapshot", p))); }
@@ -87,7 +88,14 @@ final class Pve extends Other {
         if (op.equals("destroy")) return r.put("upid", up(go("DELETE", at + "?purge=1", null)));
         throw new ApiError(102, "PVE");
     }
-    private static final Set<String> MAKE = new HashSet<String>(Arrays.asList("stuff", "files", "catalog", "fetch", "link", "drop", "create", "restore", "edit", "grow", "snaps", "snap", "unsnap", "back", "backup", "destroy"));
+    /** The line of a network card with the bridge and the address changed; whatever else stands in it (the address of the card, VLAN, a limit) stays. null: as it was. */
+    static String net(String was, boolean ct, String os, String slot, String bridge, String ip, String gw) {
+        Map<String, String> m = new LinkedHashMap<String, String>(); for (String s : was.split(",")) { int i = s.indexOf('='); if (i > 0) m.put(s.substring(0, i).trim(), s.substring(i + 1)); else if (s.trim().length() > 0) m.put(s.trim(), null); }
+        if (m.isEmpty()) { if (ct) m.put("name", "eth" + slot.substring(3)); else m.put(os.matches("l2[46]") ? "virtio" : "e1000", null); m.put("bridge", bridge); m.put("firewall", "1"); if (ct && ip == null) ip = "dhcp"; }
+        m.put("bridge", bridge); if (ct) { if (ip != null) m.put("ip", ip); if (gw != null) m.put("gw", gw); if ("".equals(m.get("gw")) || !String.valueOf(m.get("ip")).contains("/")) m.remove("gw"); }
+        StringBuilder b = new StringBuilder(); for (Map.Entry<String, String> e : m.entrySet()) b.append(b.length() > 0 ? "," : "").append(e.getKey()).append(e.getValue() == null ? "" : "=" + e.getValue()); return b.toString();
+    }
+    private static final Set<String> MAKE = new HashSet<String>(Arrays.asList("stuff", "files", "catalog", "fetch", "link", "drop", "create", "restore", "edit", "net", "grow", "snaps", "snap", "unsnap", "back", "backup", "destroy"));
     JSONObject run(JSONObject a) throws IOException, JSONException {
         String op = a.getString("op"); final JSONObject r = new JSONObject();
         if (op.equals("state")) return r.put("all", get("cluster/resources")).put("version", soft(new Get() { public Object run() throws Exception { return get("version"); } })).put("cluster", soft(new Get() { public Object run() throws Exception { return get("cluster/status"); } }));
