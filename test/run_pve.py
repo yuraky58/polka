@@ -20,9 +20,9 @@ def pvedo(a):
     if op=="disks": return dict(disks=[dict(devpath="/dev/nvme0n1",model="Samsung SSD 990 PRO",size=1000204886016,health="PASSED",wearout=97),dict(devpath="/dev/sda",model="ST4000VN006",size=4000787030016,health="FAILED!",wearout="N/A")])
     g=next(g for g in G if str(g["vmid"])==a["id"]) if a.get("id") else None
     if op=="macs": return dict(macs=PV.get("macs",{}).get(a["id"],[]))
-    if op=="guest": return dict(now=dict(status=g["status"],cpu=g["cpu"],cpus=g["maxcpu"],mem=g["mem"],maxmem=g["maxmem"],maxdisk=32*GB,uptime=200000),config=dict(onboot=1,tags="home;prod",description="# Умный дом\n<b>важно</b>"),net=dict(result=[{"name":"lo","ip-addresses":[{"ip-address":"127.0.0.1"}]},{"name":"eth0","ip-addresses":[{"ip-address":"192.168.1.61"},{"ip-address":"fe80::1"}]}]) if a["kind"]=="qemu" and g["status"]=="running" else None)
+    if op=="guest": return dict(now=dict(status="stopped" if g["status"]=="stopped" else "running",qmpstatus=g["status"],cpu=g["cpu"],cpus=g["maxcpu"],mem=g["mem"],maxmem=g["maxmem"],maxdisk=32*GB,uptime=200000),config=dict(onboot=1,tags="home;prod",description="# Умный дом\n<b>важно</b>"),net=dict(result=[{"name":"lo","ip-addresses":[{"ip-address":"127.0.0.1"}]},{"name":"eth0","ip-addresses":[{"ip-address":"192.168.1.61"},{"ip-address":"fe80::1"}]}]) if a["kind"]=="qemu" and g["status"]=="running" else None)
     if op=="task": return dict(task=dict(status="stopped",exitstatus=PV.get("exit","OK")))
-    g["status"]="running" if op in("start","reboot") else "stopped"; return dict(upid="UPID:pve1:1:1:9:x:100:root@pam:")
+    g["status"]="running" if op in("start","reboot","resume") else "stopped"; return dict(upid="UPID:pve1:1:1:9:x:100:root@pam:")
 def handle(page,m,a):
     if m=="pveDo": return pvedo(a)
     if m=="anyPort": return 0
@@ -67,6 +67,7 @@ def go(pg,ck,W,T,B,D,back,ev,shot,errs):
     if many: pg.locator(".sh .opt",has_text="192.168.1.10").first.click(); W(900)
     ck(E("S.cur")==DSM and E("!!S.up&&S.up.items.length==1"),"and nothing of them is lost"); E("closeAll();S.up=null;draw()"); W(200)
     ck(E("(async()=>{await jump({k:'said',nas:'"+URL+"'});return [S.cur,layers.length].join()})()")==URL+",1","its notification leads to it"); W(400); ck(not [x for x in PV["leak"] if "FileStation" in x],"nothing of files is asked of it: %s"%sorted(set(PV["leak"]))[:6]); E("closeAll()")
+    PV["ops"].clear(); G[1]["status"]="io-error"; E("native('switch',{id:'"+URL+"'}).then(v=>{setState(v);return enter()})"); ck(u(lambda:"«windows-11» встала" in txt("#list")),"a machine that halted on a disk error is told of at the top"); B("Показать все: 7").click(); W(400); r=pg.locator(".spage .row",has_text="windows-11"); ck("Встала: ошибка диска" in r.inner_text(),"and in its line"); r.click(); W(500); t=txt(".spage"); shot("sy7held"); ck("Продолжить работу" in t and "Перезагрузить" not in t and "Обесточить" in t,"its page offers what helps, and not what Proxmox would refuse"); B("Продолжить работу").click(); ck(u(lambda:("resume","101","qemu") in PV["ops"]),"it goes on"); W(300); E("closeAll()")
     for k,t in (("home","light"),("panel","dark"),("dusk","dark")): E("native('switch',{id:'"+DSM+"'}).then(v=>{setState(v);return enter()})"); W(500); E(f"mem.set('skin','{k}');mem.set('theme','{t}');theme();draw()"); W(300); ck(pg.locator(".inpve").count()==1 and E("[document.documentElement.scrollWidth,innerWidth].reduce((a,b)=>a<=b)"),"the line in the look "+k); E("document.querySelector('.inpve').scrollIntoView({block:'center'})"); W(200); shot("syk_"+k)
     print("errors:",errs)
 main(go)

@@ -51,7 +51,7 @@ final class Pve extends Other {
 
     // ---- the works, each by its name
     private static String name(JSONObject a, String k, String like) throws IOException { String n = a.optString(k); if (!n.matches(like)) throw new ApiError(418, "PVE"); return n; }
-    private static final String NODE = "[A-Za-z0-9][A-Za-z0-9-]{0,62}", KIND = "qemu|lxc", ID = "[1-9]\\d{2,8}", UPID = "UPID:[A-Za-z0-9:.@!_-]{10,300}:";
+    private static final String NODE = "[A-Za-z0-9][A-Za-z0-9-]{0,62}", KIND = "qemu|lxc", ID = "[1-9]\\d{2,8}", UPID = "UPID:[^\\s/?#%]{10,300}:";
     JSONObject run(JSONObject a) throws IOException, JSONException {
         String op = a.getString("op"); final JSONObject r = new JSONObject();
         if (op.equals("state")) return r.put("all", get("cluster/resources")).put("version", soft(new Get() { public Object run() throws Exception { return get("version"); } })).put("cluster", soft(new Get() { public Object run() throws Exception { return get("cluster/status"); } }));
@@ -65,7 +65,11 @@ final class Pve extends Other {
         if (op.equals("macs")) { JSONObject c = (JSONObject) get(at + "/config"); JSONArray m = new JSONArray(); for (Iterator<String> i = c.keys(); i.hasNext(); ) { String x = i.next(); if (!x.matches("net\\d+")) continue; java.util.regex.Matcher q = java.util.regex.Pattern.compile("(?i)([0-9a-f]{2}(?::[0-9a-f]{2}){5})").matcher(c.optString(x)); if (q.find()) m.put(q.group(1)); } return r.put("macs", m); } // only the cards, the rest of the settings is not needed for it
         if (op.equals("guest")) { JSONObject now = (JSONObject) get(at + "/status/current"); final boolean on = now.optString("status").equals("running");
             return r.put("now", now).put("config", soft(new Get() { public Object run() throws Exception { return get(at + "/config"); } })).put("net", !on ? JSONObject.NULL : soft(new Get() { public Object run() throws Exception { return get(at + (k.equals("lxc") ? "/interfaces" : "/agent/network-get-interfaces")); } })); }
-        if (op.equals("start") || op.equals("shutdown") || op.equals("reboot") || op.equals("stop")) return r.put("upid", go("POST", at + "/status/" + op, new HashMap<String, String>()));
+        if (op.equals("start") || op.equals("shutdown") || op.equals("reboot") || op.equals("stop") || op.equals("resume") && k.equals("qemu")) { Map<String, String> p = new HashMap<String, String>();
+            // Proxmox waits a minute by itself, and a NAS needs more to stop: then it would call the work failed, and a machine told to restart would stay off. A time set by the person in Proxmox is left as it is.
+            if (op.equals("shutdown") || op.equals("reboot")) { Object c = soft(new Get() { public Object run() throws Exception { return get(at + "/config"); } }); if (!(c instanceof JSONObject) || !((JSONObject) c).optString("startup").matches("(.*,)?\\s*down=.*")) p.put("timeout", op.equals("reboot") ? "180" : "300"); }
+            if (op.equals("stop")) { p.put("overrule-shutdown", "1"); try { return r.put("upid", go("POST", at + "/status/stop", p)); } catch (IOException e) { if (!String.valueOf(e.getMessage()).startsWith("PVE say Parameter verification failed")) throw e; p.clear(); } } // a shutdown that hangs would hold the machine; Proxmox before 8.2 and one under HA do not know this word, and then nothing has been done yet
+            return r.put("upid", go("POST", at + "/status/" + op, p)); }
         throw new ApiError(102, "PVE");
     }
 
@@ -82,7 +86,7 @@ final class Pve extends Other {
             for (int i = 0; i < l.length(); i++) { JSONObject o = l.optJSONObject(i); if (o == null) continue; String t = o.optString("type"), n = o.optString("node");
                 if (t.equals("node")) { nodes++; if (o.optString("status").equals("online")) on.add(n); else if (o.optString("status").equals("offline")) w.now.put("node:" + n, Say.t("Узел {0} не отвечает", n)); }
                 else if (t.equals("storage")) { String s = o.optString("storage"); double max = o.optDouble("maxdisk", 0), u = o.optDouble("disk", 0); if (max > 0 && u / max > 0.95 && (o.optInt("shared") != 1 || shared.add(s))) w.now.put("full:" + (o.optInt("shared") == 1 ? "" : n + "/") + s, Say.t("{0} заполнен на {1} %", s, Math.round(u / max * 100))); }
-                else if (t.equals("qemu") || t.equals("lxc")) names.put(o.optString("vmid"), o.optString("name", o.optString("vmid"))); }
+                else if (t.equals("qemu") || t.equals("lxc")) { names.put(o.optString("vmid"), o.optString("name", o.optString("vmid"))); if (o.optString("status").equals("io-error")) w.now.put("io:" + o.optString("vmid"), Say.t("Машина «{0}» встала: ошибка диска или кончилось место", o.optString("name", o.optString("vmid")))); } }
             if (w.want("copies")) { JSONArray tasks = new JSONArray(); boolean all = true; for (String n : on) try { JSONArray t = list(get("nodes/" + n + "/tasks?typefilter=vzdump&source=archive&limit=100")); for (int i = 0; i < t.length(); i++) tasks.put(t.get(i)); } catch (IOException e) { if (!(e instanceof ApiError) && !String.valueOf(e.getMessage()).startsWith("PVE ")) throw e; all = false; w.missed("copy", e); } if (all) copies(tasks, names, w.now, System.currentTimeMillis() / 1000); else w.stay("copy:"); } // a machine may have moved from node to node
             long t = System.currentTimeMillis(), last = w.get("disksAt").length() == 0 ? 0 : Long.parseLong(w.get("disksAt")); boolean due = Math.abs(t - last) > 6 * 3600000L, whole = true; // asking for health may wake a disk that sleeps
             if (!due) w.stay("smart:"); else { for (String n : on) try { disks(list(get("nodes/" + n + "/disks/list")), nodes > 1 ? n + ", " : "", w.now); } catch (IOException e) { if (!(e instanceof ApiError) && !String.valueOf(e.getMessage()).startsWith("PVE ")) throw e; whole = false; w.missed("disk", e); w.stay("smart:" + (nodes > 1 ? n + ", " : "")); } if (whole) w.put("disksAt", String.valueOf(t)); }
@@ -94,5 +98,5 @@ final class Pve extends Other {
         Set<String> seen = new HashSet<String>(); for (JSONObject o : a) { String id = o.optString("id"), s = o.optString("status"); if (!seen.add(id)) continue; if (s.equals("OK") || s.startsWith("WARNINGS") || s.length() == 0) { if (id.length() == 0) return; continue; } if (at - o.optLong("starttime") > 14 * 86400L || id.length() > 0 && !names.containsKey(id)) continue;
             now.put("copy:" + id + ":" + o.optLong("starttime"), Say.t("Резервная копия «{0}» не удалась: {1}", id.length() == 0 ? Say.t("По расписанию") : names.get(id), s.length() > 160 ? s.substring(0, 160) : s)); }
     }
-    static void disks(JSONArray l, String pre, Map<String, String> now) { for (int i = 0; i < l.length(); i++) { JSONObject d = l.optJSONObject(i); if (d == null) continue; String h = d.optString("health"), n = d.optString("devpath").replace("/dev/", ""); if (h.length() > 0 && !h.matches("(?i)PASSED|OK|UNKNOWN")) now.put("smart:" + pre + n, Say.t("{0}: SMART сообщает {1}", pre + n, h)); } }
+    static void disks(JSONArray l, String pre, Map<String, String> now) { for (int i = 0; i < l.length(); i++) { JSONObject d = l.optJSONObject(i); if (d == null) continue; String h = d.optString("health"), n = d.optString("devpath").replace("/dev/", ""); if (h.length() > 0 && !h.matches("(?i)PASSED|OK|UNKNOWN|SMART Disabled")) now.put("smart:" + pre + n, Say.t("{0}: SMART сообщает {1}", pre + n, h)); } }
 }
