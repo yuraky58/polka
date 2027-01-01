@@ -8,6 +8,7 @@
 Polka has no server of its own, and the developer receives nothing about you.</p>
 
 <p align="center">Files, photos, notes and NAS management for Synology and XPEnology.<br>
+Also Proxmox VE, and files, containers and disks on any other NAS over SSH.<br>
 Android 10 or newer, no Google services needed. Available in English and Russian.</p>
 
 <p align="center"><a href="../../releases/latest"><b>Download APK</b></a> &nbsp;|&nbsp; <a href="PRIVACY.en.md">Privacy</a> &nbsp;|&nbsp; <a href="../../issues">Report a problem</a></p>
@@ -67,6 +68,18 @@ Containers of one compose file are one card, whoever made them: Container Manage
 Separately you can look for traces of the C3RB3R ransomware, which has been encrypting files on NAS since October 2026: open holes in DSM, break-in attempts, `.L0CK3D` files and foreign programs in the system.
 
 <img src="docs/en/13-security.jpg" alt="The ring with the result of the check and advice on one of the findings" width="100%">
+
+## Proxmox VE
+
+A system of its own in the list, next to your NAS. Nodes, load, storages, disks and backups with warnings about what went wrong. Create containers and virtual machines: the template is downloaded by itself, an ISO image by link. Start and stop, snapshots, backup and restore, cores, memory, network and disk, the console of a container and the screen of a machine. Sign in with a password or an API token, only over https.
+
+## Any other NAS
+
+TrueNAS, Unraid, OpenMediaVault, TerraMaster or plain Linux: sign in over SSH, nothing to install on the server. Files with previews, the recycle bin and archives, containers, disks and the terminal. This part is new and has hardly been tried on real systems yet, so please tell how it works on yours. What exists only in DSM (Photos, Package Center, the security check) is not there.
+
+## The loader on XPEnology
+
+Arc and RR: version, model, updates, add-ons. For RR its settings are changed through RR Manager.
 
 ## Immich and media services
 

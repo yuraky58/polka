@@ -9,6 +9,7 @@ Polka collects no statistics, shows no ads and has no server of its own. The dev
 | Where | When | What is sent |
 |---|---|---|
 | Your NAS | always | user name, password, your files and requests to DSM |
+| Your Proxmox VE and any other NAS or Linux server | only if you added them | the user name and the password, key or token, and your commands. Over https or SSH only, after you confirmed the certificate or the key of the server |
 | `global.quickconnect.to` and Synology servers | only if you sign in through QuickConnect | your QuickConnect ID, and the traffic itself when it goes through the relay |
 | Your qBittorrent | only if you connected it | its user name, password and your commands |
 | Your Sonarr, Radarr, Lidarr, Seerr and TorrServer | only if you connected them | the API key or the login and password, and your commands |
