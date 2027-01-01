@@ -52,11 +52,49 @@ final class Pve extends Other {
     // ---- the works, each by its name
     private static String name(JSONObject a, String k, String like) throws IOException { String n = a.optString(k); if (!n.matches(like)) throw new ApiError(418, "PVE"); return n; }
     private static final String NODE = "[A-Za-z0-9][A-Za-z0-9-]{0,62}", KIND = "qemu|lxc", ID = "[1-9]\\d{2,8}", UPID = "UPID:[^\\s/?#%]{10,300}:";
+    private static final String STORE = "[A-Za-z][A-Za-z0-9._-]{0,99}", VOL = "[A-Za-z][A-Za-z0-9._-]{0,99}:[^\\s,?#%\\\\]{1,250}", HOSTN = "[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?){0,8}", BRIDGE = "[A-Za-z][A-Za-z0-9._-]{0,14}", SNAP = "(?!current$)[A-Za-z][A-Za-z0-9_-]{1,39}", IP4 = "\\d{1,3}(\\.\\d{1,3}){3}", DISK = "rootfs|mp\\d{1,3}|(scsi|virtio|sata|ide)\\d{1,2}";
+    private static String num(JSONObject a, String k, int min, int max) throws IOException { int n = a.optInt(k, -1); if (n < min || n > max) throw new ApiError(418, "PVE"); return String.valueOf(n); }
+    private static String part(String s) throws IOException { return URLEncoder.encode(s, "UTF-8").replace("+", "%20"); }
+    private static String flag(JSONObject a, String k) { return a.optBoolean(k) ? "1" : "0"; }
+    private static Object up(Object o) { return o instanceof String ? o : JSONObject.NULL; }
+    /** Making and changing. Every value is checked against what it may be: here it becomes a part of a line with commas, and one of them too many would mean another setting. */
+    private JSONObject make(String op, JSONObject a, final String n, JSONObject r) throws IOException, JSONException {
+        final String nd = "nodes/" + n + "/"; Map<String, String> p = new LinkedHashMap<String, String>();
+        if (op.equals("stuff")) return r.put("stores", get(nd + "storage?enabled=1")).put("nets", soft(new Get() { public Object run() throws Exception { return get(nd + "network?type=any_bridge"); } })).put("next", get("cluster/nextid")).put("about", soft(new Get() { public Object run() throws Exception { return get("nodes/" + n + "/status"); } }));
+        if (op.equals("files")) return r.put("files", get(nd + "storage/" + name(a, "store", STORE) + "/content?content=" + name(a, "content", "iso|vztmpl|backup") + (a.has("vmid") ? "&vmid=" + name(a, "vmid", ID) : "")));
+        if (op.equals("catalog")) return r.put("list", get(nd + "aplinfo"));
+        if (op.equals("fetch")) { p.put("storage", name(a, "store", STORE)); p.put("template", name(a, "template", "[A-Za-z0-9._+~-]{1,250}")); return r.put("upid", up(go("POST", nd + "aplinfo", p))); }
+        if (op.equals("link")) { p.put("url", name(a, "url", "https?://[\\x21-\\x7e]{3,2000}")); p.put("filename", name(a, "file", "[A-Za-z0-9][A-Za-z0-9._+-]{0,200}\\.(iso|img)")); p.put("content", "iso"); return r.put("upid", up(go("POST", nd + "storage/" + name(a, "store", STORE) + "/download-url", p))); }
+        if (op.equals("drop")) { String v = name(a, "vol", VOL); if (!v.matches("[^:]+:(iso|vztmpl)/.+")) throw new ApiError(418, "PVE"); return r.put("upid", up(go("DELETE", nd + "storage/" + v.substring(0, v.indexOf(':')) + "/content/" + part(v), null))); }
+        if (op.equals("create")) { boolean ct = name(a, "kind", KIND).equals("lxc"); Object next = get("cluster/nextid"); String id = String.valueOf(next); if (!id.matches(ID)) throw new IOException("PVE none"); String st = name(a, "store", STORE), br = a.optString("bridge").length() == 0 ? "" : name(a, "bridge", BRIDGE);
+            p.put("vmid", id); p.put(ct ? "hostname" : "name", name(a, "name", HOSTN)); p.put("cores", num(a, "cores", 1, 512)); p.put("memory", num(a, "memory", 16, 4194304)); p.put("onboot", flag(a, "onboot")); p.put("start", flag(a, "start"));
+            if (ct) { String w = a.optString("pass"); if (w.length() < 5 || w.length() > 200) throw new ApiError(418, "PVE"); p.put("password", w); p.put("ostemplate", name(a, "image", VOL)); p.put("swap", num(a, "swap", 0, 1048576)); p.put("rootfs", st + ":" + num(a, "disk", 1, 131072)); p.put("unprivileged", "1"); p.put("features", "nesting=1");
+                if (br.length() > 0) { String ip = a.optString("ip"); p.put("net0", "name=eth0,bridge=" + br + ",firewall=1,ip=" + (ip.length() == 0 ? "dhcp" : name(a, "ip", IP4 + "/\\d{1,2}") + (a.optString("gw").length() == 0 ? "" : ",gw=" + name(a, "gw", IP4)))); } }
+            else { String os = name(a, "os", "l26|win11|win10|other"), iso = a.optString("image"); boolean win = os.startsWith("win"); int gb = Integer.parseInt(num(a, "disk", 1, 131072)); p.put("ostype", os); p.put("sockets", "1"); p.put("cpu", name(a, "cpu", "x86-64-v2-AES|kvm64")); p.put("scsihw", "virtio-scsi-single"); String dk = win ? "sata0" : os.equals("other") ? "ide0" : "scsi0";
+                p.put(dk, st + ":" + gb + (dk.equals("scsi0") ? ",iothread=on" : "")); p.put("ide2", (iso.length() == 0 ? "none" : name(a, "image", VOL)) + ",media=cdrom"); if (br.length() > 0) p.put("net0", (os.equals("l26") ? "virtio" : "e1000") + ",bridge=" + br + ",firewall=1"); p.put("boot", "order=" + dk + ";ide2" + (br.length() > 0 ? ";net0" : "")); if (os.equals("l26")) p.put("agent", "1");
+                if (os.equals("win11")) { p.put("bios", "ovmf"); p.put("machine", "q35"); p.put("efidisk0", st + ":1,efitype=4m,pre-enrolled-keys=1"); p.put("tpmstate0", st + ":1,version=v2.0"); } }
+            return r.put("id", id).put("upid", up(go("POST", nd + (ct ? "lxc" : "qemu"), p))); }
+        if (op.equals("restore")) { boolean ct = name(a, "kind", KIND).equals("lxc"); String id = String.valueOf(get("cluster/nextid")), v = name(a, "vol", VOL); if (!id.matches(ID) || !v.matches("[^:]+:backup/.+")) throw new ApiError(418, "PVE"); p.put("vmid", id); p.put(ct ? "ostemplate" : "archive", v); if (ct) p.put("restore", "1"); p.put("unique", "1"); p.put("storage", name(a, "store", STORE)); return r.put("id", id).put("upid", up(go("POST", nd + (ct ? "lxc" : "qemu"), p))); }
+        String k = name(a, "kind", KIND), id = name(a, "id", ID), at = nd + k + "/" + id;
+        if (op.equals("edit")) { String dg = a.optString("digest"); if (dg.length() > 0) p.put("digest", name(a, "digest", "[0-9a-f]{40}")); if (a.has("cores")) p.put("cores", num(a, "cores", 1, 512)); if (a.has("memory")) p.put("memory", num(a, "memory", 16, 4194304)); if (a.has("onboot")) p.put("onboot", flag(a, "onboot")); if (a.has("name")) p.put(k.equals("lxc") ? "hostname" : "name", name(a, "name", HOSTN));
+            if (a.has("cd") && k.equals("qemu")) p.put(name(a, "cdslot", "(ide|sata|scsi)\\d{1,2}"), (a.optString("cd").length() == 0 ? "none" : name(a, "cd", VOL)) + ",media=cdrom"); if (a.has("boot") && k.equals("qemu")) p.put("boot", "order=" + name(a, "boot", "[a-z]+\\d{1,2}(;[a-z]+\\d{1,2}){0,9}")); go("PUT", at + "/config", p); return r; }
+        if (op.equals("grow")) { p.put("disk", name(a, "disk", DISK)); p.put("size", "+" + num(a, "add", 1, 131072) + "G"); return r.put("upid", up(go("PUT", at + "/resize", p))); }
+        if (op.equals("snaps")) return r.put("list", get(at + "/snapshot")).put("can", soft(new Get() { public Object run() throws Exception { return get(at + "/feature?feature=snapshot"); } }));
+        if (op.equals("snap")) { p.put("snapname", name(a, "snap", SNAP)); String d = a.optString("text").replaceAll("[\\p{Cntrl}]+", " "); if (d.length() > 0) p.put("description", d.length() > 500 ? d.substring(0, 500) : d); if (k.equals("qemu")) p.put("vmstate", flag(a, "ram")); return r.put("upid", up(go("POST", at + "/snapshot", p))); }
+        if (op.equals("unsnap")) return r.put("upid", up(go("DELETE", at + "/snapshot/" + name(a, "snap", SNAP), null)));
+        if (op.equals("back")) { p.put("start", flag(a, "start")); return r.put("upid", up(go("POST", at + "/snapshot/" + name(a, "snap", SNAP) + "/rollback", p))); }
+        if (op.equals("backup")) { p.put("vmid", id); p.put("storage", name(a, "store", STORE)); p.put("mode", "snapshot"); p.put("compress", "zstd"); p.put("remove", "0"); return r.put("upid", up(go("POST", nd + "vzdump", p))); } // remove: older copies are left alone
+        if (op.equals("destroy")) return r.put("upid", up(go("DELETE", at + "?purge=1", null)));
+        throw new ApiError(102, "PVE");
+    }
+    private static final Set<String> MAKE = new HashSet<String>(Arrays.asList("stuff", "files", "catalog", "fetch", "link", "drop", "create", "restore", "edit", "grow", "snaps", "snap", "unsnap", "back", "backup", "destroy"));
     JSONObject run(JSONObject a) throws IOException, JSONException {
         String op = a.getString("op"); final JSONObject r = new JSONObject();
         if (op.equals("state")) return r.put("all", get("cluster/resources")).put("version", soft(new Get() { public Object run() throws Exception { return get("version"); } })).put("cluster", soft(new Get() { public Object run() throws Exception { return get("cluster/status"); } }));
         final String n = name(a, "node", NODE);
+        if (MAKE.contains(op)) return make(op, a, n, r);
         if (op.equals("node")) return r.put("status", get("nodes/" + n + "/status"));
+        if (op.equals("power")) { Map<String, String> p = new HashMap<String, String>(); p.put("command", name(a, "cmd", "reboot|shutdown")); go("POST", "nodes/" + n + "/status", p); return r; }
         if (op.equals("disks")) return r.put("disks", get("nodes/" + n + "/disks/list"));
         if (op.equals("copies")) return r.put("tasks", get("nodes/" + n + "/tasks?typefilter=vzdump&source=all&limit=100"));
         if (op.equals("task")) return r.put("task", get("nodes/" + n + "/tasks/" + URLEncoder.encode(name(a, "upid", UPID), "UTF-8") + "/status"));
@@ -73,6 +111,14 @@ final class Pve extends Other {
         throw new ApiError(102, "PVE");
     }
 
+    // ---- the screen of a machine, in a window of its own
+    /** An account with a token has no ticket, and that page wants one. */
+    boolean shows() { return !token(user); }
+    String door() { return base; }
+    /** Opens or renews the ticket; called away from the main thread before the window. */
+    void fit() throws IOException, JSONException { sign(ticket); }
+    String cookie() throws IOException { return "PVEAuthCookie=" + URLEncoder.encode(String.valueOf(ticket), "UTF-8") + "; path=/; Secure; HttpOnly"; }
+    boolean trusts(java.security.cert.X509Certificate k, boolean name) { return net.known(k, name); }
     // ---- as a source among others
     @Override void hello() throws IOException { try { if (token(user)) get("version"); else sign(null); } catch (JSONException e) { throw new IOException("PVE none"); } }
     @Override boolean files() { return false; }

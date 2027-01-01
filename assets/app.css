@@ -444,9 +444,15 @@ button.f.memo{display:flex;justify-content:space-between;align-items:center;widt
 [data-g=shares] .long8,[data-a=shares] .long8,[data-t=shares] .long9{letter-spacing:-.055em!important}
 .anyb{margin-top:10px!important}.lfoot .anyb{background:none;box-shadow:none;color:var(--soft)}.anym h3{margin:0 0 4px}.anym .opt{padding-left:0;padding-right:0}
 /* figures of any NAS lead nowhere: history and disks belong to DSM */.anyp .live button{pointer-events:none}.anyp .live button p>svg{display:none}.anyp .live .k3{display:none}.anyp .live .k4{grid-column:1/-1}
-.anys{width:100%;text-align:left}.anys b{font-size:16.5px;font-weight:500}.anys>svg{margin-right:16px;color:var(--soft);flex:none}.anyh{margin:8px 6px 2px;color:var(--soft);font-size:14px;line-height:1.4}.row.dim .ricon,.row.dim .txt{opacity:.6}
+:is(.anys,.pvehere){width:100%;text-align:left}:is(.anys,.pvehere) b{font-size:16.5px;font-weight:500}:is(.anys,.pvehere)>svg{margin-right:16px;color:var(--soft);flex:none}.anyh{margin:8px 6px 2px;color:var(--soft);font-size:14px;line-height:1.4}.row.dim .ricon,.row.dim .txt{opacity:.6}
 /* ANY: Proxmox */.pn2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pn2 .g2{display:flex;align-items:center;gap:12px;min-width:0}.plist{padding-bottom:8px}.plist .row{margin:0 -16px;width:calc(100% + 32px)}.plist .btn.wide{margin:8px 0}.pvep .pad{height:calc(24px + var(--sb))}
 .svcx h3{align-items:center;margin-bottom:6px}.svch{display:flex;align-items:center;gap:4px;font:inherit;color:inherit}.svch svg{width:16px;height:16px;color:var(--soft)}.svcx h3 .ib{margin:-8px -8px -6px 0}.svcx .acts8 button{position:relative}.gbad.dot{min-width:0;width:12px;height:12px;padding:0}.svcx .acts8 span{max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.phead .nm{font-weight:650}.phead>svg{flex:none;color:var(--soft);margin-right:10px}
 .phead{margin-top:10px}
 /* traces of an attack */
 .c3r h3{display:flex;gap:9px;align-items:baseline;justify-content:flex-start}.c3r h3 span{margin-left:auto}.c3foot .btn{flex:1 1 180px}.c3foot{flex-wrap:wrap}.c3r h3 .dot{flex:none}.c3r .c3d{white-space:pre-line;overflow-wrap:anywhere}.c3sum{color:var(--soft);font-size:14.5px}.c3ol{padding-left:22px;display:grid;gap:12px;margin:12px 0}
+.pnode .g2 span{white-space:nowrap}.pnode .pn2{column-gap:6px}
+.pvehere[hidden]{display:none}
+.pvedoor{margin:0 14px 12px}
+.pstep{display:flex;align-items:center;gap:10px;min-height:40px}.pstep b{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}.pstep>svg{width:20px;height:20px;flex:none;color:var(--soft)}.pstep.ok>svg{color:var(--ok,var(--g1))}.pstep.bad>svg{color:var(--bad)}.pstep.dim{opacity:.5}.pstep.now>svg{animation:r 1.6s linear infinite}.pwork .bar{margin:8px 0 6px}.pwork .bar.idle i{animation:pidle 1.5s ease-in-out infinite alternate}@keyframes pidle{to{transform:translateX(230%)}}@media(prefers-reduced-motion:reduce){.pstep.now>svg,.pwork .bar.idle i{animation:none}}
+.fpick{width:100%;text-align:left}.fpick b{flex:1;min-width:0;text-align:right;overflow-wrap:anywhere;font-weight:500}.fpick>svg{width:18px;height:18px;flex:none;color:var(--soft)}
+.pwork>.card2,.pwork>.clog{margin-left:14px;margin-right:14px}.pwork>.clog.short{margin-top:0}

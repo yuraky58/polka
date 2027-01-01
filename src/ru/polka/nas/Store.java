@@ -125,6 +125,8 @@ final class Store {
         if (key != null) o.put("sshKey", key); o.put("at", at).put("sys", sys); Any s = any(o, pass); s.login(""); JSONObject now = find(o.getString("id")); if (now != null) o = now; if (key != null) o.put("sshKey", key); o.put("sys", sys); o.put("at", s.shown()); o.put("model", s.kind().length() > 0 ? s.kind() : "Linux"); o.remove("pass"); if (keep) o.put("pass", seal(pass));
         String id = o.getString("id"); put(o, false); Syno old = live.put(id, s); link(o, s); if (old != null && old != s) old.logout(); current(id);
     }
+    /** ANY: the password of another sign-in on this phone, for the same server by its other door. It never goes through the page. */
+    String passOf(String id) throws IOException { JSONObject o = find(id); String p = o == null || !o.has("pass") ? null : unseal(o.optString("pass")); if (p == null) throw new Syno.ApiError(400, "SYNO.API.Auth"); return p; }
     /** ANY: Proxmox, in the same way. pin: the certificate that the person has confirmed. */
     void pve(String url, String user, String pass, String pin, boolean keep) throws Exception {
         JSONObject o = null; JSONArray a = list(); for (int i = 0; i < a.length(); i++) { JSONObject x = a.getJSONObject(i); if (x.optString("url").equals(url) && x.optString("user").equals(user)) o = x; } if (o == null) o = new JSONObject().put("id", UUID.randomUUID().toString()).put("url", url).put("user", user);

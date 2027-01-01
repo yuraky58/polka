@@ -22,17 +22,17 @@ public class DsmActivity extends Activity {
         super.onCreate(b);
         if (getSharedPreferences("app", MODE_PRIVATE).getBoolean("lock", false)) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         final Syno s; try { s = new Store(this).syno(getIntent().getStringExtra("nas")); } catch (Exception e) { finish(); return; }
-        final String arc = getIntent().getStringExtra("arc"); final String at = getIntent().getStringExtra("at") != null ? getIntent().getStringExtra("at") : s.at(), sid = s.session(at); door = Uri.parse(at);
+        final Pve pve = s instanceof Pve ? (Pve) s : null; final String see = getIntent().getStringExtra("pve"); if (pve != null && see == null) { finish(); return; } /* ANY */ final String arc = getIntent().getStringExtra("arc"); final String at = pve != null ? pve.door() : getIntent().getStringExtra("at") != null ? getIntent().getStringExtra("at") : s.at(), sid = pve != null ? null : s.session(at); door = Uri.parse(at);
         LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setBackgroundColor(0xFF14171F); l.setFitsSystemWindows(true);
         LinearLayout bar = new LinearLayout(this); bar.setGravity(Gravity.CENTER_VERTICAL);
-        TextView t = new TextView(this); t.setText(arc != null ? "ARC Control" : Say.t("DSM целиком")); t.setTextColor(0xFFF3F4FA); t.setTextSize(17); int d = Math.round(getResources().getDisplayMetrics().density * 16); t.setPadding(d, 0, d, 0);
+        TextView t = new TextView(this); t.setText(pve != null ? getIntent().getStringExtra("title") : arc != null ? "ARC Control" : Say.t("DSM целиком")); t.setTextColor(0xFFF3F4FA); t.setTextSize(17); int d = Math.round(getResources().getDisplayMetrics().density * 16); t.setPadding(d, 0, d, 0);
         Button x = new Button(this, null, android.R.attr.borderlessButtonStyle); x.setText(Say.t("Закрыть")); x.setAllCaps(false); x.setTextColor(0xFFA98BFF);
         x.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finish(); } });
         bar.addView(t, new LinearLayout.LayoutParams(0, -2, 1)); bar.addView(x); l.addView(bar);
         web = new WebView(this); l.addView(web, new LinearLayout.LayoutParams(-1, 0, 1)); setContentView(l);
         WebSettings w = web.getSettings(); w.setJavaScriptEnabled(true); w.setDomStorageEnabled(true); w.setAllowFileAccess(false); w.setAllowContentAccess(false); w.setGeolocationEnabled(false);
         w.setUseWideViewPort(true); w.setLoadWithOverviewMode(true); w.setSupportZoom(true); w.setBuiltInZoomControls(true); w.setDisplayZoomControls(false);
-        if (arc == null) w.setUserAgentString("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"); // the phone page of DSM has no control panel
+        if (arc == null && pve == null) w.setUserAgentString("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"); // the phone page of DSM has no control panel
         if (!at.startsWith("https:")) Toast.makeText(this, Say.t("NAS открыт без шифрования. Не вводите здесь пароли."), Toast.LENGTH_LONG).show();
         web.setWebViewClient(new WebViewClient() {
             public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { finish(); return true; }
@@ -52,7 +52,7 @@ public class DsmActivity extends Activity {
                 try { // the same certificate the user has already accepted for this NAS, and no other
                     byte[] c = SslCertificate.saveState(e.getCertificate()).getByteArray("x509-certificate");
                     X509Certificate k = (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(c));
-                    ok = ours(Uri.parse(e.getUrl())) && s.known(k, e.getPrimaryError() == SslError.SSL_IDMISMATCH);
+                    ok = ours(Uri.parse(e.getUrl())) && (pve != null ? pve.trusts(k, e.getPrimaryError() == SslError.SSL_IDMISMATCH) : s.known(k, e.getPrimaryError() == SslError.SSL_IDMISMATCH));
                 } catch (Exception z) { }
                 if (ok) h.proceed(); else { h.cancel(); Toast.makeText(DsmActivity.this, Say.t("Сертификат NAS не тот, что сохранён в Polka"), Toast.LENGTH_LONG).show(); }
             }
@@ -68,6 +68,7 @@ public class DsmActivity extends Activity {
         final CookieManager c = CookieManager.getInstance(); c.setAcceptCookie(true);
         c.removeAllCookies(new ValueCallback<Boolean>() { public void onReceiveValue(Boolean z) { // after the old ones are gone
             if (web == null) return;
+            if (pve != null) { try { c.setCookie(at, pve.cookie()); } catch (java.io.IOException e) { finish(); return; } web.loadUrl(at + "/?" + see); return; }
             if (s.relayed()) c.setCookie(at, "type=tunnel; path=/; Secure"); if (sid != null) c.setCookie(at, "id=" + sid + "; path=/; HttpOnly" + (at.startsWith("https") ? "; Secure" : ""));
             web.loadUrl(at + (arc != null ? "/webman/3rdparty/arc-control/ui/index.html?tab=" + arc.replaceAll("[^a-z]", "") : "/"));
         } });
