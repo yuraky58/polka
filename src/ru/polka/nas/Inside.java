@@ -9,7 +9,7 @@ import org.json.*;
 
 /** A console inside a container the way the Terminal of Container Manager opens it: through WebSockets on the port of DSM, with the session of DSM. SSH is not needed, and with https all of it is encrypted.
  *  One socket ("monitor") makes a session and lists them, another ("terminal") carries its text. Messages are JSON arrays: a name, then the values; Synology does not describe them, they were learnt from the notes of the synodock project (github.com/ryantenney/synodock, MIT), the code is our own. No Android classes here. */
-final class Inside implements Closeable {
+final class Inside implements Tty {
     static int PATIENCE = 15000, BEAT = 15000, HUSH = 50000; private static final int BIG = 4 << 20;
     /** bash where there is one, sh otherwise. DSM cuts a command at the first "=" outside of quotes, so there is none. */
     static final String SHELL = "sh -c 'command -v bash >/dev/null 2>&1 && exec bash || exec sh'";
@@ -53,8 +53,8 @@ final class Inside implements Closeable {
         try { door(s).close(); return ""; } catch (Exception e) { String m = String.valueOf(e.getMessage()); return m.startsWith("OTHERCERT ") ? "cert " + m.split(" ")[2] : m.startsWith("INSIDE ") ? m.substring(7) : e.getClass().getSimpleName() + ": " + clean(m); }
     }
     private static String clean(String m) { m = m.replaceAll("[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+(:\\d+)?|[0-9a-fA-F:]{8,}", "*").replaceAll("[\\p{Cntrl}\\s]+", " ").trim(); return m.length() > 90 ? m.substring(0, 90) : m; }
-    void write(String s) throws IOException { term.say("data", s); }
-    void size(int cols, int rows) throws IOException { term.say("resize", rows, cols); }
+    @Override public void write(String s) throws IOException { term.say("data", s); }
+    @Override public void size(int cols, int rows) throws IOException { term.say("resize", rows, cols); }
     /** A session that has not ended is ended, or its shell would go on in the container. */
     @Override public void close() { if (closing) return; closing = true; beat.cancel(); if (term != null) term.close(); if (watch != null) { if (id != null && !over) try { watch.say("delete", id); if (!cut) LEFT.remove(key); /* over a broken line nobody has heard it */ } catch (IOException e) { /* the next time */ } watch.close(); } }
 
@@ -63,14 +63,15 @@ final class Inside implements Closeable {
     private static Set<String> ids(JSONArray m) { Set<String> r = new LinkedHashSet<String>(); JSONArray l = m.optJSONArray(1); if (l != null) for (int i = 0; i < l.length(); i += 2) r.add(l.optString(i)); return r; }
 
     /** One WebSocket with messages of text. */
-    private static final class Talk implements Closeable {
+    static final class Talk implements Closeable {
         private final Socket s; private final InputStream in; private final OutputStream out; private final SecureRandom dice = new SecureRandom(); private volatile long heard = System.currentTimeMillis(); private volatile boolean echo;
         /** origin: the address of the page as DSM should see it, "" for the one that is in use. */
-        Talk(Syno.Line l, String origin) throws IOException {
+        Talk(Syno.Line l, String origin) throws IOException { this(l, origin, "/docker/ws"); }
+        Talk(Syno.Line l, String origin, String path) throws IOException {
             s = l.s; in = new BufferedInputStream(s.getInputStream(), 65536); out = s.getOutputStream(); boolean ok = false;
             try { s.setSoTimeout(PATIENCE); byte[] k = new byte[16]; dice.nextBytes(k); String key = Wire.b64(k);
                 String at = l.host.replaceFirst(l.tls ? ":443$" : ":80$", ""); // as a browser writes it: DSM compares the two
-                put(("GET /docker/ws HTTP/1.1\r\nHost: " + at + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nOrigin: " + (origin.length() > 0 ? origin : (l.tls ? "https://" : "http://") + at) + "\r\nSec-WebSocket-Key: " + key + "\r\nSec-WebSocket-Version: 13\r\n" + l.secrets + "\r\n").getBytes("US-ASCII"));
+                put(("GET " + path + " HTTP/1.1\r\nHost: " + at + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nOrigin: " + (origin.length() > 0 ? origin : (l.tls ? "https://" : "http://") + at) + "\r\nSec-WebSocket-Key: " + key + "\r\nSec-WebSocket-Version: 13\r\n" + l.secrets + "\r\n").getBytes("US-ASCII"));
                 String first = line(), a = null, x; for (int i = 0; (x = line()).length() > 0; i++) { if (i > 100) throw new IOException("INSIDE ws0"); if (x.toLowerCase(Locale.ROOT).startsWith("sec-websocket-accept:")) a = x.substring(21).trim(); }
                 String[] p = first.split(" "); if (p.length < 2 || !p[0].startsWith("HTTP/1.") || !p[1].matches("\\d{3}")) throw new IOException("INSIDE ws0"); if (!p[1].equals("101")) throw new IOException(("INSIDE ws" + p[1] + " " + words()).trim());
                 if (!Wire.b64(MessageDigest.getInstance("SHA-1").digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").getBytes("US-ASCII"))).equals(a)) throw new IOException("INSIDE ws0"); ok = true;
@@ -94,11 +95,12 @@ final class Inside implements Closeable {
         private String line() throws IOException { StringBuilder b = new StringBuilder(); int c; while ((c = in.read()) != '\n') { if (c < 0 || b.length() > 8000) throw new IOException("INSIDE ws0"); if (c != '\r') b.append((char) c); } return b.toString(); }
         private byte[] take(int n) throws IOException { byte[] b = new byte[n]; for (int at = 0, r; at < n; at += r) if ((r = in.read(b, at, n - at)) < 0) throw new EOFException(); return b; }
         /** The next whole message; what is not an array is passed over. */
-        JSONArray next() throws IOException {
+        JSONArray next() throws IOException { for (;;) try { return new JSONArray(new String(raw(), "UTF-8")); } catch (JSONException e) { /* the next one */ } }
+        byte[] raw() throws IOException {
             ByteArrayOutputStream all = new ByteArrayOutputStream();
             for (;;) { byte[] h = take(2); heard = System.currentTimeMillis(); int code = h[0] & 15; long n = h[1] & 127; if ((h[1] & 0x80) != 0) throw new IOException("INSIDE ws0"); if (n >= 126) { byte[] l = take(n == 126 ? 2 : 8); n = 0; for (byte x : l) n = n << 8 | x & 255; } if (n < 0 || n > BIG || all.size() + n > BIG || code > 7 && n > 125) throw new IOException("BIG");
                 byte[] d = take((int) n); if (code == 8) throw new EOFException(); if (code == 9) { send(10, d); continue; } if (code == 10) { echo = true; continue; } if (code > 7) continue;
-                all.write(d); if ((h[0] & 0x80) == 0) continue; String t = new String(all.toByteArray(), "UTF-8"); all.reset(); try { return new JSONArray(t); } catch (JSONException e) { /* the next one */ } }
+                all.write(d); if ((h[0] & 0x80) == 0) continue; return all.toByteArray(); }
         }
         @Override public void close() { try { s.close(); } catch (IOException e) { } }
     }

@@ -31,9 +31,9 @@ public class MainActivity extends Activity implements Transfers.Listener {
     private volatile String insets = "[0,0]";
     private Store store;
     private boolean ready; private volatile boolean dead; private static long goneAt;
-    private volatile Ssh ssh; private volatile Inside inside;
+    private volatile Ssh ssh; private volatile Tty inside;
     /** One terminal at a time: what was open is closed. */
-    private void hush() { Ssh s = ssh; Inside i = inside; ssh = null; inside = null; if (s != null) s.close(); if (i != null) i.close(); }
+    private void hush() { Ssh s = ssh; Tty i = inside; ssh = null; inside = null; if (s != null) s.close(); if (i != null) i.close(); }
     private volatile Semaphore ttyRoom;
     private ConnectivityManager.NetworkCallback net, below;
     private long lookedAt;
@@ -337,10 +337,12 @@ public class MainActivity extends Activity implements Transfers.Listener {
             case "insideProbe": return Inside.probe(need());
             case "inside": { // a console in a container, through DSM itself
                 hush(); final Semaphore room = new Semaphore(8); ttyRoom = room;
-                inside = new Inside(need(), a.getString("name"), a.getInt("cols"), a.getInt("rows"), new Ssh.Out() {
+                Ssh.Out to = new Ssh.Out() {
                     public void text(String t) throws InterruptedException { room.tryAcquire(5, TimeUnit.SECONDS); emit("tty", JSONObject.quote(t)); }
                     public void closed(String why) { if (ttyRoom == room) emit("ttyEnd", JSONObject.quote(why)); }
-                });
+                };
+                if (a.has("pve")) { Syno s = store.syno(a.getJSONObject("pve").getString("nas")); if (!(s instanceof Pve)) throw new Syno.ApiError(102, "PVE"); inside = ((Pve) s).console(a.getJSONObject("pve"), a.getInt("cols"), a.getInt("rows"), to); } // ANY
+                else inside = new Inside(need(), a.getString("name"), a.getInt("cols"), a.getInt("rows"), to);
                 return null;
             }
             case "ssh": {
@@ -359,9 +361,9 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 return new JSONObject();
             }
             case "sshProbe": { Syno s = need(); if (s.relayed()) throw new IOException("QUICK ssh"); final String kept = store.find(store.currentId()).optString("sshKey", ""); return Ssh.probe(Ssh.pick(s.hosts(), a.getInt("port"), kept), a.getInt("port")); }
-            case "ttyIn": { Ssh t = ssh; Inside i = inside; if (i != null) i.write(a.getString("s")); else if (t != null) t.write(a.getString("s")); return null; }
+            case "ttyIn": { Ssh t = ssh; Tty i = inside; if (i != null) i.write(a.getString("s")); else if (t != null) t.write(a.getString("s")); return null; }
             case "ttyAck": { Semaphore r = ttyRoom; if (r != null) r.release(); return null; }
-            case "ttySize": { Ssh t = ssh; Inside i = inside; if (i != null) i.size(a.getInt("cols"), a.getInt("rows")); else if (t != null) t.size(a.getInt("cols"), a.getInt("rows")); return null; }
+            case "ttySize": { Ssh t = ssh; Tty i = inside; if (i != null) i.size(a.getInt("cols"), a.getInt("rows")); else if (t != null) t.size(a.getInt("cols"), a.getInt("rows")); return null; }
             case "sshEnd": { ttyRoom = null; hush(); return null; }
             case "home": { // a new home address: kept only if it answers as the same NAS
                 Syno s = need(); String id = store.currentId(), url = a.isNull("url") ? null : a.getString("url"), pin = a.isNull("pin") ? null : a.getString("pin"), old = store.find(id).optString("home", null), oldPin = store.find(id).optString("homePin", null);

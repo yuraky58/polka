@@ -281,11 +281,16 @@ public class Syno {
     }
     private void end(Object[] x) { try { Map<String, String> p = new LinkedHashMap<String, String>(); p.put("api", "SYNO.API.Auth"); p.put("version", "1"); p.put("method", "logout"); p.put("session", "SurveillanceStation"); p.put("_sid", (String) x[0]); post((String) x[2], cgi("SYNO.API.Auth"), "SYNO.API.Auth", body(p)); } catch (Exception e) { /* it dies on its own */ } }
     Line line(boolean safe, boolean own) throws IOException {
-        String at, sid; if (own) { Object[] x = side(); sid = (String) x[0]; at = (String) x[2]; } else { at = way(); sid = have(at); if (sid == null) { at = way(); sid = have(at); } } if (sid == null) throw new ApiError(150, "SYNO.API.Auth"); String token = own ? null : token(at); URL u = new URL(at); boolean tls = u.getProtocol().equals("https"); if (safe && !tls) throw new IOException("CAM away"); if (!sid.matches("[A-Za-z0-9._~-]+") || token != null && !token.matches("[A-Za-z0-9._~-]+")) throw new IOException("CAM side"); /* they go into a heading that is written by hand */ int port = u.getPort() > 0 ? u.getPort() : u.getDefaultPort();
+        String at, sid; if (own) { Object[] x = side(); sid = (String) x[0]; at = (String) x[2]; } else { at = way(); sid = have(at); if (sid == null) { at = way(); sid = have(at); } } if (sid == null) throw new ApiError(150, "SYNO.API.Auth"); String token = own ? null : token(at); URL u = new URL(at); boolean tls = u.getProtocol().equals("https"); if (safe && !tls) throw new IOException("CAM away"); if (!sid.matches("[A-Za-z0-9._~-]+") || token != null && !token.matches("[A-Za-z0-9._~-]+")) throw new IOException("CAM side"); /* they go into a heading that is written by hand */
+        Line l = dial(at); l.secrets = "Cookie: " + (relay && at.equals(quick) ? "type=tunnel; " : "") + "id=" + sid + "\r\n" + (token != null ? "X-SYNO-TOKEN: " + token + "\r\n" : ""); l.query = own ? "&_sid=" + sid : token != null ? "&SynoToken=" + token : ""; return l;
+    }
+    /** The connection itself, with the certificate checked; nothing has been said over it yet. */
+    Line dial(String at) throws IOException {
+        URL u = new URL(at); boolean tls = u.getProtocol().equals("https"); int port = u.getPort() > 0 ? u.getPort() : u.getDefaultPort();
         Socket s = reach(u.getHost(), port, at.equals(home) ? 3000 : 6000); boolean ok = false; try { s.setSoTimeout(12000);
             if (tls) { SSLSocket t = (SSLSocket) ssl.createSocket(s, u.getHost(), port, true); s = t; named(t, u.getHost()); bad.remove(); // what another connection has seen is no fault of this one
                 try { t.startHandshake(); if (!(at.equals(home) || homeHost(at) ? homeVerifier : verifier).verify(u.getHost(), t.getSession())) throw new SSLPeerUnverifiedException("host"); } catch (IOException e) { String who = bad.get(); bad.remove(); if (who != null) { seenFp = null; throw new IOException("OTHERCERT " + u.getHost() + " " + who); } throw e; } }
-            Line l = new Line(); l.s = s; l.host = u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : ""); l.secrets = "Cookie: " + (relay && at.equals(quick) ? "type=tunnel; " : "") + "id=" + sid + "\r\n" + (token != null ? "X-SYNO-TOKEN: " + token + "\r\n" : ""); l.tls = tls; l.query = own ? "&_sid=" + sid : token != null ? "&SynoToken=" + token : ""; ok = true; return l;
+            Line l = new Line(); l.s = s; l.host = u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : ""); l.secrets = ""; l.tls = tls; ok = true; return l;
         } finally { if (!ok) try { s.close(); } catch (IOException e) { } }
     }
 

@@ -102,7 +102,7 @@ final class Pve extends Other {
         final String k = name(a, "kind", KIND), at = "nodes/" + n + "/" + k + "/" + name(a, "id", ID);
         if (op.equals("macs")) { JSONObject c = (JSONObject) get(at + "/config"); JSONArray m = new JSONArray(); for (Iterator<String> i = c.keys(); i.hasNext(); ) { String x = i.next(); if (!x.matches("net\\d+")) continue; java.util.regex.Matcher q = java.util.regex.Pattern.compile("(?i)([0-9a-f]{2}(?::[0-9a-f]{2}){5})").matcher(c.optString(x)); if (q.find()) m.put(q.group(1)); } return r.put("macs", m); } // only the cards, the rest of the settings is not needed for it
         if (op.equals("guest")) { JSONObject now = (JSONObject) get(at + "/status/current"); final boolean on = now.optString("status").equals("running");
-            return r.put("now", now).put("config", soft(new Get() { public Object run() throws Exception { return get(at + "/config"); } })).put("net", !on ? JSONObject.NULL : soft(new Get() { public Object run() throws Exception { return get(at + (k.equals("lxc") ? "/interfaces" : "/agent/network-get-interfaces")); } })); }
+            return r.put("now", now).put("config", soft(new Get() { public Object run() throws Exception { return get(at + "/config"); } })).put("net", !on ? JSONObject.NULL : soft(new Get() { public Object run() throws Exception { try { return get(at + (k.equals("lxc") ? "/interfaces" : "/agent/network-get-interfaces")); } catch (ApiError e) { throw e; } catch (IOException e) { return JSONObject.NULL; } } })); // an agent that hangs must not take the whole page with it }
         if (op.equals("start") || op.equals("shutdown") || op.equals("reboot") || op.equals("stop") || op.equals("resume") && k.equals("qemu")) { Map<String, String> p = new HashMap<String, String>();
             // Proxmox waits a minute by itself, and a NAS needs more to stop: then it would call the work failed, and a machine told to restart would stay off. A time set by the person in Proxmox is left as it is.
             if (op.equals("shutdown") || op.equals("reboot")) { Object c = soft(new Get() { public Object run() throws Exception { return get(at + "/config"); } }); if (!(c instanceof JSONObject) || !((JSONObject) c).optString("startup").matches("(.*,)?\\s*down=.*")) p.put("timeout", op.equals("reboot") ? "180" : "300"); }
@@ -118,6 +118,12 @@ final class Pve extends Other {
     /** Opens or renews the ticket; called away from the main thread before the window. */
     void fit() throws IOException, JSONException { sign(ticket); }
     String cookie() throws IOException { return "PVEAuthCookie=" + URLEncoder.encode(String.valueOf(ticket), "UTF-8") + "; path=/; Secure; HttpOnly"; }
+    /** The console of a container in the terminal of Polka. */
+    PveTty console(JSONObject a, int cols, int rows, Ssh.Out out) throws IOException, JSONException {
+        String n = name(a, "node", NODE), id = name(a, "id", ID), at = "nodes/" + n + "/lxc/" + id; JSONObject o = (JSONObject) go("POST", at + "/termproxy", new HashMap<String, String>()); String tk = o.getString("ticket"); int p = o.getInt("port"); if (!tk.matches("[\\x21-\\x7e]{1,500}")) throw new IOException("PVE none");
+        Syno.Line l = net.dial(base); l.secrets = token(user) ? "Authorization: PVEAPIToken=" + user + "=" + pass + "\r\n" : "Cookie: PVEAuthCookie=" + URLEncoder.encode(ticket, "UTF-8") + "\r\n"; if (!pass.matches("[\\x21-\\x7e]*") && token(user)) throw new ApiError(400, "SYNO.API.Auth");
+        return new PveTty(l, base, "/api2/json/" + at + "/vncwebsocket?port=" + p + "&vncticket=" + URLEncoder.encode(tk, "UTF-8"), o.optString("user", user) + ":" + tk, cols, rows, out);
+    }
     boolean trusts(java.security.cert.X509Certificate k, boolean name) { return net.known(k, name); }
     // ---- as a source among others
     @Override void hello() throws IOException { try { if (token(user)) get("version"); else sign(null); } catch (JSONException e) { throw new IOException("PVE none"); } }
