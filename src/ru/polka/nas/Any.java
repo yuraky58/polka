@@ -13,12 +13,12 @@ import org.json.*;
  * Any other NAS: a machine with SSH and nothing of Synology. It answers the same questions about files as File Station does, over SFTP, so the rest of Polka does not know the difference.
  * This class and any.js are the whole of it: without them and the few lines marked ANY the app is as it was. Pure Java.
  */
-class Any extends Syno {
+class Any extends Other {
     static final String MARK = "sftp://"; private static final int LANES = 5;
     private final String host, user, pass, known; private final int port; private volatile String at;
     /** at: the folders that are shown at the top. "/mnt/user/*" is each folder in there, "/home/anna" is that folder itself, null is to be found out. known: the key of the server. */
     Any(String url, String user, String pass, String known, String at) throws IOException {
-        super("https://" + url.substring(MARK.length()).replaceFirst(":\\d+$", "") + ":1", user, pass, null, null); /* for the parent it must look like an address; nothing is ever sent there */ if (!url.matches("sftp://[^/\\s]+:\\d{1,5}")) throw new UnknownHostException(url); int c = url.lastIndexOf(':');
+        super("https://" + url.substring(MARK.length()).replaceFirst(":\\d+$", "") + ":1", user, pass); /* for the parent it must look like an address; nothing is ever sent there */ if (!url.matches("sftp://[^/\\s]+:\\d{1,5}")) throw new UnknownHostException(url); int c = url.lastIndexOf(':');
         host = url.substring(MARK.length(), c).replaceAll("^\\[|\\]$", ""); port = Integer.parseInt(url.substring(c + 1)); this.user = user; this.pass = pass; this.known = known; this.at = at == null || at.trim().length() == 0 ? null : tidy(at);
     }
     static boolean is(String url) { return url != null && url.startsWith(MARK); }
@@ -301,14 +301,20 @@ class Any extends Syno {
 
     // ---- what the rest of the app asks about the way to the NAS
 
-    @Override public synchronized String login(String otp) throws IOException { hello(); return null; }
     @Override public void logout() { over = true; Session s; synchronized (this) { s = link; link = null; idle.clear(); } for (Job j : jobs.values()) j.stop = true; if (s != null) s.disconnect(); }
     @Override public boolean alive() { Socket s = new Socket(); try { s.connect(new InetSocketAddress(host, port), 4000); return true; } catch (IOException e) { return false; } finally { try { s.close(); } catch (IOException e) { } } }
     /** After a change of network the old session would hang until its time runs out. */
     @Override public void fresh() { Session s; synchronized (this) { s = link; link = null; idle.clear(); } if (s != null) s.disconnect(); }
-    @Override public void checkHome() { } @Override public boolean better() { return false; } @Override public boolean relayed() { return false; } @Override public String via() { return "main"; } @Override public boolean due() { return false; }
-    @Override public String host() { return host; } @Override public List<String> hosts() { return new ArrayList<String>(Collections.singletonList(host)); } @Override boolean secure() { return true; }
-    @Override public boolean has(String api) { return false; } @Override public int max(String api, int want) { return 0; } @Override public void ready(String at) { } @Override public String story() { return "SFTP" + (kind.length() > 0 ? ", " + kind : ""); }
-    @Override public JSONObject callSafe(String api, int ver, String method, Map<String, String> p) throws IOException { return call(api, ver, method, p); } @Override public String text(String api, int ver, String method, Map<String, String> p) throws IOException { throw new ApiError(102, api); }
-    @Override public JSONObject data(String api, int ver, String method, JSONObject d, boolean secret) throws IOException { throw new ApiError(102, api); }
+    @Override public String host() { return host; } @Override public List<String> hosts() { return new ArrayList<String>(Collections.singletonList(host)); }
+    @Override public String story() { return "SFTP" + (kind.length() > 0 ? ", " + kind : ""); }
+
+    // ---- what is wrong, for the look in the background
+    /** The person has allowed the rights of an administrator for this NAS, also for the look in the background. */
+    volatile boolean sudo;
+    @Override boolean files() { return true; }
+    @Override void ills(Look w) throws IOException {
+        Ills.space(call("SYNO.FileStation.List", 2, "list_share", new HashMap<String, String>()).optJSONArray("shares"), w.now);
+        try { Ills.disks(exec(AnyOps.DISKS, null, sudo), 55, w); } catch (IOException e) { w.missed("disk", e); w.stay("disk:", "smart:", "hot:", "vol:"); if (!(e instanceof ApiError)) throw e; }
+        if (w.want("conts")) try { Ills.conts(exec(AnyOps.CONTS, null, sudo), w); } catch (ApiError e) { w.stay("cont:"); if (e.code != 102 && e.code != 407 && e.code != 9010) w.missed("cont", e); } // no Docker, or not for this user
+    }
 }

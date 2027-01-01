@@ -68,6 +68,7 @@ let slotSoon = null; const slotOpen = k => { slotSoon = { k, at: Date.now() }; S
 const typing = () => { const a = document.activeElement; return !!a && a.matches('input:not([type=checkbox]):not([type=range]),textarea,[contenteditable=true]') && innerHeight < (D.tall[innerWidth] || 0) - 120; };
 function pageBar() {
   if (slotSoon && layers[0]) { if (Date.now() - slotSoon.at < 2500 && !layers[0].slot) layers[0].slot = slotSoon.k; slotSoon = null; }
+  if (src().own) { const e = $('#pbar'); if (e) e.remove(); document.documentElement.classList.remove('dk'); return; } /* ANY */
   const l = layers.map(x => x.el || x.page).filter(e => e && e.matches && e.matches('.spage,.tpage')), t = l[l.length - 1], on = !!t && !D.wide && S.signed && t.matches('.spage:not(.reader):not(.npage):not(.top_):not(.finder)') && !typing(); let e = $('#pbar'); document.documentElement.classList.toggle('dk', on); { const m = layers.find(x => (x.el || x.page) === t); document.documentElement.classList.toggle('mover', on && !(m && m.mus)); } // what plays stands above the page as well, but not above its own
   if (!on) { if (e) e.remove(); return; } const cur = (layers[0] || {}).slot || '', now = barNow().includes(cur) ? cur : S.tab, key = J([barNow(), now, S.act, arcKind()]); if (e && e.key === key) return;
   const go = k => { if (k === now) { if (k === cur) { if (layers.length > 1) shut(1); else { const x = layers[0].el.querySelector('.scroll'); if (x) x.scrollTo({ top: 0, behavior: 'smooth' }); } } else closeAll(); } else if (TABS[k]) tab(k); else if (closeAll()) slotOpen(k); };

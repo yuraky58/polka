@@ -14,10 +14,10 @@ public class WatchJob extends JobService {
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("watch", Context.MODE_PRIVATE); }
     static JSONObject json(Context c) throws JSONException {
         SharedPreferences p = prefs(c);
-        return new JSONObject().put("on", p.getBoolean("on", false)).put("gone", p.getBoolean("gone", false)).put("copies", p.getBoolean("copies", true)).put("logins", p.getBoolean("logins", true)).put("arc", p.getBoolean("arc", true)).put("docker", p.getBoolean("docker", false)).put("pkgs", p.getBoolean("pkgs", true)).put("hist", p.getBoolean("hist", false)).put("cams", p.getBoolean("cams", false)).put("camsOften", p.getBoolean("camsOften", false)).put("dsm", p.getBoolean("dsm", true)).put("often", p.getBoolean("often", false)).put("last", p.getLong("last", 0)).put("arcKnown", p.contains("arc:" + new Store(c).currentId())).put("state", state(c)).put("allowed", android.os.Build.VERSION.SDK_INT < 33 || c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == 0);
+        return new JSONObject().put("on", p.getBoolean("on", false)).put("gone", p.getBoolean("gone", false)).put("copies", p.getBoolean("copies", true)).put("logins", p.getBoolean("logins", true)).put("conts", p.getBoolean("conts", true)).put("arc", p.getBoolean("arc", true)).put("docker", p.getBoolean("docker", false)).put("pkgs", p.getBoolean("pkgs", true)).put("hist", p.getBoolean("hist", false)).put("cams", p.getBoolean("cams", false)).put("camsOften", p.getBoolean("camsOften", false)).put("dsm", p.getBoolean("dsm", true)).put("often", p.getBoolean("often", false)).put("last", p.getLong("last", 0)).put("arcKnown", p.contains("arc:" + new Store(c).currentId())).put("state", state(c)).put("allowed", android.os.Build.VERSION.SDK_INT < 33 || c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == 0);
     }
     static void configure(Context c, JSONObject a) {
-        SharedPreferences p = prefs(c); SharedPreferences.Editor e = p.edit(); boolean was = p.getBoolean("on", false); for (String k : new String[] { "on", "gone", "copies", "logins", "arc", "docker", "pkgs", "hist", "cams", "camsOften", "dsm", "often" }) if (a.has(k)) e.putBoolean(k, a.optBoolean(k));
+        SharedPreferences p = prefs(c); SharedPreferences.Editor e = p.edit(); boolean was = p.getBoolean("on", false); for (String k : new String[] { "on", "gone", "copies", "conts", "logins", "arc", "docker", "pkgs", "hist", "cams", "camsOften", "dsm", "often" }) if (a.has(k)) e.putBoolean(k, a.optBoolean(k));
         if (was && a.has("on") && !a.optBoolean("on")) for (String k : p.getAll().keySet()) if (k.startsWith("seen:") || k.startsWith("miss:") || k.startsWith("blind:") || k.startsWith("state:") || k.startsWith("log:") || k.startsWith("camat:") || k.startsWith("note:at:")) e.remove(k);
         if (a.has("dsm")) for (String k : p.getAll().keySet()) if (k.startsWith("note:at:")) e.remove(k);
         if (a.has("cams")) for (String k : p.getAll().keySet()) if (k.startsWith("camat:")) e.remove(k); // counting starts anew
@@ -76,7 +76,7 @@ public class WatchJob extends JobService {
             Set<String> before = p.getStringSet("seen:" + id, new HashSet<String>()); Map<String, String> now = new LinkedHashMap<String, String>();
             try {
                 Syno s = store.syno(id); try { s.checkHome(); } catch (IOException e) { /* not at home */ }
-                if (s instanceof Any) { s.call("SYNO.FileStation.List", 2, "list_share", new HashMap<String, String>()); p.edit().remove("miss:" + id).remove("blind:" + id).putStringSet("seen:" + id, new HashSet<String>()).apply(); state(p, id, ""); continue; } // ANY: whether it answers is all that is asked
+                if (s instanceof Other) { ((Other) s).ills(eye(p, id, name, now, before)); p.edit().remove("miss:" + id).remove("blind:" + id).apply(); state(p, id, ""); } else { // ANY
                 try { JSONObject st = s.call("SYNO.Storage.CGI.Storage", 1, "load_info", new HashMap<String, String>()); StatusWidget.report(c, id, st); now.putAll(Health.of(st, 55)); }
                 catch (Exception e) { if (whole(e)) throw e; missed(name, "disk", e); stay(before, now, "disk:", "smart:", "hot:", "vol:", "full:"); } // one refusal must not call off the rest
                 final boolean say = p.getBoolean("on", false) && p.getBoolean("copies", true); if (say || StatusWidget.any(c)) try { if (s.has("SYNO.Backup.Task")) { Map<String, String> q = new HashMap<String, String>(); q.put("additional", "[\"last_bkp_time\",\"next_bkp_time\",\"last_bkp_result\",\"is_modified\",\"last_bkp_progress\"]"); long t = System.currentTimeMillis(); t += TimeZone.getDefault().getOffset(t); JSONObject r = s.call("SYNO.Backup.Task", 1, "list", q); StatusWidget.copies(c, id, Copies.line(r, t)); if (say) now.putAll(Copies.of(r, t)); } }
@@ -84,7 +84,7 @@ public class WatchJob extends JobService {
                 try { if (StatusWidget.any(c)) { StatusWidget.fans(c, id, s); StatusWidget.ups(c, id, s); } } catch (RuntimeException e) { /* lines of the widget */ }
                 try { Loader.late(c, id, s); } catch (RuntimeException e) { }
                 if (p.getBoolean("on", false)) more(c, p, s, o, id, name, before, now);
-                p.edit().remove("miss:" + id).remove("blind:" + id).apply(); state(p, id, ""); StatusWidget.draw(c);
+                p.edit().remove("miss:" + id).remove("blind:" + id).apply(); state(p, id, ""); StatusWidget.draw(c); }
             } catch (Exception e) {
                 String k = Errors.of(e); missed(name, "", e); state(p, id, k); boolean shut = k.startsWith("cert:") || k.startsWith("auth:") && !k.matches("auth:(1\\d\\d|49\\d)");
                 if (shut) { // will not pass by itself: the person has to open this NAS
@@ -106,6 +106,10 @@ public class WatchJob extends JobService {
         }
         p.edit().putLong("last", System.currentTimeMillis()).apply(); return n;
     }
+
+    /** ANY: what a source without DSM needs for its look. */
+    private static Other.Look eye(final SharedPreferences p, final String id, final String name, Map<String, String> now, Set<String> before) { return new Other.Look(now, before) {
+        boolean want(String k) { return p.getBoolean("on", false) && p.getBoolean(k, true); } String get(String k) { return now_ && k.endsWith("At") ? "" : p.getString(k + ":" + id, ""); } void put(String k, String v) { p.edit().putString(k + ":" + id, v).apply(); } void missed(String part, Exception e) { WatchJob.missed(name, part, e); } }; }
 
     /** Sign-ins, new images of containers, a new loader. A part that did not answer keeps what was said, so that it is not said twice. */
     private static void more(Context c, SharedPreferences p, Syno s, JSONObject o, String id, String name, Set<String> before, Map<String, String> now) throws JSONException {

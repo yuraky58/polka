@@ -18,7 +18,7 @@ function readUrl(t) {
   return { u, o, qc, bare: bare && !qc };
 }
 /* true, false, or null when there is nothing to ask: QuickConnect finds the NAS itself */
-async function alive(url) { if (anyUrl(url)) return anyAlive(url); /* ANY */ const r = readUrl(url); if (!r || r.qc) return null; const t = u => native('alive', { url: u }).catch(() => false); return await t(r.u) || (r.bare ? t('https://' + r.o.hostname + ':443') : false); }
+async function alive(url) { if (srcOf(url).alive) return srcOf(url).alive(url); /* ANY */ const r = readUrl(url); if (!r || r.qc) return null; const t = u => native('alive', { url: u }).catch(() => false); return await t(r.u) || (r.bare ? t('https://' + r.o.hostname + ':443') : false); }
 /* Where exactly DSM answers: { url, st } or { seen: { port: why not } } */
 async function dsmAt(r) { if (r.bare) return native('where', { host: r.o.hostname }); const st = await native('look', { url: r.u }); return /^(ok|self)$/.test(st) ? { url: r.u, st } : { seen: { [r.o.port || r.u.match(/:(\d+)$/)[1]]: st } }; }
 const noDsm = s => s === 'busy' ? _t('прокси не достучался до NAS') : s === 'tls' ? _t('не https') : /^redirect/.test(s) ? _t`перенаправляет на ${s.slice(9)}` : /^notdsm/.test(s) ? _t`отвечает не DSM${s.length > 7 ? _t`, код ${s.slice(7)}` : ''}` : _t('не отвечает');
@@ -32,7 +32,7 @@ function drawPick(add) {
   const form = st => drawLogin('', { user: '', pass: '', otp: null, keep: true, add, ...st });
   const row = (name, sub, pic, fn) => h('button', { type: 'button', className: 'lrow', on: { click: fn } }, pic, h('span', { className: 'txt' }, h('span', { className: 'nm' }, name), h('span', { className: 'mt' }, sub)), ic('next'));
   const own = mine.map(p => { const pic = nasPic(2, 'wait'); alive(p.url).then(async v => v === false && p.home ? alive(p.home) : v).then(v => { pic.dataset.st = v == null ? '' : v ? 'ok' : 'off'; });
-    return row(p.name || p.model || hostOf(p.url), (p.user ? p.user + ', ' : '') + human(/* ANY */ anyUrl(p.url) ? anyAt(p.url).host : bareUrl(p.url)), pic, async () => { if (p.signed) { setState(await native('switch', { id: p.id })); return enter(); } if (p.id !== S.cur) setState(await native('switch', { id: p.id })); form({ url: p.url, user: p.user, name: p.name || p.model, add: false }); }); });
+    return row(p.name || p.model || hostOf(p.url), (p.user ? p.user + ', ' : '') + human(/* ANY */ srcOf(p.url).host ? srcOf(p.url).host(p.url) : bareUrl(p.url)), pic, async () => { if (p.signed) { setState(await native('switch', { id: p.id })); return enter(); } if (p.id !== S.cur) setState(await native('switch', { id: p.id })); form({ url: p.url, user: p.user, name: p.name || p.model, add: false }); }); });
   const known = new Set(S.list.flatMap(p => [hostOf(p.url), p.home && hostOf(p.home)]).filter(Boolean));
   const show = () => { const l = (LG.found || []).filter(u => !known.has(hostOf(u))); if (pic) pic.dataset.st = LG.busy ? 'wait' : l.length ? 'ok' : '';
     host.replaceChildren(...[own.length && h('div', { className: 'lcard' }, own), l.length && [own.length ? h('h2', null, _t('Ещё в этой сети')) : null, h('div', { className: 'lcard' }, l.map(u => row(hostOf(u), u.startsWith('https') ? _t('Соединение зашифровано') : _t('Без шифрования'), nasPic(2, 'ok'), () => form({ url: u }))))],
@@ -46,7 +46,7 @@ function drawPick(add) {
 }
 
 function drawLogin(msg, st) {
-  if (anyUrl(st ? st.url : S.url) && (st || msg || S.list.length < 2)) return anyForm(msg, st); /* ANY */
+  const sf = srcOf(st ? st.url : S.url).form; if (sf && (st || msg || S.list.length < 2)) return sf(msg, st); /* ANY */
   if (!st && !msg && (!S.url || S.list.length > 1)) return drawPick(); LG.seq++; S.signed = false; miniDraw(); const p = !st && S.list.find(x => x.id === S.cur) || {}; st = st || { url: S.url, user: S.user, pass: '', otp: null, keep: true, name: p.name || p.model };
   const f = (k, label, a, more) => { const i = h('input', { value: st[k] || '', autocapitalize: 'off', autocomplete: 'off', spellcheck: false, ...a, on: { input: e => { st[k] = e.target.value; }, change: () => { if (k === 'url') probe(); } } }); return h('div', { className: 'lf' }, h('label', null, h('small', null, label), i), more && more(i)); };
   const btn = h('button', { type: 'submit', className: 'btn gold wide' }, _t('Войти')), out = h('div', { className: 'warn bad', role: 'alert', hidden: !msg }, msg || ''), pic = nasPic(4, ''), cap = h('p', { role: 'status' }), title = h('h1', null, st.name || _t('Вход в NAS')), at0 = st.url;

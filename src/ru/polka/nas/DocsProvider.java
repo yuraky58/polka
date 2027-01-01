@@ -37,7 +37,7 @@ public class DocsProvider extends DocumentsProvider {
         MatrixCursor c = new MatrixCursor(pr != null ? pr : ROOT); if (!on()) return c;
         try {
             JSONArray l = new Store(getContext()).open();
-            for (int i = 0; i < l.length(); i++) { JSONObject o = l.getJSONObject(i); if (!o.optBoolean("signed")) continue;
+            for (int i = 0; i < l.length(); i++) { JSONObject o = l.getJSONObject(i); if (!o.optBoolean("signed") || Pve.is(o.optString("url"))) continue; /* ANY: no files there */
                 String n = o.optString("name").length() > 0 ? o.optString("name") : o.optString("model").length() > 0 ? o.optString("model") : "NAS";
                 c.newRow().add("root_id", o.getString("id")).add("document_id", o.getString("id") + "|").add("title", n).add("summary", "Polka").add("icon", R.mipmap.ic).add("mime_types", "*/*")
                     .add("flags", DocumentsContract.Root.FLAG_SUPPORTS_CREATE | DocumentsContract.Root.FLAG_SUPPORTS_IS_CHILD); }

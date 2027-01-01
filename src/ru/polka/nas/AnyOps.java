@@ -6,7 +6,7 @@ import org.json.*;
 
 /** ANY: what a NAS without DSM is asked and told to do with its containers and disks. The page names one of these works and never sends a command of its own. Pure Java. */
 final class AnyOps {
-    private static final String DOCKER = "command -v docker >/dev/null || exit 127; ";
+    private static final String DOCKER = "command -v docker >/dev/null || exit 127; "; static final String CONTS = DOCKER + "docker ps -a --no-trunc --format '{{json .}}'";
     /** Only reads. A disk that sleeps is left asleep, and without the rights of an administrator SMART is simply not there. */
     static final String DISKS = "echo '@lsblk'; lsblk -J -b -d -o NAME,SIZE,MODEL,SERIAL,ROTA,TYPE,TRAN 2>/dev/null\n"
         + "echo '@ini'; cat /var/local/emhttp/disks.ini 2>/dev/null\necho '@md'; cat /proc/mdstat 2>/dev/null\necho '@zpool'; zpool list -Hp -o name,size,alloc,free,health 2>/dev/null\necho '@zstat'; zpool status -LP 2>/dev/null\n"
@@ -18,7 +18,7 @@ final class AnyOps {
 
     static JSONObject run(Any s, JSONObject a) throws IOException, JSONException {
         String op = a.getString("op"), c; boolean root = a.optBoolean("root");
-        if (op.equals("conts")) c = DOCKER + "docker ps -a --no-trunc --format '{{json .}}'"; else if (op.equals("load")) c = DOCKER + "docker stats --no-stream --no-trunc --format '{{json .}}'";
+        if (op.equals("conts")) c = CONTS; else if (op.equals("load")) c = DOCKER + "docker stats --no-stream --no-trunc --format '{{json .}}'";
         else if (op.equals("start") || op.equals("stop") || op.equals("restart")) c = DOCKER + "docker " + op + " " + name(a, CONT); else if (op.equals("log")) c = DOCKER + "docker logs --timestamps --tail 400 " + name(a, CONT) + " 2>&1";
         else if (op.equals("disks")) c = DISKS; else if (op.equals("test")) c = "smartctl -t short /dev/" + name(a, DISK); else if (op.equals("scrub")) c = "zpool scrub " + name(a, POOL); else if (op.equals("scrubstop")) c = "zpool scrub -s " + name(a, POOL); else throw new Syno.ApiError(102, "SSH");
         return new JSONObject().put("out", s.exec(c, null, root));

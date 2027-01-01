@@ -1,16 +1,13 @@
 // Copyright (C) 2026 yuraky58. SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 /* ANY. Any other NAS: TrueNAS, Unraid, TerraMaster, OpenMediaVault or a plain Linux with SSH. Any.java answers for its files as DSM would, here are the way in and its page.
-   To take it all out: this file, anyops.js, Any.java, AnyOps.java, their tests and the places marked ANY. */
+   To take it all out: this file, anyops.js, pve.js, Any.java, AnyOps.java, Other.java, Pve.java, Ills.java, their tests and the places marked ANY. */
 const anyUrl = u => /^sftp:/.test(u || ''), isAny = () => anyUrl(S.url);
 /* sftp://host:port in parts; an address of numbers and colons stands in brackets. */
 const anyAt = u => { const m = /^sftp:\/\/(.+):(\d+)$/.exec(u || ''); return m ? { host: m[1].replace(/^\[|\]$/g, ''), port: num(m[2]) } : { host: '', port: 0 }; };
 /* What there is without DSM: buttons by their keys, and what the search over everything finds. */
-const ANYCAN = new Set(['nas', 'files', 'photos', 'transfers', 'loads', 'media', 'music', 'term', 'said', 'find', 'conts']), fits = k => !isAny() || ANYCAN.has(k);
+const ANYCAN = new Set(['nas', 'files', 'photos', 'transfers', 'loads', 'media', 'music', 'term', 'said', 'find', 'conts']);
 const ANYFIND = new Set([_t('Контейнеры'), _t('Диски и хранилище'), _t('Корзина'), _t('Терминал'), _t('Медиасервисы'), 'Immich', _t('Скорость передач'), _t('Загрузки на NAS'), _t('Музыка'), _t('Синхронизация папок'), _t('Мои команды'), _t('Уведомления'), _t('Полученные уведомления'), _t('Автозагрузка фото'), _t('Файлы'), _t('Передачи'), _t('Загрузить файлы'), _t('Скан документа'), _t('Доступно без сети'), _t('Избранное'), _t('Копия настроек Polka'), _t('Настройки Polka')]);
-/* On coming to a NAS: a section that is not there gives way, and SSH has a port of its own. */
-const anyPlace = () => { if (!fits(S.tab)) S.tab = 'nas'; T.port = isAny() ? anyAt(S.url).port : mem.get('sshport', 22); };
-const cmdsNow = () => isAny() ? CMDS.filter(c => ANYFIND.has(c[1])) : CMDS;
 const anyAlive = async u => { const a = anyAt(u); return !!await native('anyPort', { host: a.host, ports: [a.port] }).catch(() => 0); };
 
 /* ---- the way in ---- */
@@ -30,7 +27,7 @@ function anyForm(msg, st) {
       setState(v); mem.set('tab', 'nas'); S.tab = 'nas'; await enter(); if (S.up && !S.up.dest && !S.up.space) setDest(); }
     catch (e) { btn.disabled = false; btn.textContent = _t('Войти'); say(ANYERR(e)); if (['refused', 'timeout', 'host', 'net'].includes(String(e))) { pic.dataset.st = 'off'; cap.textContent = _t('NAS не отвечает'); } } };
   const see = i => h('button', { type: 'button', className: 'ib', 'aria-label': _t('Показать введённое'), 'aria-pressed': 'false', on: { click: e => { const on = i.type === 'password'; i.type = on ? 'text' : 'password'; e.currentTarget.setAttribute('aria-pressed', String(on)); } } }, ic('eye'));
-  const hint = h('p', { className: 'anyh' }), sysb = h('button', { type: 'button', className: 'lf anys', on: { click: () => anySysPick(st.sys, k => { st.sys = k; sysDraw(); }) } }), sysDraw = () => { const x = anySysOf(st.sys); sysb.replaceChildren(h('label', null, h('small', null, _t('Система')), h('b', null, x[1])), ic('next')); hint.textContent = st.sys ? x[2] : ''; hint.hidden = !st.sys; }; sysDraw();
+  const hint = h('p', { className: 'anyh' }), sysb = h('button', { type: 'button', className: 'lf anys', on: { click: () => anySysPick(st.sys, k => { if (k === 'Proxmox') return pveForm('', { url: '', host: st.host, add: st.add }); st.sys = k; sysDraw(); }) } }), sysDraw = () => { const x = anySysOf(st.sys); sysb.replaceChildren(h('label', null, h('small', null, _t('Система')), h('b', null, x[1])), ic('next')); hint.textContent = st.sys ? x[2] : ''; hint.hidden = !st.sys; }; sysDraw();
   loginBack = () => drawPick(st.add);
   $('#app').replaceChildren(h('div', { className: 'login' }, h('div', { className: 'lhead' }, ib('back', _t('Назад'), () => loginBack()), langBtn(), pic, cap),
     h('form', { className: 'form', on: { submit: e => { e.preventDefault(); run(); } } }, h('h1', null, st.name || _t('Другой NAS')), upNote(), sysb, hint, f('host', _t('Адрес NAS'), { placeholder: '192.168.1.20', inputMode: 'url' }), f('user', _t('Логин')), f('pass', _t('Пароль'), { type: 'password' }, see), f('at', _t('Папка на NAS, если Polka не найдёт сама'), { placeholder: _t('Можно оставить пустым') }),
@@ -40,7 +37,7 @@ function anyForm(msg, st) {
 /* The key of the server: asked before the password goes. After an update some systems make their keys anew. */
 function anyKey(v, yes) { const was = v.need === 'changed'; sheet(x => x.set(h('h2', null, was ? _t('У NAS другой ключ') : _t('Это точно ваш NAS?')), h('p', null, was ? _t('Так бывает после обновления или переустановки системы: некоторые NAS создают ключи SSH заново. Если вы ничего не обновляли или сеть чужая, не продолжайте. Пароль ещё не отправлен.') : _t('Polka видит этот сервер впервые. В домашней сети это обычно, но если сеть чужая, сверьте отпечаток ключа с NAS. Пароль ещё не отправлен.')), h('div', { className: 'fp' }, v.fp), h('div', { className: 'btns' }, h('button', { className: 'btn', on: { click: () => x.close() } }, _t('Отмена')), h('button', { className: 'btn ' + (was ? 'del' : 'go'), on: { click: () => { x.close(); yes(); } } }, _t('Доверять'))))); }
 /* In the list of ways in: what is not Synology. */
-const anyBtn = add => h('button', { type: 'button', className: 'btn anyb', on: { click: () => anyForm('', { url: '', add }) } }, _t('TrueNAS, Unraid или другой NAS'));
+const anyBtn = add => h('button', { type: 'button', className: 'btn anyb', on: { click: () => anyForm('', { url: '', add }) } }, _t('TrueNAS, Unraid, Proxmox и другие'));
 
 /* ---- its page ---- */
 async function anyLoad() {
