@@ -49,7 +49,7 @@ final class Ills {
     static void conts(String text, Other.Look w) {
         Set<String> ran = new HashSet<String>(Arrays.asList(w.get("ran").split(" "))); StringBuilder on = new StringBuilder();
         for (String l : text.split("\n")) { JSONObject c; try { c = new JSONObject(l); } catch (JSONException e) { continue; } String n = c.optString("Names").split(",")[0], s = c.optString("Status"), st = c.optString("State", s.startsWith("Up") ? "running" : "exited"), k = "cont:" + n + ":"; if (n.length() == 0) continue;
-            if (st.equals("running")) { on.append(n).append(' '); if (s.contains("unhealthy")) w.now.put(k + "sick", Say.t("Контейнер {0} работает, но не отвечает на проверку", n)); continue; }
+            if (st.equals("running")) { on.append(n).append(' '); if (w.before.contains(k + "loop") && s.matches("Up (Less than|About a|[0-9]+ seconds|[12]?[0-9] minutes).*")) w.now.put(k + "loop", k + "loop"); /* between two falls it runs for a while: that is the same trouble, not a new one */ if (s.contains("unhealthy")) w.now.put(k + "sick", Say.t("Контейнер {0} работает, но не отвечает на проверку", n)); continue; }
             if (st.equals("restarting")) { on.append(n).append(' '); w.now.put(k + "loop", Say.t("Контейнер {0} перезапускается по кругу", n)); continue; }
             Matcher m = Pattern.compile("Exited \\((\\d+)\\).*").matcher(s); if (m.matches() && !m.group(1).matches("0|130|137|143") && (ran.contains(n) || w.before.contains(k + "dead"))) w.now.put(k + "dead", Say.t("Контейнер {0} остановился с ошибкой, код {1}", n, m.group(1))); }
         w.put("ran", on.toString().trim());
