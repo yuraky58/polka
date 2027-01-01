@@ -7,7 +7,7 @@ import java.io.IOException;
 import java.util.*;
 import org.json.*;
 
-/** Watches ARC Control at work on the loader, so that the shade shows how far it is and how it ended even with Polka closed. Only looks: the work goes on by itself on the NAS. */
+/** Watches ARC Control or RR Manager at work on the loader, so that the shade shows how far it is and how it ended even with Polka closed. Only looks: the work goes on by itself on the NAS. */
 final class Loader {
     private static final int END = 8; private static final long GIVE_UP = 10 * 60000L, LONGEST = 2 * 3600000L;
     static volatile boolean on, hidden; private static volatile String nas = "", title = "", text = ""; private static volatile int pc = -1; private static Thread eye;
@@ -19,7 +19,8 @@ final class Loader {
     static void seen(Context c, String id, Syno s, JSONObject st) {
         int n = Arc.state(st); if (n == 1) { say(c, id, st); start(c, id, s); } else if (n > 1) over(c, id, st);
     }
-    private static void say(Context c, String id, JSONObject st) { title = Arc.job(st, kind(c, id)); text = Arc.step(st); pc = Math.max(0, Math.min(100, st.optInt("percent"))); }
+    private static JSONObject state(Context c, String id, Syno s) throws IOException { if (!kind(c, id).equals("rr")) return s.arc("loaderUpdate.cgi?action=status", null); try { return Rr.status(Rr.run(s, new JSONObject().put("op", "state"), id)); } catch (JSONException e) { throw new IOException(e); } }
+    private static void say(Context c, String id, JSONObject st) { title = Arc.job(st, kind(c, id)); text = Arc.step(st); pc = st.has("percent") ? Math.max(0, Math.min(100, st.optInt("percent"))) : -1; }
     private static synchronized void start(final Context app, final String id, final Syno s) {
         final Context c = app.getApplicationContext(); if (on) return; on = true; hidden = false; nas = id;
         prefs(c).edit().putString("nas", id).commit(); WatchJob.soon(c, 15 * 60000L); // if Android ends Polka meanwhile, that look tells how it ended
@@ -28,7 +29,7 @@ final class Loader {
             long from = System.currentTimeMillis(), heard = from; int odd = 0;
             try { while (prefs(c).contains("nas")) {
                 Thread.sleep(4000); if (!id.equals(prefs(c).getString("nas", ""))) return; long now = System.currentTimeMillis();
-                try { JSONObject st = s.arc("loaderUpdate.cgi?action=status", null); heard = now; int n = Arc.state(st); if (n == 1) { odd = 0; say(c, id, st); } else if (n > 1 || ++odd > 2) { over(c, id, st); return; } }
+                try { JSONObject st = state(c, id, s); heard = now; int n = Arc.state(st); if (n == 1) { odd = 0; say(c, id, st); } else if (n > 1 || ++odd > 2) { over(c, id, st); return; } }
                 catch (Exception e) { text = Say.t("Нет связи с NAS, ждём ответа"); }
                 if (now - heard > GIVE_UP || now - from > LONGEST) { lost(c, id); return; }
             } } catch (InterruptedException e) { } finally { on = false; }
@@ -49,7 +50,7 @@ final class Loader {
     /** From the regular look: Polka was not there when the work ended. */
     static void late(Context c, String id, Syno s) {
         if (on || !id.equals(prefs(c).getString("nas", ""))) return;
-        try { JSONObject st = s.arc("loaderUpdate.cgi?action=status", null); if (Arc.state(st) == 1) WatchJob.soon(c, 5 * 60000L); else over(c, id, st); } catch (IOException e) { WatchJob.soon(c, 10 * 60000L); }
+        try { JSONObject st = state(c, id, s); if (Arc.state(st) == 1) WatchJob.soon(c, 5 * 60000L); else over(c, id, st); } catch (IOException e) { WatchJob.soon(c, 10 * 60000L); }
     }
     private static PendingIntent open(Context c, String id) { String to = "{\"k\":\"loader\"}"; try { to = new JSONObject().put("k", "loader").put("nas", id).toString(); } catch (JSONException e) { } return PendingIntent.getActivity(c, 29, new Intent(c, MainActivity.class).putExtra("goto", to), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE); }
     /** Changes only when there is something new to show. */

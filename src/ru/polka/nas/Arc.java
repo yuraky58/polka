@@ -12,19 +12,22 @@ import org.json.*;
 final class Arc {
     static String WEB = "https://github.com/AuxXxilium/", API = "https://api.github.com/repos/AuxXxilium/", RAW = "https://raw.githubusercontent.com/AuxXxilium/";
 
+    private static final Map<String, String> NAMES = new HashMap<String, String>(); static { NAMES.put("arc", "Arc"); NAMES.put("arx", "Arx"); NAMES.put("rr", "RR"); }
+    private static String org(String u, String repo) { return repo.equals("rr") || repo.equals("RRManager") ? u.replace("AuxXxilium", "RROrg") : u; }
+
     /** Work of ARC Control on the loader, in words. State: 1 goes on, 2 done, 3 failed, 0 nothing. */
     static int state(JSONObject s) { String a = s.optString("status"); return a.equals("running") ? 1 : a.matches(".*(fail|error).*") ? 3 : a.matches(".*(success|done|finished).*") ? 2 : 0; }
     /** What to tell about new versions, by key; mark: the loader, its kind and the version of ARC Control on the NAS. Arc and Arx are only compared with their own. */
     static Map<String, String> news(JSONObject mark, String loader, String control) {
         Map<String, String> n = new LinkedHashMap<String, String>(); String kind = mark.optString("kind"), mine = mark.isNull("loader") ? "" : mark.optString("loader"), ctl = mark.isNull("control") ? "" : mark.optString("control");
-        if ((kind.equals("arc") || kind.equals("arx")) && loader.length() > 0 && mine.length() > 0 && cmp(mine, loader) < 0) n.put("arc:l" + loader, Say.t("Вышел загрузчик {0}{1}, у вас {2}", (kind.equals("arx") ? "Arx " : "Arc "), loader, mine));
-        if (ctl.length() > 0 && control.length() > 0 && cmp(ctl, control) < 0) n.put("arc:c" + control, Say.t("Вышел ARC Control {0}", control)); return n;
+        if (kind.matches("arc|arx|rr") && loader.length() > 0 && mine.length() > 0 && cmp(mine, loader) < 0) n.put("arc:l" + loader, Say.t("Вышел загрузчик {0}{1}, у вас {2}", NAMES.get(kind) + " ", loader, mine));
+        if (ctl.length() > 0 && control.length() > 0 && cmp(ctl, control) < 0) n.put("arc:c" + control, kind.equals("rr") ? Say.t("Вышел RR Manager {0}", control) : Say.t("Вышел ARC Control {0}", control)); return n;
     }
-    static String job(JSONObject s, String kind) { String n = kind.equals("arc") ? "Arc" : kind.equals("arx") ? "Arx" : Say.t("загрузчика"), j = s.optString("job"); return (j.equals("rebuild") ? Say.t("Пересборка ") : Say.t("Обновление ")) + n; }
+    static String job(JSONObject s, String kind) { String n = NAMES.containsKey(kind) ? NAMES.get(kind) : Say.t("загрузчика"), j = s.optString("job"); return (j.equals("rebuild") ? Say.t("Пересборка ") : Say.t("Обновление ")) + n; }
     static String step(JSONObject s) { String m = s.optString("message").trim(); return m.length() > 0 ? m : s.optString("step").trim().length() > 0 ? s.optString("step").trim() : Say.t("Идёт работа на NAS"); }
     /** Title and text for the end. */
     static String[] end(JSONObject s, String kind) {
-        boolean made = s.optString("job").equals("rebuild"); String n = kind.equals("arc") ? "Arc" : kind.equals("arx") ? "Arx" : Say.t("Загрузчик");
+        boolean made = s.optString("job").equals("rebuild"); String n = NAMES.containsKey(kind) ? NAMES.get(kind) : Say.t("Загрузчик");
         if (state(s) == 2) return new String[] { n + (made ? Say.t(" пересобран") : Say.t(" обновлён")), Say.t("Перезагрузите NAS, чтобы изменения заработали") };
         String e = s.optString("error").trim(); if (e.length() == 0) e = s.optString("message").trim(); return new String[] { n + (made ? Say.t(" не пересобран") : Say.t(" не обновлён")), Say.t("{0}Не перезагружайте NAS, сначала посмотрите журнал", (e.length() > 0 ? e + ". " : "")) };
     }
@@ -42,15 +45,15 @@ final class Arc {
     /** The tag of the newest release: the page of the latest release leads to it. The API has an hourly limit, so it comes second. */
     static String latest(String repo) throws IOException {
         IOException bad = null;
-        try { HttpURLConnection c = open(WEB + repo + "/releases/latest", false); try { int r = c.getResponseCode(); String l = c.getHeaderField("Location"); if (r / 100 == 3 && l != null) { Matcher m = Pattern.compile("/releases/tag/([^/?#]+)").matcher(l); if (m.find()) return URLDecoder.decode(m.group(1), "UTF-8"); } bad = new IOException("HTTP " + r); } finally { c.disconnect(); } }
+        try { HttpURLConnection c = open(org(WEB, repo) + repo + "/releases/latest", false); try { int r = c.getResponseCode(); String l = c.getHeaderField("Location"); if (r / 100 == 3 && l != null) { Matcher m = Pattern.compile("/releases/tag/([^/?#]+)").matcher(l); if (m.find()) return URLDecoder.decode(m.group(1), "UTF-8"); } bad = new IOException("HTTP " + r); } finally { c.disconnect(); } }
         catch (IOException e) { bad = e; }
-        try { return new JSONObject(new String(read(API + repo + "/releases/latest", 2 << 20), "UTF-8")).getString("tag_name"); } catch (JSONException e) { throw bad; } catch (IOException e) { throw bad instanceof UnknownHostException ? bad : e; }
+        try { return new JSONObject(new String(read(org(API, repo) + repo + "/releases/latest", 2 << 20), "UTF-8")).getString("tag_name"); } catch (JSONException e) { throw bad; } catch (IOException e) { throw bad instanceof UnknownHostException ? bad : e; }
     }
     /** arc-control_x64_5.1.41-0 gives 5.1.41-0 */
     static String bare(String tag) { return tag.replaceFirst("^arc-control[A-Za-z0-9.-]*?_(?:x64[^_]*_)?", "").replaceFirst("^[vV]", ""); }
 
     /** Arc and Arx are two loaders with numbers of their own: Arx 2.x goes with Arc 5.x, and neither can be updated to the other. kind: arc, arx, or empty when it is not known; then nothing is said about new versions. */
-    static JSONObject look(String model, String kind) throws IOException { try {
+    static JSONObject look(String model, String kind) throws IOException { if (kind.equals("rr")) return rr(model); try {
         JSONObject o = new JSONObject().put("kind", kind); String loader = kind.equals("arc") || kind.equals("arx") ? bare(latest(kind)) : ""; o.put("loader", loader);
         try { String t = latest("arc-control"); o.put("control", bare(t)).put("controlTag", t); } catch (IOException e) { o.put("controlError", Errors.of(e)); }
         try { String t = latest("arc-configs"); JSONObject b = builds(new ByteArrayInputStream(read(WEB + "arc-configs/releases/download/" + t + "/configs-" + t + ".zip", 8 << 20)), model); o.put("platform", b.optString("platform")).put("builds", b.getJSONArray("builds")).put("table", t); } catch (IOException e) { o.put("tableError", Errors.of(e)); }
@@ -58,6 +61,20 @@ final class Arc {
         if (o.has("control")) try { o.put("controlNotes", section(new String(read(RAW + "arc-control/main/CHANGELOG.md", 2 << 20), "UTF-8"), o.getString("control").replaceFirst("-\\d+$", ""))); } catch (IOException e) { o.put("controlNotes", ""); }
         return o.put("model", model).put("at", System.currentTimeMillis());
     } catch (JSONException e) { throw new IOException(e); } }
+
+    /** RR numbers itself by the year and the month. Which DSM it takes is said by two lists of the project: the builds Synology has for a model, and the versions each platform is ready for in this very release. */
+    private static JSONObject rr(String model) throws IOException { try {
+        String tag = latest("rr"); JSONObject o = new JSONObject().put("kind", "rr").put("loader", bare(tag)); if (!tag.matches("[A-Za-z0-9._-]{1,40}")) throw new IOException("ARCFORM");
+        try { o.put("control", bare(latest("RRManager"))); } catch (IOException e) { o.put("controlError", Errors.of(e)); }
+        try { JSONObject m = new JSONObject(new String(read(org(RAW, "rr") + "rr/" + tag + "/docs/models.json", 4 << 20), "UTF-8")), p = new JSONObject(new String(read(org(RAW, "rr") + "rr/main/docs/pats.json", 8 << 20), "UTF-8")); String f = ""; Set<String> can = new HashSet<String>(); JSONArray l = new JSONArray();
+            for (Iterator<String> i = m.keys(); i.hasNext(); ) { String k = i.next(); JSONObject x = m.getJSONObject(k); JSONArray ms = x.optJSONArray("models"); for (int j = 0; ms != null && j < ms.length(); j++) if (ms.optString(j).equalsIgnoreCase(model)) { f = k; for (Iterator<String> v = x.getJSONObject("productvers").keys(); v.hasNext(); ) can.add(v.next()); } }
+            for (Iterator<String> i = p.keys(); i.hasNext(); ) { String k = i.next(); if (!k.equalsIgnoreCase(model)) continue; for (Iterator<String> v = p.getJSONObject(k).keys(); v.hasNext(); ) { String b = v.next(); if (b.matches("\\d+\\.\\d+(\\.\\d+)?-\\d+(-\\d+)?") && can.contains(b.replaceFirst("^(\\d+\\.\\d+).*", "$1"))) l.put(b); } }
+            o.put("platform", f).put("builds", l); } catch (IOException e) { o.put("tableError", Errors.of(e)); } catch (JSONException e) { o.put("tableError", "arcfile"); }
+        try { o.put("notes", latin(new JSONObject(new String(read(org(API, "rr") + "rr/releases/tags/" + tag, 2 << 20), "UTF-8")).optString("body"))); } catch (IOException e) { o.put("notes", ""); }
+        return o.put("model", model).put("at", System.currentTimeMillis());
+    } catch (JSONException e) { throw new IOException(e); } }
+    /** The notes of RR say everything twice, in Chinese and in English. */
+    static String latin(String s) { StringBuilder b = new StringBuilder(); for (String l : s.replace("\r", "").replaceAll("(?s)<[^>]*>", "").split("\n")) if (!l.matches(".*[\\u2E80-\\u9FFF\\uFF00-\\uFFEF].*")) b.append(l).append('\n'); String t = b.toString().replaceAll("\n{3,}", "\n\n").trim(); return t.length() > 6000 ? t.substring(0, 6000) + "…" : t; }
 
     /** data.yml lists platform, then model, then the builds with their files. */
     static JSONObject builds(InputStream zip, String model) throws IOException, JSONException {

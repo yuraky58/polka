@@ -2,7 +2,7 @@
 src=open('test/run_six.py',encoding='utf-8').read(); exec(compile(src[:src.index('\ndef go(pg')+1],'run_six.py','exec'))
 import mock_arr as A, subprocess, base64, os
 J="/usr/share/java/json-android.jar"; Z="src/ru/polka/nas/"; TD="/tmp/tarr%s"%os.environ.get("POLKA_PORT",""); os.makedirs(TD,exist_ok=True)
-subprocess.run(["javac","-nowarn","-encoding","UTF-8","-cp",J,"-d",TD]+[Z+k+".java" for k in "Arr Near Syno Immich Quick Throttle Errors Stream Say".split()]+["test/ru/polka/nas/ArrServer.java"],check=True,capture_output=True)
+subprocess.run(["javac","-nowarn","-encoding","UTF-8","-cp",J,"-d",TD]+[Z+k+".java" for k in "Arr Near Syno Rr Immich Quick Throttle Errors Stream Say".split()]+["test/ru/polka/nas/ArrServer.java"],check=True,capture_output=True)
 RP=subprocess.Popen(["java","-Dfile.encoding=UTF-8","-cp",J+":"+TD,"ru.polka.nas.ArrServer"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,encoding="utf-8")
 def jv(**o): RP.stdin.write(json.dumps(o)+"\n"); RP.stdin.flush(); r=json.loads(RP.stdout.readline()); 
 def jv(**o):

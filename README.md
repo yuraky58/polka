@@ -62,7 +62,9 @@ Containers of one compose file are one card, whoever made them: Container Manage
 
 ## Security check
 
-34 settings at once: accounts, access from outside, services, updates, containers, backups and sign-ins. The ring shows how much is fine, the list below tells what to fix and how. The check only reads the settings, the result stays on the phone. It does not see port forwarding set on the router itself. Most findings can be fixed right in Polka, up to closing the ports that DSM has opened on the router and choosing who may use the reverse proxy.
+36 checks at once: accounts, access from outside, services, updates, containers, backups and sign-ins. The ring shows how much is fine, the list below tells what to fix and how. The check only reads the settings, the result stays on the phone. It does not see port forwarding set on the router itself. Most findings can be fixed right in Polka, up to closing the ports that DSM has opened on the router and choosing who may use the reverse proxy.
+
+Separately you can look for traces of the C3RB3R ransomware, which has been encrypting files on NAS since October 2026: open holes in DSM, break-in attempts, `.L0CK3D` files and foreign programs in the system.
 
 <img src="docs/en/13-security.jpg" alt="The ring with the result of the check and advice on one of the findings" width="100%">
 
@@ -80,9 +82,11 @@ The card appears by itself if Surveillance Station runs on the NAS. Live view, s
 
 <img src="docs/en/10-cameras.jpg" alt="Live view of a camera, the recordings timeline and the list of cameras" width="100%">
 
-## Arc and Arx loaders
+## Arc, Arx and RR loaders
 
 Polka finds out by itself which loader the NAS runs, Arc or Arx, and keeps them apart: each has its own version, updates and supported DSM builds. With the ARC Control package it can also update and rebuild the loader, manage add-ons, settings snapshots and fans, and show system health.
+
+RR: its version, what is new, the DSM builds for your model, and a warning when a new DSM does not suit the processor. With the RR Manager package also updates, add-ons and drivers.
 
 <img src="docs/en/8-arc.jpg" alt="Arc and Arx loaders, add-ons and fans" width="100%">
 
@@ -105,7 +109,7 @@ SHA-256 fingerprint of the official build’s signing certificate:
 EB:10:03:19:7C:2D:7A:FD:65:4C:EF:E5:78:D1:3C:52:52:67:BA:EF:28:09:A0:A6:21:C3:F3:A8:D5:B3:D6:D4
 ```
 
-To check: `apksigner verify --print-certs Polka-8.40.6.apk`
+To check: `apksigner verify --print-certs Polka-8.40.7.apk`
 
 </details>
 

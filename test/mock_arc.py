@@ -123,12 +123,15 @@ epyc7002:
 class Hub(BaseHTTPRequestHandler):
     def log_message(s,*a): pass
     def do_GET(s):
-        p=s.path; G["hits"].append(p); T=dict(arc=G["loader"],arx="2.0.17",**{"arc-control":"arc-control_x64_5.1.41-0","arc-configs":"26.12.23"})
+        p=s.path; G["hits"].append(p); T=dict(arc=G["loader"],arx="2.0.17",rr="26.9.0",RRManager="4.0-8",**{"arc-control":"arc-control_x64_5.1.41-0","arc-configs":"26.12.23"})
         def out(c,b=b"",**h):
             s.send_response(c); [s.send_header(k.replace("_","-"),v) for k,v in h.items()]; s.send_header("Content-Length",str(len(b))); s.end_headers(); s.wfile.write(b)
         if p.startswith("/mode/"): G.update(api=p.endswith("api"),limit=p.endswith("limit")); return out(200)
         if G["limit"]: return out(403)
         if p.startswith("/web/") and p.endswith("/releases/latest"): return out(403) if G["api"] else out(302,Location="https://github.com/AuxXxilium/x/releases/tag/"+T[p.split("/")[2]])
+        if p=="/api/rr/releases/tags/26.9.0": return out(200,json.dumps(dict(body="1. 修复 p3.\r\n2. 更新 cpuinfo.\r\n\r\n1. Fixed the p3 partition.\r\n2. Updated cpuinfo.\r\n\r\n**Full Changelog**: x")).encode())
+        if p=="/raw/rr/26.9.0/docs/models.json": return out(200,json.dumps(dict(epyc7002=dict(productvers={"7.3":"7.3-5.10.55","7.2":"7.2-5.10.55"},models=["SA6400"]))).encode())
+        if p=="/raw/rr/main/docs/pats.json": return out(200,json.dumps({"SA6400":{k:dict(url="u",sum="0") for k in ("7.5.0-99999-0","7.3.2-86009-0","7.2.2-72806-0","7.2.1-69057-1","7.2.1-69057-0")},"DS918+":{"7.1.1-42962-1":{}}}).encode())
         if p.startswith("/api/"): return out(200,json.dumps(dict(tag_name=T[p.split("/")[2]])).encode())
         if p.endswith(".zip"):
             b=io.BytesIO(); z=zipfile.ZipFile(b,"w",zipfile.ZIP_DEFLATED); z.writestr("VERSION","26.12.23"); z.writestr("data.yml",DATA); z.close(); return out(200,b.getvalue())

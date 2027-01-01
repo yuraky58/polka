@@ -541,7 +541,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
                 return null;
             }
         }
-        if (m.startsWith("pair") && !m.equals("pairs") || m.equals("arcSave") || m.equals("arc") && a.optString("path").matches("loaderUpdate\\.cgi\\?action=(update|rebuild|both).*")) askNotes();
+        if (m.startsWith("pair") && !m.equals("pairs") || m.equals("arcSave") || m.equals("rr") && a.optString("op").equals("update") || m.equals("arc") && a.optString("path").matches("loaderUpdate\\.cgi\\?action=(update|rebuild|both).*")) askNotes();
         Object r = Plus.call(getApplicationContext(), store, m.startsWith("pair") && !m.equals("pairAdd") || m.equals("arcLook") || m.equals("shade") || m.equals("past") || m.equals("tvs") || m.equals("castStop") ? null : need(), m, a); if (r != Plus.NO) return r;
         throw new IllegalArgumentException(m);
     }

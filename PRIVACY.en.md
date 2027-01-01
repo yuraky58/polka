@@ -13,7 +13,7 @@ Polka collects no statistics, shows no ads and has no server of its own. The dev
 | Your qBittorrent | only if you connected it | its user name, password and your commands |
 | Your Sonarr, Radarr, Lidarr, Seerr and TorrServer | only if you connected them | the API key or the login and password, and your commands |
 | `image.tmdb.org`, `imagetmdb.com`, `artworks.thetvdb.com`, `assets.fanart.tv`, `images.lidarr.audio`, `imagecache.lidarr.audio` | only if the service itself did not give the cover | the address of the picture. There is no key and nothing about you in the request |
-| `github.com`, `api.github.com`, `raw.githubusercontent.com` | when you open the ARC section, and when checking for its updates is on | an ordinary page request, with no data about the NAS |
+| `github.com`, `api.github.com`, `raw.githubusercontent.com` | when you open the loader section (Arc, Arx, RR), and when checking for its updates is on | an ordinary page request, with no data about the NAS |
 | `api.github.com` | once a day, only if you agreed to hear about new versions of Polka, and when you tap Check | an ordinary request for the latest version, with no data about you or the NAS |
 | `tile.openstreetmap.org` | only if you agreed to the detailed map | the numbers of the map tiles you look at |
 

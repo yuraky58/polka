@@ -152,7 +152,7 @@ final class Transfers {
         return t.api.upload(t.path, t.name, t.size, t.mtime, t.overwrite, src, progress(t));
     }
     private static void get(final T t, final Syno.Target to) throws IOException {
-        if (t.cgi != null || t.note != null || t.cam != null || t.dir) { OutputStream o = to.open(false); try { if (t.cam != null) Cams.save(t.api, t.cam, o, progress(t)); else if (t.cgi != null) t.api.arcFile(t.cgi, o, progress(t)); else if (t.note != null) t.api.noteFile(t.note, t.key, o, progress(t)); else t.api.download(t.path, o, progress(t)); } finally { o.close(); } return; }
+        if (t.cgi != null || t.note != null || t.cam != null || t.dir) { OutputStream o = to.open(false); try { if (t.cam != null) Cams.save(t.api, t.cam, o, progress(t)); else if ("rr:config".equals(t.cgi)) o.write(Rr.config(t.api).getBytes("UTF-8")); else if (t.cgi != null) t.api.arcFile(t.cgi, o, progress(t)); else if (t.note != null) t.api.noteFile(t.note, t.key, o, progress(t)); else t.api.download(t.path, o, progress(t)); } finally { o.close(); } return; }
         if (t.space != null) t.api.resume(t.space + ".Download", 1, Syno.photoParams(t.unit, t.key), to, t.size, progress(t)); else t.api.resume("SYNO.FileStation.Download", 2, Syno.fileParams(t.path), to, t.size, progress(t));
     }
     /** Copies the source to a temporary file to learn its real length. */

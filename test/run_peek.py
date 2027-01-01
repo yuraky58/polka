@@ -5,7 +5,7 @@ src=open('test/run_six.py',encoding='utf-8').read(); exec(compile(src[:src.index
 from playwright.sync_api import BrowserType
 _l=BrowserType.launch; BrowserType.launch=lambda self,**k:_l(self,args=["--disable-features=LocalNetworkAccessChecks"],**k)
 S="src/ru/polka/nas/"; J="/usr/share/java/json-android.jar"; import shutil; shutil.rmtree("/tmp/tpk",ignore_errors=True); os.makedirs("/tmp/tpk") # never yesterday's classes
-subprocess.run(["javac","-nowarn","-encoding","UTF-8","-cp",J,"-d","/tmp/tpk"]+[S+k+".java" for k in "Stream Syno Immich Near Quick Throttle Errors Say".split()]+["test/ru/polka/nas/PeekServer.java"],check=True,capture_output=True)
+subprocess.run(["javac","-nowarn","-encoding","UTF-8","-cp",J,"-d","/tmp/tpk"]+[S+k+".java" for k in "Stream Syno Rr Immich Near Quick Throttle Errors Say".split()]+["test/ru/polka/nas/PeekServer.java"],check=True,capture_output=True)
 R=subprocess.Popen(["java","-cp","/tmp/tpk:"+J,"ru.polka.nas.PeekServer"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True); PL=[]; PH=[]
 def ask(l): R.stdin.write(l+"\n"); R.stdin.flush(); return R.stdout.readline().strip()
 real=handle; MAP={"Кино.webm":"a.webm","Немое.webm":"mute.webm","Плохое.mkv":"bad.mkv","Песня.ogg":"b.ogg"}

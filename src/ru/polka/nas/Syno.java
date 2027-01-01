@@ -488,6 +488,25 @@ public class Syno {
             finally { if (c != null) c.disconnect(); }
         }
     }
+    private static final String RR = "/webman/3rdparty/rr-manager/scripts/api.cgi?action=";
+    /** The script of RR Manager. p == null only asks. An order is never sent twice. */
+    JSONObject rr(String action, Map<String, String> p, String lang) throws IOException {
+        boolean ask = p == null || action.equals("read"); String more = (lang == null ? "" : "&lang=" + (lang.equals("en") ? "en_US" : lang + "_" + lang.toUpperCase(Locale.ROOT))) + (ask && p != null ? "&" + Rr.form(p) : "");
+        for (int i = 0; ; i++) {
+            String at = way(), s = have(at); if (s == null) continue; if (token(at) == null && !bare) { renew(at, s, 0); bare = token(at) == null; } HttpURLConnection c = null; boolean sent = false;
+            try {
+                c = conn(at, RR + action + more, true); c.setReadTimeout(180000);
+                if (!ask) { byte[] b = Rr.form(p).getBytes("UTF-8"); c.setRequestMethod("POST"); c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8"); c.setFixedLengthStreamingMode(b.length); c.connect(); sent = true; OutputStream o = c.getOutputStream(); o.write(b); o.close(); }
+                int r = c.getResponseCode(); if (r == 404) throw new IOException("NORR"); InputStream in = r >= 400 ? c.getErrorStream() : c.getInputStream(); String t = in == null ? "" : new String(all(in), "UTF-8").trim(); if (!t.startsWith("{")) { okHttp(c); throw new IOException("NORR"); }
+                JSONObject o = new JSONObject(t); if (o.optBoolean("ok")) return o; String e = o.optString("error"); throw new IOException(r == 409 || e.matches("(?i).*busy.*|.*already running.*") ? "RR busy" : "RR say " + (e.length() > 300 ? e.substring(0, 300) : e));
+            } catch (JSONException e) { throw new IOException("RR odd"); }
+            catch (ApiError e) { throw e; }
+            catch (IOException e) { if (String.valueOf(e.getMessage()).matches("(?s)(RR |NORR).*")) throw e; e = map(e); if (sent && !(e instanceof ConnectException) || i > 1 || !left(e, at)) throw e; }
+            finally { if (c != null) c.disconnect(); }
+        }
+    }
+    /** Does that script answer one who has not signed in? Asks for a work that does not exist, so nothing happens either way. */
+    boolean rrOpen() throws IOException { HttpURLConnection c = conn(way(), RR + "none", false); try { int r = c.getResponseCode(); InputStream in = r >= 400 ? c.getErrorStream() : c.getInputStream(); return in != null && new String(all(in), "UTF-8").contains("Unsupported action"); } catch (IOException e) { throw map(e); } finally { c.disconnect(); } }
     /** A file that ARC Control gives: a snapshot of the configuration, a report, an image. */
     public void arcFile(String path, OutputStream out, Progress pr) throws IOException {
         if (!path.matches("[A-Za-z-]+\\.cgi(\\?[A-Za-z0-9_=&%.,:+-]*)?")) throw new IllegalArgumentException("path"); String at = ready();
