@@ -3,14 +3,15 @@
 /* ---- where the buttons live ----
    Every button has one place: on the bar, on the NAS tab, or put away. So nothing is shown twice, and what leaves one place turns up in another.
    bar: chosen for the bar, grid: the order on the NAS tab, gone: put away. Until something is moved they are not written, and all is as before. */
-const GRIDWAS = ['term', 'conts', 'procs', 'pkgs', 'guard', 'loads', 'media', 'music', 'tasks', 'conn', 'log', 'arc', 'space', 'past', 'said']; // shared folders are in Files, the system and the power in the settings; any of them can be put back here
+const GRIDWAS = ['term', 'conts', 'procs', 'pkgs', 'guard', 'loads', 'media', 'music', 'tasks', 'conn', 'log', 'space', 'past', 'said']; // shared folders are in Files, the system and the power in the settings; any of them can be put back here
 const listOf = k => { const l = mem.get(k, null); return Array.isArray(l) ? [...new Set(l)].filter(x => SLOT[x]) : null; };
 /* Once: three buttons have moved elsewhere, and an order made by hand before that held them only because they were there. Whoever puts one back keeps it. */
-const gridMoved = () => { if (mem.get('gridv', 1) >= 2) return; mem.set('gridv', 2); const l = listOf('grid'), away = ['shares', 'info', 'power']; if (!l) return; mem.set('grid', l.filter(k => !away.includes(k))); mem.set('gone', [...new Set([...(listOf('gone') || []), ...away.filter(k => !barKeys().includes(k))])]); };
+const gridMoved = () => { const was = mem.get('gridv', 1); if (was < 3 && S.cur) { mem.set('gridv', 3); if ((listOf('gone') || []).includes('arc')) mem.set('arcoff:' + S.cur, true); } // the loader went to the services: whoever had put it away does not get it back
+  if (was >= 2) return; if (!S.cur) mem.set('gridv', 2); const l = listOf('grid'), away = ['shares', 'info', 'power']; if (!l) return; mem.set('grid', l.filter(k => !away.includes(k))); mem.set('gone', [...new Set([...(listOf('gone') || []), ...away.filter(k => !barKeys().includes(k))])]); };
 const gridKeys = () => { gridMoved();
   const saved = listOf('grid'), off = listOf('gone') || [], on = barNow(), l = saved || GRIDWAS.filter(k => !(skin().skip || []).includes(k));
   const lost = [...Object.keys(TABS).filter(k => k !== 'nas'), ...barKeys()].filter(k => !l.includes(k)); // tabs and what waits for a wide screen
-  return [...new Set([...lost, ...l, ...(saved ? GRIDWAS : [])])].filter(k => !on.includes(k) && !off.includes(k) && /* ANY */ fits(k) && (k !== 'media' || !svcs().length)); };
+  return [...new Set([...lost, ...l, ...(saved ? GRIDWAS : [])])].filter(k => !on.includes(k) && !off.includes(k) && /* ANY */ fits(k) && k !== 'arc' && (k !== 'media' || !svcs().length)); };
 const slotName = k => k === 'arc' ? KNAME[arcKind()] || 'ARC' : SLOT[k][1], slotGo = k => TABS[k] ? () => tab(k) : SLOT[k][3];
 /* The colour goes with the button, not with the place. */
 const hueOf = k => { const n = Object.keys(SLOT).indexOf(k); return n % 5 ? 'c' + n % 5 : 'c0'; };
@@ -21,7 +22,7 @@ const guardMark = () => document.querySelectorAll('button[data-g="guard"]').forE
 const gridCard = () => { const l = gridKeys(); return l.length > 0 && h('div', { className: 'card2 acts8 util' }, l.map(gridBtn)); };
 /* What is connected stands on the main page by itself, one tap away. Its button in the tools is there only while there is nothing to show. */
 const svcs = () => !S.signed || !fits('media') ? [] : [...arrsOf().map(s => ({ k: 'arr:' + s.id, ic: AK[s.kind].ic, n: s.name, go: () => arrOpen(s), look: () => arrGlance(s).then(g => ({ bad: g.warn, n: num(g.hot) })) })),
-  imOf() && { k: 'im', ic: 'photo', n: 'Immich', go: imGo }, qbOf() && { k: 'qb', ic: 'down', n: 'qBittorrent', go: () => { mem.set('loads:' + S.cur, 'qb'); loadsPage(); } }, .../* ANY */ S.pves.map(p => ({ k: 'pve:' + p.id, ic: 'cpu', n: pveNm(p.id), go: () => pvePage(p.id), look: () => pveFetch(p.id).then(x => ({ bad: pveBad(x).length > 0 })) }))].filter(Boolean);
+  imOf() && { k: 'im', ic: 'photo', n: 'Immich', go: imGo }, qbOf() && { k: 'qb', ic: 'down', n: 'qBittorrent', go: () => { mem.set('loads:' + S.cur, 'qb'); loadsPage(); } }, .../* ANY */ S.pves.map(p => ({ k: 'pve:' + p.id, ic: 'cpu', n: pveNm(p.id), go: () => pvePage(p.id), look: () => pveFetch(p.id).then(x => ({ bad: pveBad(x).length > 0 })) })), arcOn() && !barNow().includes('arc') && { k: 'arc', ic: 'redo', n: slotName('arc'), go: () => arcPage() }].filter(Boolean);
 /* How each of them is doing: asked at most every five minutes and only while the page is looked at. A mark means trouble, a number means that something waits. */
 const SVM = {}, svcMark = b => { const m = SVM[S.cur + b.dataset.s] || {}, o = b.querySelector('em'); if (o) o.remove(); if (m.bad || m.n) b.append(h('em', { className: m.bad ? 'gbad dot' : 'gbad', 'aria-label': m.bad ? _t('требует внимания') : '' }, m.bad ? '' : String(m.n))); };
 function svcCard() { const l = svcs(); if (!l.length) return null; const nas = S.cur; return h('div', { className: 'card2 svcx' }, h('h3', null, h('button', { className: 'svch', on: { click: () => mediaPage() } }, _t('Сервисы'), ic('next')), ib('plus', _t('Подключить сервис'), () => arrNew(() => draw()))), h('div', { className: 'acts8 util' }, l.map((s, i) => { const key = nas + s.k, b = h('button', { className: 'c' + (i % 4 + 1), 'data-s': s.k, on: { click: s.go } }, ic(s.ic), h('span', null, s.n)); svcMark(b); const m = SVM[key];
@@ -30,7 +31,7 @@ const offCard = () => { const l = gridKeys().filter(k => TABS[k]); return l.leng
 
 function arrangeSheet() {
   const max = D.wide ? BARMAX : BARPHONE, ZN = { bar: barTitle(), grid: _t('На вкладке NAS'), gone: _t('Спрятаны') }; let now, pick = '', drag = null;
-  const read = () => { const bar = [...barNow()], grid = gridKeys(); now = { bar, grid, gone: Object.keys(SLOT).filter(k => !bar.includes(k) && !grid.includes(k)) }; };
+  const read = () => { const bar = [...barNow()], grid = gridKeys(); now = { bar, grid, gone: Object.keys(SLOT).filter(k => !bar.includes(k) && !grid.includes(k) && (k !== 'arc' || arcOn())) }; };
   const save = () => { const rest = now.bar.length < BARPHONE || D.wide ? [] : barKeys().slice(BARPHONE).filter(k => !now.bar.includes(k) && !now.gone.includes(k)); // a phone does not touch what was chosen for a wide screen
     mem.set('bar', [...now.bar, ...rest]); mem.set('grid', [...now.grid, ...now.bar.filter(k => !TABS[k])]); mem.set('gone', now.gone); draw(); };
   /* The state with k moved: a full bar gives the one it has there in exchange. */

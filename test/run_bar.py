@@ -13,14 +13,14 @@ def go(pg,ck,W,T,B,D,back,ev,shot,errs):
     def hold(sel):
         pg.locator(sel).first.scroll_into_view_if_needed(); W(100); z=pg.locator(sel).first.bounding_box(); pg.mouse.move(z["x"]+20,z["y"]+20); pg.mouse.down(); W(650); n=pg.locator(".sh .arr").count(); pg.mouse.up(); W(200); return n==1 and pg.locator(".sh .arr").count()==1 and E("S.tab")=="nas" and pg.locator(".spage").count()==0
     ck(hold(".tabs [data-t=files]"),"a long press on the bar opens the arranging, lifting the finger does nothing"); E("closeAll()"); W(250); ck(hold("#list [data-g=pkgs]"),"on a button too"); shot("bar1")
-    ck(not sh().get_by_role("button",name="Как было").is_visible(),"nothing to put back yet"); ck(zone("bar")==base[1:] and zone("grid")==G and set(zone("gone"))==set(E("Object.keys(SLOT)"))-set(base)-set(G),"everything is in one place: %s"%zone("gone"))
+    ck(not sh().get_by_role("button",name="Как было").is_visible(),"nothing to put back yet"); ck(zone("bar")==base[1:] and zone("grid")==G and set(zone("gone"))==set(E("Object.keys(SLOT).filter(k=>k!=='arc'||arcOn())"))-set(base)-set(G),"everything is in one place: %s"%zone("gone"))
     cd=pg.context.new_cdp_session(pg)
     def mid(k): z=pg.locator(".art[data-a=%s]"%k).bounding_box(); return z["x"]+z["width"]/2,z["y"]+z["height"]/2
     def P(t,*p): cd.send("Input.dispatchTouchEvent",{"type":"touch"+t,"touchPoints":[{"x":p[0],"y":p[1]}] if p else []})
     def drag(k,to,snap=None,end="End"):
         pg.locator(".art[data-a=%s]"%k).scroll_into_view_if_needed(); W(80); a=mid(k); P("Start",*a); W(260); b=mid(to); [ (P("Move",a[0]+(b[0]-a[0])*i/6,a[1]+(b[1]-a[1])*i/6),W(16)) for i in range(1,7) ]; W(60); snap and shot(snap); P(end); W(260)
     pg.locator(".art[data-a=procs]").scroll_into_view_if_needed(); W(80); a=mid("procs"); P("Start",*a); W(195); z=E("(()=>{const e=document.querySelector('.afly');if(!e)return null;const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()"); ck(z and abs(z[0]-a[0])<6 and abs(z[1]-a[1])<6,"the icon rises under the finger and does not fly in: %s %s"%(z,a)); P("Move",a[0]+30,a[1]-60); W(17); z=E("(()=>{const r=document.querySelector('.afly').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()"); ck(abs(z[0]-a[0]-30)<8 and abs(z[1]-a[1]+60)<8,"and stays under it: %s"%z); P("Cancel"); W(250)
-    once=lambda:ck(sorted(zone("bar")+zone("grid")+zone("gone"))==sorted(E("Object.keys(SLOT)")) and not set(bar())&set(grid()),"still one place for each")
+    once=lambda:ck(sorted(zone("bar")+zone("grid")+zone("gone"))==sorted(E("Object.keys(SLOT).filter(k=>k!=='arc'||arcOn())")) and not set(bar())&set(grid()),"still one place for each")
     drag("pkgs","conts","bar2"); ck(grid()[:3]==["term","pkgs","conts"],"dragged inside the page: %s"%grid()[:4]); ck(pg.locator(".afly").count()==0,"nothing hangs over it"); once()
     drag("conts","notes"); ck(bar()==["nas","files","photos","conts","transfers"] and grid()[2]=="notes","a full bar gives one in exchange: %s %s"%(bar(),grid()[:4])); once()
     was=(bar(),grid()); drag("procs","files",end="Cancel"); ck((bar(),grid())==was and pg.locator(".afly").count()==0,"an interrupted drag changes nothing")
