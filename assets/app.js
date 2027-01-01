@@ -383,7 +383,7 @@ function uploadSheet() { if (S.off) return toast(_t('Нет связи с NAS'))
 }
 let target; // set when the files were picked on the Photos tab
 function incoming(items, shared) { // the review screen: everything chosen can be sorted, filtered and unchecked before sending
-  if (!items.length) return toast(_t('Среди выбранного нет файлов'));
+  if (!items.length) return toast(_t('Среди выбранного нет файлов')); if (S.signed && !fits('files')) return shareTo(items, shared); /* ANY */
   const old = S.up && S.up.items || []; const up = S.up = { items: old.concat(items), dest: S.up ? S.up.dest : target === undefined && !shared ? S.path : '', space: S.up ? S.up.space : target || '', sort: mem.get('upsort', { by: 'date', dir: -1 }), filter: '', off: S.up ? S.up.off : new Set(), policy: S.up ? S.up.policy : 'both', have: null, shared: S.up ? S.up.shared : !!shared };
   const free = closeAll() !== false; if (up.space) mediaOnly(up); draw(); if (up.dest) conflicts(); else if (S.signed && !up.space && free) setDest(); /* while another question is open the folder is chosen with the button below */ target = undefined;
 }
