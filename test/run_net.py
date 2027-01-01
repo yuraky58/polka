@@ -11,7 +11,7 @@ class Mode(http.server.BaseHTTPRequestHandler):
     def do_GET(s):
         if s.path.startswith('/slice'):
             import json; from urllib.parse import parse_qsl; q=dict(parse_qsl(s.path.split('?')[1]))
-            for k in q: M.SLICE[k]=M.SLICE['n']+int(q[k]) if k in('cut','mute') else 0 if k=='got' else q[k]
+            for k in q: M.SLICE[k]=M.SLICE['n']+int(q[k]) if k in('cut','mute') else 0 if k=='got' else int(q[k]) if k=='taken' else q[k]
             b=json.dumps({k:M.SLICE[k] for k in('n','got')}).encode(); s.send_response(200); s.send_header('Content-Length',str(len(b))); s.end_headers(); s.wfile.write(b); return
         if s.path.startswith('/tied'):
             import json; from urllib.parse import parse_qsl; q=dict(parse_qsl(s.path.partition('?')[2])); [M.TIED.__setitem__(k,q[k]=='1') for k in q if k in('on','notls')]
