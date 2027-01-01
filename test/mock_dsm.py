@@ -118,6 +118,7 @@ class H(BaseHTTPRequestHandler):
                 if SLICE["n"]==SLICE["mute"]: s.close_connection=True; s.connection.close(); return # it is here, the answer is lost
                 if s.headers["X-FILE-CHUNK-END"]!="true": return s.ok({"tmpfile":k})
                 b=SLICE["tmp"].pop(k)
+            if SLICE["taken"]>0: SLICE["taken"]-=1; return s.er(414) # two at once: one is refused, and there is no such file
             if t in FS and q["overwrite"]=="false": return s.ok({"blSkip":True})
             d=q["path"]
             while d and d not in FS: add(d,True); d=d.rsplit("/",1)[0]
@@ -167,7 +168,7 @@ EXTRA=["SYNO.Core.System","SYNO.Core.System.Utilization","SYNO.Storage.CGI.Stora
 def ranged(s,b):
     a,z=re.match(r"bytes=(\d+)-(\d*)",s.headers["Range"]).groups(); a=int(a); z=int(z) if z else len(b)-1; c=b[a:z+1]
     s.send_response(206); s.send_header("Content-Type","application/octet-stream"); s.send_header("Content-Length",str(len(c))); s.send_header("Content-Range",f"bytes {a}-{z}/{len(b)}"); s.end_headers(); s.wfile.write(c)
-SLICE={"mode":"new","n":0,"cut":0,"mute":0,"got":0,"tmp":{}}; NON_ADMIN=[False]; DOWN=[]; PHOTOS=[]; UP=[]
+SLICE={"taken":0,"mode":"new","n":0,"cut":0,"mute":0,"got":0,"tmp":{}}; NON_ADMIN=[False]; DOWN=[]; PHOTOS=[]; UP=[]
 def seed_photos(n=20000):
     r=random.Random(4); t=int(now)-3600; PHOTOS.clear()
     for i in range(n):

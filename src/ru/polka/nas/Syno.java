@@ -669,7 +669,9 @@ public class Syno {
         Map<String, String> p = new LinkedHashMap<String, String>();
         p.put("path", folder); p.put("create_parents", "true"); p.put("overwrite", String.valueOf(overwrite));
         if (mtime > 0) p.put("mtime", String.valueOf(mtime));
-        return !send("SYNO.FileStation.Upload", 2, true, p, name, size, src, pr).optBoolean("blSkip");
+        // Of two files sent at the same moment DSM may refuse one with "the name is taken", though there is no such file. So the NAS is asked, and if the name is free, the file is sent again.
+        for (int i = 0; ; i++) try { return !send("SYNO.FileStation.Upload", 2, true, p, name, size, src, pr).optBoolean("blSkip"); }
+            catch (ApiError e) { if (e.code != 414 && e.code != 1805 || i >= 3) throw e; if (!overwrite && sizeOf(folder + "/" + name) >= 0) return false; try { Thread.sleep(300 + 500 * i); } catch (InterruptedException x) { throw new InterruptedIOException(); } }
     }
     /** Puts a picture into Synology Photos. Returns false when Photos already had a file with this name there. */
     public boolean uploadPhoto(String space, String name, long size, long mtime, String duplicate, Source src, Progress pr) throws IOException { if (Immich.SPACE.equals(space)) { boolean ok = im().upload(name, size, mtime, src, pr); if (!ok && Boolean.TRUE.equals(Immich.binned.get())) throw new Immich.Bad("bin"); return ok; } return !"ignore".equals(photo(space, name, size, mtime, duplicate, src, pr).optString("action")); }

@@ -40,6 +40,8 @@ function bytes(b) { if (b == null || b < 0) return ''; const u = [_t('Б'), _t('
 function when(ms) { if (!(ms > 0)) return ''; const d = new Date(ms), n = new Date(), t = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   if (d.toDateString() === n.toDateString()) return _t`сегодня, ${t}`;
   return d.getFullYear() === n.getFullYear() ? dayMon(d) + ', ' + t : dayMonYear(d); }
+/* In a narrow row beside a name the day alone: in January a full date with the year took the room of the names. The year comes back when the month alone would mislead. */
+const whenDay = ms => { if (!(ms > 0)) return ''; const d = new Date(ms), o = Date.now() - ms; return d.getFullYear() === new Date().getFullYear() || o > 0 && o < 300 * 864e5 ? dayMon(d) === dayMon(new Date()) && o < 864e5 ? _t('сегодня') : dayMon(d) : [d.getDate(), d.getMonth() + 1].map(x => String(x).padStart(2, '0')).join('.') + '.' + d.getFullYear(); };
 /* With the year and the time, whatever the age: `when` leaves the time out of what is older than this year. */
 const whenFull = ms => { if (!(ms > 0)) return ''; const d = new Date(ms); return dayMonYear(d) + ', ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 const base = p => p.slice(p.lastIndexOf('/') + 1), dirOf = p => p.slice(0, p.lastIndexOf('/'));
@@ -114,7 +116,7 @@ function drawList(list, o) {
     if (o.cards && f.dir && !o.sub) return h('div', { ...p, className: 'box' + (on ? ' sel' : '') }, h('span', { className: 'txt' }, h('span', { className: 'nm' }, f.name), h('span', { className: 'mt' }, !f.off && offOf(f.path) ? _t('На телефоне') : when(f.mtime).split(',')[0])), o.sel ? tick(on) : o.more && h('button', { className: 'ib', 'aria-label': _t`Действия: ${f.name}`, on: { click: e => { e.stopPropagation(); o.more(f); }, pointerdown: e => e.stopPropagation() } }, ic('more')));
     if (album && !f.dir) return h('div', { ...p, className: 'box med' + (on ? ' sel' : '') }, glyph(f, true), h('span', { className: 'txt' }, h('span', { className: 'nm' }, f.name), h('span', { className: 'mt' }, meta)), o.sel ? tick(on) : o.more && h('button', { className: 'ib', 'aria-label': _t`Действия: ${f.name}`, on: { click: e => { e.stopPropagation(); o.more(f); }, pointerdown: e => e.stopPropagation() } }, ic('more')));
     const lean = f.dir && !o.sub; // a folder needs one line, so that many of them fit on the screen
-    return h('div', { ...p, className: 'row' + (o.sub || o.cards ? '' : lean ? ' dirr' : ' filer') + (on ? ' sel' : '') }, glyph(f), h('span', { className: 'txt' }, h('span', { className: 'nm' }, f.name), h('span', { className: 'mt' }, lean ? !f.off && offOf(f.path) ? _t('На телефоне') : when(f.mtime).split(',')[0] : meta),
+    return h('div', { ...p, className: 'row' + (o.sub || o.cards ? '' : lean ? ' dirr' : ' filer') + (on ? ' sel' : '') }, glyph(f), h('span', { className: 'txt' }, h('span', { className: 'nm' }, f.name), h('span', { className: 'mt' }, lean ? !f.off && offOf(f.path) ? _t('На телефоне') : whenDay(f.mtime) : meta),
       o.sort.by === 'size' && !f.dir && f.size / max >= 0.01 && h('span', { className: 'weigh', style: { width: Math.max(1, f.size / max * 100) + '%' } })),
       o.sel ? tick(on) : o.more && h('button', { className: 'ib', 'aria-label': _t`Действия: ${f.name}`, on: { click: e => { e.stopPropagation(); o.more(f); }, pointerdown: e => e.stopPropagation() } }, ic('more')));
   };
