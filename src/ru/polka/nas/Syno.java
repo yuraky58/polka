@@ -493,11 +493,11 @@ public class Syno {
     JSONObject rr(String action, Map<String, String> p, String lang) throws IOException {
         boolean ask = p == null || action.equals("read"); String more = (lang == null ? "" : "&lang=" + (lang.equals("en") ? "en_US" : lang + "_" + lang.toUpperCase(Locale.ROOT))) + (ask && p != null ? "&" + Rr.form(p) : "");
         for (int i = 0; ; i++) {
-            String at = way(), s = have(at); if (s == null) continue; if (token(at) == null && !bare) { renew(at, s, 0); bare = token(at) == null; } HttpURLConnection c = null; boolean sent = false;
+            String at = way(), s = have(at); if (s == null) { if (i > 2) throw new ApiError(150, "RR"); continue; } if (token(at) == null && !bare) { renew(at, s, 0); bare = token(at) == null; } HttpURLConnection c = null; boolean sent = false;
             try {
                 c = conn(at, RR + action + more, true); c.setReadTimeout(180000);
                 if (!ask) { byte[] b = Rr.form(p).getBytes("UTF-8"); c.setRequestMethod("POST"); c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8"); c.setFixedLengthStreamingMode(b.length); c.connect(); sent = true; OutputStream o = c.getOutputStream(); o.write(b); o.close(); }
-                int r = c.getResponseCode(); if (r == 404) throw new IOException("NORR"); InputStream in = r >= 400 ? c.getErrorStream() : c.getInputStream(); String t = in == null ? "" : new String(all(in), "UTF-8").trim(); if (!t.startsWith("{")) { okHttp(c); throw new IOException("NORR"); }
+                int r = c.getResponseCode(); if (r == 404) throw new IOException("NORR"); InputStream in = r >= 400 ? c.getErrorStream() : c.getInputStream(); String t = in == null ? "" : new String(all(in), "UTF-8").trim(); if (!t.startsWith("{")) { okHttp(c); if (ask && i == 0) { renew(at, s, 119); continue; } throw new IOException("NORR"); } // the page of the sign-in: the session is over
                 JSONObject o = new JSONObject(t); if (o.optBoolean("ok")) return o; String e = o.optString("error"); throw new IOException(r == 409 || e.matches("(?i).*busy.*|.*already running.*") ? "RR busy" : "RR say " + (e.length() > 300 ? e.substring(0, 300) : e));
             } catch (JSONException e) { throw new IOException("RR odd"); }
             catch (ApiError e) { throw e; }
