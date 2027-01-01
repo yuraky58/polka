@@ -45,6 +45,19 @@ def go(pg,ck,W,T,B,D,back,ev,shot,errs):
     K.type("seq 200 | less"); K.press("Enter"); go_on(500); ck(E("T.term.buffer.active.type")=="alternate","less opens"); B("PgDn").click(); t=scr(); ck(not t.startswith("1\n"),"PgDn turns its page"); K.type("q"); go_on(300); ck(E("T.term.buffer.active.type")=="normal","a letter works in it")
     # a password is not seen and not kept
     K.type("read -s -p 'Password: ' P; echo; echo len=${#P}"); K.press("Enter"); go_on(400); K.type("secret1"); go_on(); ck("secret1" not in scr(),"a password does not show"); K.press("Enter"); ck("len=7" in scr() and "secret1" not in E("T.input.value"),"it arrives, and the field forgets it")
+    # a finger moves the lines by pixels, not by whole lines
+    K.type("clear; for i in $(seq 300); do printf 'line %04d \\033[32mgreen\\033[0m\\n' $i; done"); K.press("Enter"); go_on(1200); E("T.input.blur()"); W(300); b=E("(()=>{const r=T.box.getBoundingClientRect();return [r.left+r.width/2,r.top+40,r.height]})()")
+    E("""window.GLD=[];window.GLDt=()=>{const s=T.box.querySelector('.xterm-screen'),r=s.querySelector('.xterm-rows'),n=+(/line (\\d+)/.exec(r.children[3].textContent)||[])[1],b=r.children[3].getBoundingClientRect(),g=s.querySelector('.tghost');GLD.push([performance.now(),b.top-n*b.height,g&&!g.hidden?g.textContent.trim():'',(/line (\\d+)/.exec(r.children[0].textContent)||[])[1],g&&!g.hidden?g.children.length:0]);window.GLDr=requestAnimationFrame(GLDt)};GLDt()""")
+    t=lambda k,y:c.send("Input.dispatchTouchEvent",dict(type=k,touchPoints=[] if k=="touchEnd" else [dict(x=b[0],y=y)])); y=b[1]; t("touchStart",y)
+    for k in range(60): y+=4; t("touchMove",y); W(8)
+    W(120); d=E("GLD.slice()"); steps=[round(q[1]-p[1],1) for p,q in zip(d,d[1:])]; moved=[x for x in steps if abs(x)>.2]; S("glide"); gh=[x for x in d if x[2]]
+    ck(len(moved)>15 and all(x>0 for x in moved) and max(moved)<30 and 200<sum(moved)<242,"the text follows the finger by pixels: frames %d, steps %s, whole way %.0f"%(len(moved),moved[:14],sum(moved))); ck(bool(gh) and all(int(x[2][5:9])==int(x[3])-1 for x in gh) and gh[-1][4]>1,"and the line that comes in from above is there, in its colours: %s"%gh[len(gh)//2][2:] if gh else "no line from above")
+    t("touchEnd",y); W(400); ck(E("T.box.querySelector('.xterm-screen').style.transform")=="" and E("T.box.querySelector('.tghost').hidden"),"it stops on a whole line, and the added one goes"); y=b[1]+20; t("touchStart",y)
+    for k in range(10): y+=24; t("touchMove",y); W(8)
+    E("GLD=[]"); t("touchEnd",y); W(1600); d=E("GLD.slice()"); moved=[round(q[1]-p[1],1) for p,q in zip(d,d[1:]) if abs(p[1]-q[1])>.05]; ck(len(moved)>20 and sum(moved)>100 and min(moved[:-12])>0,"a flick goes on by itself and slows down: %d frames, %s"%(len(moved),moved[::6]))
+    for _ in range(25):
+        y=b[1]; t("touchStart",y); [t("touchMove",y+40*k) for k in range(1,9)]; t("touchEnd",y+320); W(250)
+    W(900); ck(E("T.term.buffer.active.viewportY")==0 and E("T.box.querySelector('.xterm-screen').style.transform")=="","at the very top there is nothing to show above"); E("cancelAnimationFrame(GLDr)"); pg.locator(".tdown").click(); W(200); ck(E("T.term.buffer.active.viewportY===T.term.buffer.active.baseY"),"back to the last line"); E("T.focus()"); W(100)
     # touching the terminal
     E("T.input.blur()"); W(50); n=len(KB); pg.locator(".tbox").click(position={"x":100,"y":100}); W(150); ck(E("document.activeElement===T.input") and len(KB)>n,"a touch brings the keyboard"); K.type("tail"); ck(line().endswith("tail"),"and typing goes on"); S("ty3"); E("T.close()"); W(150); ck(KB[-1] is False,"closed: the keyboard goes away"); ck(not errs,f"no script errors {errs[:2]}")
 main(go)

@@ -457,3 +457,5 @@ button.f.memo{display:flex;justify-content:space-between;align-items:center;widt
 .fpick{width:100%;text-align:left}.fpick b{flex:1;min-width:0;text-align:right;overflow-wrap:anywhere;font-weight:500}.fpick>svg{width:18px;height:18px;flex:none;color:var(--soft)}
 .pwork>.card2,.pwork>.clog{margin-left:14px;margin-right:14px}.pwork>.clog.short{margin-top:0}
 .pvep .card2.half.g2,.spage .dash.two>.card2.half.g2{gap:8px;padding-left:10px;padding-right:8px}.spage .dash.two>.card2.half.g2>span{overflow-wrap:normal}.spage .dash.two>.card2.half.g2>span b{letter-spacing:-.02em}
+.tghost{position:absolute;left:0;right:0;white-space:pre;overflow:hidden;pointer-events:none;color:var(--c-fg)}.tghost[hidden]{display:none}.tbox .xterm-screen{will-change:transform}
+.tbox .xterm-viewport{scrollbar-width:none}.tbox .xterm-viewport::-webkit-scrollbar{display:none}.tbox .scrollbar.vertical>.slider{width:4px!important;left:auto!important;right:3px;border-radius:4px}
