@@ -1,7 +1,7 @@
 """Any other NAS, over SFTP, against a real sshd. Needs root and makes a throwaway user."""
 import subprocess
 r=lambda c:subprocess.run(c,shell=True,capture_output=True,text=True); S="src/ru/polka/nas/"; j="/usr/share/java/json-android.jar:lib/jsch.jar"
-r("id polkatest >/dev/null 2>&1 || useradd -m -s /bin/bash polkatest; echo 'polkatest:Pa ss-1' | chpasswd; id polkaroot >/dev/null 2>&1 || useradd -o -u 0 -g 0 -M -d /root -s /bin/bash polkaroot; echo 'polkaroot:Pa ss-1' | chpasswd; mkdir -p /run/sshd; ssh-keygen -A >/dev/null; rm -rf /srv/polka-any; mkdir -p /srv/polka-any/media /srv/polka-any/docs/shut /srv/polka-any/.hidden; touch /srv/polka-any/file; chmod 700 /srv/polka-any/docs/shut; chown polkatest /srv/polka-any /srv/polka-any/media /srv/polka-any/docs")
+r("id polkatest >/dev/null 2>&1 || useradd -m -s /bin/bash polkatest; echo 'polkatest:Pa ss-1' | chpasswd; printf '[ -e /tmp/polka-slow ] && sleep 0.4\n' > /home/polkatest/.bashrc; rm -f /tmp/polka-slow; id polkaroot >/dev/null 2>&1 || useradd -o -u 0 -g 0 -M -d /root -s /bin/bash polkaroot; echo 'polkaroot:Pa ss-1' | chpasswd; mkdir -p /run/sshd; ssh-keygen -A >/dev/null; rm -rf /srv/polka-any; mkdir -p /srv/polka-any/media /srv/polka-any/docs/shut /srv/polka-any/.hidden; touch /srv/polka-any/file; chmod 700 /srv/polka-any/docs/shut; chown polkatest /srv/polka-any /srv/polka-any/media /srv/polka-any/docs")
 r("echo 'polkatest ALL=(ALL) ALL' > /etc/sudoers.d/polkatest; chmod 440 /etc/sudoers.d/polkatest")
 print(r("/usr/sbin/sshd -p 2230 -o ListenAddress=127.0.0.1 -o PasswordAuthentication=yes -o UsePAM=no -o PermitRootLogin=yes -o PidFile=/tmp/sshd2230.pid -o 'Subsystem=sftp internal-sftp'").stderr)
 fp=r("ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub").stdout.split()[1]

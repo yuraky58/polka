@@ -463,3 +463,4 @@ button.f.memo{display:flex;justify-content:space-between;align-items:center;widt
 .said .mt{font-variant-numeric:normal}
 .amber{color:color-mix(in srgb,var(--gold) 72%,var(--ink))!important}
 .aclr .cor{padding-left:2px;min-height:62px}.aclr .grab{margin-right:2px}.aclr .pgb{flex:1;padding:8px 0;min-height:58px}.aclr .pgb svg{width:24px;height:24px;flex:none}.aclr .yes svg{color:var(--good,#2FB98A)}.aclr .no_ svg{color:var(--bad)}.aclr .pgb .nm{overflow-wrap:anywhere;white-space:normal}
+.cpg{display:block;color:var(--soft)}

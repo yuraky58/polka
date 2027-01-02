@@ -5,6 +5,7 @@ import android.app.*;
 import android.app.job.*;
 import android.content.*;
 import java.io.*;
+import java.net.UnknownHostException;
 import java.util.*;
 import org.json.*;
 
@@ -136,7 +137,7 @@ public class WatchJob extends JobService {
     } }
     private interface Ask { void ask(Map<String, String> n, Syno s) throws Exception; }
     private static void keep(String pre, Set<String> before, Map<String, String> now, SharedPreferences p, String at, long every, Ask a, Syno s, String name) {
-        long t = System.currentTimeMillis(); if (now_ || Math.abs(t - p.getLong(at, 0)) >= every) try { Map<String, String> n = new LinkedHashMap<String, String>(); a.ask(n, s); now.putAll(n); p.edit().putLong(at, t).apply(); return; } catch (Exception e) { missed(name, pre.substring(0, 3), e); }
+        long t = System.currentTimeMillis(); if (now_ || Math.abs(t - p.getLong(at, 0)) >= every) try { Map<String, String> n = new LinkedHashMap<String, String>(); try { a.ask(n, s); } catch (UnknownHostException e) { if (!now_) throw e; /* the phone is changing networks while a person looks */ try { Thread.sleep(3000); } catch (InterruptedException x) { throw e; } n.clear(); a.ask(n, s); } now.putAll(n); p.edit().putLong(at, t).apply(); return; } catch (Exception e) { missed(name, pre.substring(0, 3), e); }
         stay(before, now, pre);
     }
 }
