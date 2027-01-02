@@ -460,3 +460,4 @@ button.f.memo{display:flex;justify-content:space-between;align-items:center;widt
 .tghost{position:absolute;left:0;right:0;white-space:pre;overflow:hidden;pointer-events:none;color:var(--c-fg)}.tghost[hidden]{display:none}.tbox .xterm-screen{will-change:transform}
 .tbox .xterm-viewport{scrollbar-width:none}.tbox .xterm-viewport::-webkit-scrollbar{display:none}.tbox .scrollbar.vertical>.slider{width:4px!important;left:auto!important;right:3px;border-radius:4px}
 .c3foot{margin-top:14px}
+.said .mt{font-variant-numeric:normal}

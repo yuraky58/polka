@@ -51,11 +51,11 @@
    "lv": "bad",
    "hit": false,
    "ru": [
-    "Файлы NAS открыты без пароля",
+    "Доступ к файлам без пароля",
     "Из сети можно читать и записывать файлы на NAS без входа. В декабре 2026 владелец одного NAS рассказал, что его взломали так через сутки после выхода исправления."
    ],
    "en": [
-    "Files open without a password",
+    "Files reached without a password",
     "Files on the NAS can be read and written from the network without signing in. In December 2026 an owner told that his NAS was broken into this way a day after the fix came out."
    ],
    "src": "Synology-SA-26:21",
@@ -143,11 +143,11 @@
    "lv": "bad",
    "hit": false,
    "ru": [
-    "Взлом через страницу входа",
+    "Дыра на странице входа",
     "Подставив команду в запрос на вход, можно читать и записывать файлы на NAS."
    ],
    "en": [
-    "A break-in through the sign-in page",
+    "A hole in the sign-in page",
     "A command put into a sign-in request lets one read and write files on the NAS."
    ],
    "src": "Synology-SA-26:19",
@@ -179,11 +179,11 @@
    "lv": "bad",
    "hit": false,
    "ru": [
-    "Слабое место в логике входа",
+    "Ошибка в проверке входа",
     "Две критические дыры: из сети можно добраться до файлов без пароля."
    ],
    "en": [
-    "A weak spot in the sign-in logic",
+    "A flaw in the sign-in check",
     "Two critical holes: files can be reached from the network without a password."
    ],
    "src": "Synology-SA-26:13",
