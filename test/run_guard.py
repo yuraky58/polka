@@ -14,7 +14,7 @@ def handle(page,m,a):
     if m=="outside":
         OUT["ask"].append(a)
         if isinstance(OUT["r"],str): raise Exception(OUT["r"])
-        return [dict(p=p,open=p in OUT["r"],dsm=OUT["r"].get(p)=="dsm") for p in a["ports"]]
+        return [dict(p=p,open=p in OUT["r"],dsm=OUT["r"].get(p)=="dsm",kind=OUT["r"].get(p) if OUT["r"].get(p) in("dsm","web") else "",title={"web":"Web Station","dsm":"SA6400 - Synology NAS"}.get(OUT["r"].get(p),"")) for p in a["ports"]]
     api=str(a.get("api") or a.get("name") or "").replace("SYNO.",""); k=api+"."+str(a.get("method",""))
     if m in("set","syno","api"): ASK.append(k)
     if k=="Docker.Container.get" and "C" in G: return json.loads(json.dumps(G["C"][(a.get("data") or {})["name"].strip('"')]))

@@ -28,10 +28,16 @@ final class Outside {
     private static JSONObject knock(SocketFactory net, String ip, int port) throws JSONException {
         JSONObject r = new JSONObject().put("p", port).put("open", false).put("dsm", false); Socket s = null; String page = null;
         try { s = net.createSocket(); s.connect(new InetSocketAddress(ip, port), WAIT); r.put("open", true); page = page(s, ip); } catch (IOException e) { } catch (RuntimeException e) { } finally { shut(s); } if (!r.getBoolean("open")) return r;
-        if (!dsm(page)) { s = null; try { s = net.createSocket(); s.connect(new InetSocketAddress(ip, port), WAIT); s.setSoTimeout(WAIT); SSLSocket t = (SSLSocket) blind().createSocket(s, ip, port, true); s = t; t.startHandshake(); page = page(t, ip); } catch (IOException e) { } catch (RuntimeException e) { } catch (java.security.GeneralSecurityException e) { } finally { shut(s); } }
-        return r.put("dsm", dsm(page));
+        if (kind(page).length() == 0) { String plain = page; s = null; try { s = net.createSocket(); s.connect(new InetSocketAddress(ip, port), WAIT); s.setSoTimeout(WAIT); SSLSocket t = (SSLSocket) blind().createSocket(s, ip, port, true); s = t; t.startHandshake(); page = page(t, ip); if (page.length() == 0) page = plain; } catch (IOException e) { } catch (RuntimeException e) { } catch (java.security.GeneralSecurityException e) { } finally { shut(s); } }
+        String k = kind(page); return r.put("dsm", k.equals("dsm")).put("kind", k).put("title", title(page));
     }
-    private static boolean dsm(String page) { return page != null && (page.contains("SYNO.") || page.contains("Synology") || page.contains("webman/") || page.contains("DiskStation")); }
+    /** dsm: the sign-in of DSM; web: the web server of the NAS with a site or a page of its own, which is another matter; empty: somebody else. */
+    static String kind(String page) { if (page == null) return ""; String t = title(page); if (page.contains("Web Station") || page.contains("web_images/")) return "web"; if (page.contains("webman/") || page.contains("SYNO.") || t.matches(".*(DiskStation|Synology NAS).*")) return "dsm"; return page.contains("Synology") ? "web" : ""; }
+    /** What the page calls itself: short plain words of a stranger. */
+    static String title(String page) {
+        if (page == null) return ""; java.util.regex.Matcher m = java.util.regex.Pattern.compile("<title[^>]{0,200}>([^<]{1,300})<", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(page); if (!m.find()) return "";
+        String t; try { t = new String(m.group(1).getBytes("ISO-8859-1"), "UTF-8"); } catch (UnsupportedEncodingException e) { return ""; } t = t.replace("&nbsp;", " ").replace("&amp;", "&").replaceAll("[^\\p{L}\\p{N} .,:!&()_-]", " ").replaceAll("\\s+", " ").trim(); return t.length() > 48 ? t.substring(0, 47).trim() + "\u2026" : t;
+    }
     private static String page(Socket s, String ip) throws IOException {
         s.setSoTimeout(WAIT); s.getOutputStream().write(("GET / HTTP/1.1\r\nHost: " + ip + "\r\nConnection: close\r\n\r\n").getBytes("US-ASCII")); s.getOutputStream().flush(); byte[] b = new byte[48 << 10]; int n = 0; long end = System.nanoTime() + WAIT * 1000000L; InputStream in = s.getInputStream();
         try { for (int k; n < b.length && System.nanoTime() < end && (k = in.read(b, n, b.length - n)) > 0; ) n += k; } catch (SocketTimeoutException e) { } return new String(b, 0, n, "ISO-8859-1");
