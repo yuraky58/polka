@@ -31,6 +31,7 @@ def go(pg,ck,W,T,B,D,back,ev,shot,errs):
     # another app cannot run a command
     E("mem.set('cmds:'+S.cur,[{id:'a1',n:'Стереть',c:'sudo reboot',ask:false}])")
     E("window.RAN=0;runCmd=async()=>{RAN++;return {code:0,out:''}};0"); E("void jump({k:'cmd',p:'a1',ask:true})"); until(pg,lambda:"Выполнить" in pg.locator(".sh").last.inner_text(),2000); ck(E("RAN")==0 and "sudo reboot" in pg.locator(".sh").last.inner_text(),"a jump from outside shows the command and asks"); back(); W(200); E("void jump({k:'cmd',p:'a1'})"); until(pg,lambda:E("RAN")==1,2000); ck(E("RAN")==1,"our own shortcut runs at once")
+    ck(E("[level('background_scrubbing'),level('data_scrubbing'),level('background_crashed'),level('something_new'),stateName('background_scrubbing')].join()")=="ok,ok,bad,soso,Идёт проверка данных","work of DSM in the background is not a trouble")
     # why it keeps silent, as far as the phone can tell
     card=lambda:pg.locator(".off").first; E("window.WASL=JSON.stringify(S.list);tab('nas');{const p=S.list.find(x=>x.id===S.cur);p.url='https://192.168.1.5:5001';p.macs=['aa:bb:cc:dd:ee:ff']};1"); gone()
     for v,w,wake in (("cell","NAS в домашней сети",0),("none","Телефон не в сети",0),("","NAS не отвечает",1)):

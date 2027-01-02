@@ -25,9 +25,9 @@ final class Ills {
         Map<String, Integer> warm = new HashMap<String, Integer>();
         for (String l : get(sec, "warm")) { String[] x = l.trim().split("\\s+"); if (x.length == 2 && x[1].matches("\\d{1,7}")) warm.put(x[0], Integer.parseInt(x[1]) / 1000); }
         // ZFS
-        for (String l : get(sec, "zpool")) { String[] x = l.split("\t"); if (x.length > 4 && !x[4].trim().equals("ONLINE")) w.now.put("vol:" + x[0] + ":" + x[4].trim(), Say.t("{0}: состояние {1}", x[0], x[4].trim())); }
+        for (String l : get(sec, "zpool")) { String[] x = l.split("\t"); if (x.length > 4 && !x[4].trim().equals("ONLINE")) w.now.put("vol:" + x[0] + ":" + x[4].trim(), Say.t("Пул {0}: {1}", x[0], Health.word(x[4].trim()))); }
         String pool = ""; for (String l : get(sec, "zstat")) { if (l.trim().startsWith("pool: ")) pool = l.trim().substring(6); Matcher m = VDEV.matcher(l); if (!m.matches()) continue; String d = part(m.group(1)); if (d.length() == 0) continue;
-            if (!m.group(2).equals("ONLINE")) w.now.put("disk:" + d + ":" + m.group(2), Say.t("{0}: состояние диска {1}", d, m.group(2))); else if (!(m.group(3) + m.group(4) + m.group(5)).equals("000")) w.now.put("disk:" + d + ":sums", Say.t("{0} в пуле {1}: ошибки чтения, записи или контрольных сумм", d, pool)); }
+            if (!m.group(2).equals("ONLINE")) w.now.put("disk:" + d + ":" + m.group(2), Say.t("Диск {0}: {1}", d, Health.word(m.group(2)))); else if (!(m.group(3) + m.group(4) + m.group(5)).equals("000")) w.now.put("disk:" + d + ":sums", Say.t("{0} в пуле {1}: ошибки чтения, записи или контрольных сумм", d, pool)); }
         // the arrays of Linux: a hole in [UU_] is a disk that is missing
         List<String> md = get(sec, "md"); for (int i = 0; i + 1 < md.size(); i++) { Matcher m = MD.matcher(md.get(i)); if (m.matches() && md.get(i + 1).matches(".*\\[[U_]*_[U_]*\\].*")) w.now.put("vol:" + m.group(1) + ":hole", Say.t("Массив {0} работает без одного из дисков", m.group(1))); }
         // Unraid
