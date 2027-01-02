@@ -16,6 +16,8 @@ final class Links {
     static boolean metered(Context x) { try { ConnectivityManager cm = cm(x); Network n = cm.getActiveNetwork(); if (n == null || !vpn(cm.getNetworkCapabilities(n))) return cm.isActiveNetworkMetered(); Network u = under(cm); NetworkCapabilities c = u == null ? null : cm.getNetworkCapabilities(u); return c == null ? cm.isActiveNetworkMetered() : !c.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED); } catch (RuntimeException e) { return true; } }
     /** Mobile data and nothing else: no home to look for there. A VPN may lead home from anywhere. */
     static boolean mobile(Context x) { try { ConnectivityManager cm = cm(x); NetworkCapabilities c = cm.getNetworkCapabilities(cm.getActiveNetwork()); return c == null || !fast(c) && !vpn(c); } catch (RuntimeException e) { return false; } }
+    /** What the page can say when a NAS keeps silent. */
+    static String only(Context x) { try { return cm(x).getActiveNetwork() == null ? "none" : mobile(x) ? "cell" : ""; } catch (RuntimeException e) { return ""; } }
     /** Mobile data itself, even while the phone is on Wi-Fi or a VPN is on. Waits for it at most ms; the caller lets it go. */
     static Network cell(Context x, final ConnectivityManager.NetworkCallback[] hold, int ms) throws java.io.IOException {
         final Network[] got = new Network[1]; final java.util.concurrent.CountDownLatch up = new java.util.concurrent.CountDownLatch(1); ConnectivityManager cm = cm(x);

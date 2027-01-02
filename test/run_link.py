@@ -1,8 +1,9 @@
 """Page tests of 7.4: the connection comes back by itself, a jump from outside asks first."""
 src=open('test/run_new.py',encoding='utf-8').read(); exec(compile(src[:src.index('def go(pg')],'run_new.py','exec'))
 import time
-SSHN=[0]; real10=handle
+SSHN=[0]; NETW=[""]; real10=handle
 def handle(page,m,a):
+    if m=="link": return NETW[0]
     if m=="ssh":
         SSHN[0]+=1
         if OFF[0]: raise Exception("timeout")
@@ -30,5 +31,10 @@ def go(pg,ck,W,T,B,D,back,ev,shot,errs):
     # another app cannot run a command
     E("mem.set('cmds:'+S.cur,[{id:'a1',n:'Стереть',c:'sudo reboot',ask:false}])")
     E("window.RAN=0;runCmd=async()=>{RAN++;return {code:0,out:''}};0"); E("void jump({k:'cmd',p:'a1',ask:true})"); until(pg,lambda:"Выполнить" in pg.locator(".sh").last.inner_text(),2000); ck(E("RAN")==0 and "sudo reboot" in pg.locator(".sh").last.inner_text(),"a jump from outside shows the command and asks"); back(); W(200); E("void jump({k:'cmd',p:'a1'})"); until(pg,lambda:E("RAN")==1,2000); ck(E("RAN")==1,"our own shortcut runs at once")
+    # why it keeps silent, as far as the phone can tell
+    card=lambda:pg.locator(".off").first; E("window.WASL=JSON.stringify(S.list);tab('nas');{const p=S.list.find(x=>x.id===S.cur);p.url='https://192.168.1.5:5001';p.macs=['aa:bb:cc:dd:ee:ff']};1"); gone()
+    for v,w,wake in (("cell","NAS в домашней сети",0),("none","Телефон не в сети",0),("","NAS не отвечает",1)):
+        NETW[0]=v; E("NETW.at=0;void nasLoad()"); until(pg,lambda:card().count() and w in card().inner_text(),6000); x=card().inner_text() if card().count() else ""; ck(w in x and x.count("Разбудить")==wake,f"{v or 'wi-fi'}: "+x.replace("\n"," | ")); shot("l2"+v)
+    NETW[0]="cell"; E("S.list.find(x=>x.id===S.cur).url='https://nas.example.org:5001';NETW.at=0;void nasLoad()"); W(1500); ck("NAS не отвечает" in card().inner_text(),"an address of the internet is another matter"); ck(E("['http://10.0.0.2:5000','pve://192.168.1.9:8006','sftp://nas','https://diskstation.local:5001','https://[fe80::1]:5001'].every(homeOnly)&&!['https://x.quickconnect.to','https://8.8.8.8:5001','pve://pve.example.org:8006'].some(homeOnly)"),"which addresses are of a home"); w=E("[document.querySelector('.off').getBoundingClientRect().left,(document.querySelector('.dash .card2')||document.querySelector('.off')).getBoundingClientRect().left]"); ck(w[0]==w[1],"both cards in one line %s"%w); E("S.list=JSON.parse(WASL);1"); NETW[0]=""; here()
     ck(not errs,f"no script errors {errs[:3]}")
 main(go)

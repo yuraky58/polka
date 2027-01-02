@@ -274,6 +274,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
             case "news": Fresh.set(this, a.getBoolean("on"), a.optBoolean("push")); if (a.optBoolean("push")) askNotes(); return Fresh.json(this);
             case "newsLook": Fresh.schedule(this); Fresh.look(this, a.optBoolean("force") ? 0 : Math.max(10, a.optInt("gap", 1800)) * 1000L); return Fresh.json(this);
             case "threats": return WatchJob.threats(this, a.optBoolean("look")); // look: the person has agreed to take the list from GitHub
+            case "link": return Links.only(this);
             case "outside": { ConnectivityManager.NetworkCallback[] hold = new ConnectivityManager.NetworkCallback[1]; try { return Outside.look(Links.cell(this, hold, 12000).getSocketFactory(), a.getString("ip"), a.getJSONArray("ports")); } finally { Links.drop(this, hold[0]); } }
             case "newsSeen": Fresh.seen(this, a.getString("ver")); return null;
             case "said": return Said.read(Said.file(getFilesDir(), store.currentId()));

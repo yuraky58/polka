@@ -160,7 +160,7 @@ body:has(.up) #toast{bottom:calc(164px + var(--sb))}
 .caps.acts{color:var(--barink)}.caps em{position:absolute;top:6px;left:calc(50% + 9px);min-width:19px;height:19px;border-radius:10px;padding:0 5px;background:#FF8A4C;color:#23100A;font:700 11.5px/19px var(--font);text-align:center}
 
 .say{padding:0 20px 12px}.say b{display:block;font-size:17px;font-weight:650;letter-spacing:-.01em}.say span{color:var(--soft);font-size:14px}.alarm{color:var(--bad)!important}
-.off{margin:8px 16px;padding:20px 18px;border-radius:26px;background:var(--sheet);box-shadow:var(--lift)}.off b{font-size:20px;font-weight:700}.off p{margin:5px 0 0;color:var(--soft)}
+.off{margin:8px 14px 10px;padding:20px 18px;border-radius:26px;background:var(--sheet);box-shadow:var(--lift)}.off b{font-size:20px;font-weight:700}.off p{margin:5px 0 0;color:var(--soft)}
 .dash{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 14px}
 .card2{grid-column:1/-1;background:var(--sheet);border-radius:26px;padding:16px;box-shadow:var(--lift);min-width:0}.card2.half{grid-column:auto}
 .card2 h3{margin:0 0 10px;font-size:15px;font-weight:650;display:flex;justify-content:space-between;gap:10px}.card2 h3 span{font-weight:450;color:var(--soft);font-size:13.5px}
