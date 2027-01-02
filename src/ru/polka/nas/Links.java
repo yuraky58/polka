@@ -16,6 +16,14 @@ final class Links {
     static boolean metered(Context x) { try { ConnectivityManager cm = cm(x); Network n = cm.getActiveNetwork(); if (n == null || !vpn(cm.getNetworkCapabilities(n))) return cm.isActiveNetworkMetered(); Network u = under(cm); NetworkCapabilities c = u == null ? null : cm.getNetworkCapabilities(u); return c == null ? cm.isActiveNetworkMetered() : !c.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED); } catch (RuntimeException e) { return true; } }
     /** Mobile data and nothing else: no home to look for there. A VPN may lead home from anywhere. */
     static boolean mobile(Context x) { try { ConnectivityManager cm = cm(x); NetworkCapabilities c = cm.getNetworkCapabilities(cm.getActiveNetwork()); return c == null || !fast(c) && !vpn(c); } catch (RuntimeException e) { return false; } }
+    /** Mobile data itself, even while the phone is on Wi-Fi or a VPN is on. Waits for it at most ms; the caller lets it go. */
+    static Network cell(Context x, final ConnectivityManager.NetworkCallback[] hold, int ms) throws java.io.IOException {
+        final Network[] got = new Network[1]; final java.util.concurrent.CountDownLatch up = new java.util.concurrent.CountDownLatch(1); ConnectivityManager cm = cm(x);
+        ConnectivityManager.NetworkCallback cb = new ConnectivityManager.NetworkCallback() { @Override public void onAvailable(Network n) { got[0] = n; up.countDown(); } };
+        try { cm.requestNetwork(new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), cb); hold[0] = cb; up.await(ms, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (RuntimeException e) { throw new java.io.IOException("NOCELL"); } catch (InterruptedException e) { throw new java.io.InterruptedIOException("stopped"); }
+        if (got[0] == null) throw new java.io.IOException("NOCELL"); return got[0];
+    }
+    static void drop(Context x, ConnectivityManager.NetworkCallback cb) { if (cb != null) try { cm(x).unregisterNetworkCallback(cb); } catch (RuntimeException e) { } }
     /** For the report. */
     static String say(Context x) { try { ConnectivityManager cm = cm(x); NetworkCapabilities c = cm.getNetworkCapabilities(cm.getActiveNetwork()); if (c == null) return "\u043d\u0435\u0442"; boolean v = vpn(c); Network u = v ? under(cm) : null; NetworkCapabilities b = v ? u == null ? null : cm.getNetworkCapabilities(u) : c; return (b == null ? "?" : fast(b) ? "Wi-Fi" : "\u043c\u043e\u0431\u0438\u043b\u044c\u043d\u0430\u044f") + (v ? ", VPN" : "") + (metered(x) ? ", \u043b\u0438\u043c\u0438\u0442\u043d\u0430\u044f" : ""); } catch (RuntimeException e) { return "?"; } }
 }

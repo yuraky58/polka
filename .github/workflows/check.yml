@@ -29,7 +29,7 @@ jobs:
       - name: Network tests
         run: |
           export PATH=/usr/lib/jvm/java-21-openjdk-amd64/bin:$PATH
-          for t in net camnet inside pvetty any; do sudo env "PATH=$PATH" python3 test/run_$t.py > /tmp/$t.txt 2>&1 || true; echo "$t: $(grep -c '^PASS' /tmp/$t.txt) ok"; grep -A3 '^FAIL' /tmp/$t.txt && bad=1; [ "$(grep -c '^PASS' /tmp/$t.txt)" -gt $(case $t in inside) echo 15;; pvetty) echo 8;; *) echo 100;; esac) ] || { tail -40 /tmp/$t.txt; bad=1; }; done; [ -z "$bad" ]
+          for t in net camnet inside pvetty out any; do sudo env "PATH=$PATH" python3 test/run_$t.py > /tmp/$t.txt 2>&1 || true; echo "$t: $(grep -c '^PASS' /tmp/$t.txt) ok"; grep -A3 '^FAIL' /tmp/$t.txt && bad=1; [ "$(grep -c '^PASS' /tmp/$t.txt)" -gt $(case $t in inside) echo 15;; pvetty) echo 8;; out) echo 25;; *) echo 100;; esac) ] || { tail -40 /tmp/$t.txt; bad=1; }; done; [ -z "$bad" ]
       - name: Page tests
         run: |
           # it is always noon in the tests: right after midnight there are no recordings of today yet

@@ -63,7 +63,9 @@ Containers of one compose file are one card, whoever made them: Container Manage
 
 ## Security check
 
-36 checks at once: accounts, access from outside, services, updates, containers, backups and sign-ins. The ring shows how much is fine, the list below tells what to fix and how. The check only reads the settings, the result stays on the phone. It does not see port forwarding set on the router itself. Most findings can be fixed right in Polka, up to closing the ports that DSM has opened on the router and choosing who may use the reverse proxy.
+40 checks at once: accounts, access from outside, services, updates, containers, backups and sign-ins. The ring shows how much is fine, the list below tells what to fix and how. The check only reads the settings, the result stays on the phone. Port forwarding set on the router itself cannot be seen this way, so there is “The view from outside”: the phone knocks at your home address through mobile data. Most findings can be fixed right in Polka, up to closing the ports that DSM has opened on the router and choosing who may use the reverse proxy.
+
+“What has changed” shows new administrators, tasks, SSH keys and protection turned off since last time. “Known threats” compares the versions of DSM and packages with Synology's advisories. The list of threats lives in this repository and, if you agree, is refreshed without a new version of Polka.
 
 Separately you can look for traces of the C3RB3R ransomware, which has been encrypting files on NAS since October 2026: open holes in DSM, break-in attempts, `.L0CK3D` files and foreign programs in the system.
 
@@ -122,7 +124,7 @@ SHA-256 fingerprint of the official build’s signing certificate:
 EB:10:03:19:7C:2D:7A:FD:65:4C:EF:E5:78:D1:3C:52:52:67:BA:EF:28:09:A0:A6:21:C3:F3:A8:D5:B3:D6:D4
 ```
 
-To check: `apksigner verify --print-certs Polka-8.41.4.apk`
+To check: `apksigner verify --print-certs Polka-8.42.0.apk`
 
 </details>
 
