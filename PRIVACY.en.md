@@ -16,7 +16,7 @@ Polka collects no statistics, shows no ads and has no server of its own. The dev
 | `image.tmdb.org`, `imagetmdb.com`, `artworks.thetvdb.com`, `assets.fanart.tv`, `images.lidarr.audio`, `imagecache.lidarr.audio` | only if the service itself did not give the cover | the address of the picture. There is no key and nothing about you in the request |
 | `github.com`, `api.github.com`, `raw.githubusercontent.com` | when you open the loader section (Arc, Arx, RR), and when checking for its updates is on | an ordinary page request, with no data about the NAS |
 | `api.github.com` | once a day, only if you agreed to hear about new versions of Polka, and when you tap Check | an ordinary request for the latest version, with no data about you or the NAS |
-| `raw.githubusercontent.com` | at most twice a day, only if you turned on “Keep the list updated” in “Known threats” | an ordinary request for the list, with no data about you or the NAS |
+| `raw.githubusercontent.com` | at most twice a day, only if you turned on “Keep the list updated” or “Tell me about important ones” | an ordinary request for the list, with no data about you or the NAS |
 | Your home address on the internet | only when you tap Check in “The view from outside” | a request for the first page through mobile data, without a login or password |
 | `tile.openstreetmap.org` | only if you agreed to the detailed map | the numbers of the map tiles you look at |
 

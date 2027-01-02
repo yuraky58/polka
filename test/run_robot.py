@@ -1,0 +1,19 @@
+"""The robot that looks for new holes (.github/scripts/threats.py), on made-up answers of its sources."""
+import json,os,subprocess,tempfile,email.utils,time
+D=tempfile.mkdtemp(); W=lambda n,x:open(os.path.join(D,n),"w",encoding="utf-8").write(x if isinstance(x,str) else json.dumps(x)); ago=lambda d:email.utils.formatdate(time.time()-d*86400)
+def feed(l): W("feed.xml","<rss><channel>"+"".join(f"<item><title>{t}</title><pubDate>{ago(d)}</pubDate><description>{x}</description></item>" for t,d,x in l)+"</channel></rss>")
+def rec(i,prod,plat,to,score,vec): W(i+".json",{"containers":{"cna":{"affected":[{"product":prod,"platforms":plat,"versions":[{"version":"0","status":"affected","lessThan":x}]} for x in to],"metrics":[{"cvssV3_1":{"baseScore":score,"baseSeverity":"CRITICAL","vectorString":vec}}]}}})
+def run():
+    r=subprocess.run(["python3",".github/scripts/threats.py"],capture_output=True,text=True,env={**os.environ,"FROM":D}); return r.stdout+r.stderr
+def drafts(o): return [json.loads(x.split("```")[0]) for x in o.split("```json\n")[1:]]
+def ck(ok,w): print(("PASS " if ok else "FAIL ")+w)
+N="CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"; L=N.replace("PR:N","PR:L"); DAY=time.strftime("%Y-%m-%d",time.gmtime(time.time()-86400)); W("issues.json",[])
+W("kev.json",{"vulnerabilities":[{"cveID":"CVE-2026-96656","vendorProject":"Plex","product":"Media Server","dateAdded":"2026-10-20","shortDescription":"x"},{"cveID":"CVE-2027-5000","vendorProject":"Synology","product":"Photos","dateAdded":DAY,"shortDescription":"see [this](http://evil.example) @someone <b>now</b>"},{"cveID":"CVE-2027-5001","vendorProject":"Other","product":"x","dateAdded":DAY,"shortDescription":"x"}]})
+feed([("Synology-SA-27:01 DSM",1,"CVE-2027-1001 and CVE-2027-1002 @someone"),("Synology-SA-27:02 Chat Server",2,"&lt;b&gt;CVE-2027-1003&lt;/b&gt;"),("Synology-SA-26:21 DSM",1,"known already"),("Synology-SA-25:01 Old",400,"CVE-2025-1000"),("Synology-SA-27:03 PHP",1,"no numbers")])
+rec("CVE-2027-1001","DiskStation Manager (DSM)",[],["7.2.2-72806-1","7.2-64570-4","7.3.1-86003-2"],9.8,N); rec("CVE-2027-1002","DiskStation Manager (DSM)",[],["7.2.2-72806-3"],5.0,L); rec("CVE-2027-1003","Chat Server",["DSM 7.3","DSM 7.2"],["2.5.0-22200"],9.9,L)
+o=run(); d=drafts(o); ck(o.count("== New advisory")==3 and "issues: 4" in o,"new advisories, neither old nor known ones: "+" | ".join(l for l in o.splitlines() if l.startswith("==")))
+ck(d[0]["dsm"]==[["7.3.1",86003,2],["7.2.2",72806,3],["7.2.0",64570,4]] and d[0]["lv"]=="bad","DSM: the highest fix of each version: "+str(d[0])); ck(d[1]["lv"]=="soso" and d[1]["packs"]==[{"id":"Chat Server","fix":{"7.2":"2.5.0-22200"}}],"9.9 that needs a password is not red: "+str(d[1])); ck("No CVE is named" in o,"an advisory without numbers is told of too")
+ck("== Threat in use: CVE-2027-5000" in o and "CVE-2027-5001" not in o,"used in attacks: ours only"); ck("@" not in o and "//evil" not in o and "<b>" not in o and "](" not in o,"foreign words come as plain words"); ck("Synology-SA-26:17" not in o and "96656" not in o,"what the list has already is not repeated")
+W("issues.json",["New advisory: Synology-SA-27:01 DSM","New advisory: Synology-SA-27:02 Chat","New advisory: Synology-SA-27:03 PHP","Threat in use: CVE-2027-5000, Photos"]); ck("issues: 0" in run(),"said once")
+feed([("Synology-SA-26:21 DSM",300,"CVE-2027-5000")]); o=run(); ck("== Threat in use: SA-26:21" in o and '"hit": true' in o and "issues: 1" in o,"a known hole that has come into use"); W("issues.json",["Threat in use: SA-26:21"]); ck("issues: 0" in run(),"and this is said once too")
+W("issues.json",[]); feed([("Synology-SA-27:%d X"%i,1,"") for i in range(10,20)]); ck(run().count("== New advisory")==5,"no more than five at a time"); feed([]); ck("came empty" in run(),"an empty feed is a failure, not silence")

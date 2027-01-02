@@ -36,7 +36,6 @@ public class MainActivity extends Activity implements Transfers.Listener {
     private void hush() { Ssh s = ssh; Tty i = inside; ssh = null; inside = null; if (s != null) s.close(); if (i != null) i.close(); }
     private volatile Semaphore ttyRoom;
     private ConnectivityManager.NetworkCallback net, below;
-    private static String text(java.io.InputStream i) throws java.io.IOException { try { java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] b = new byte[16384]; int n; while ((n = i.read(b)) > 0) o.write(b, 0, n); return o.toString("UTF-8"); } finally { i.close(); } }
     private long lookedAt;
     private final List<Integer> incoming = new ArrayList<Integer>();
     private JSONObject jump;
@@ -274,9 +273,7 @@ public class MainActivity extends Activity implements Transfers.Listener {
             }
             case "news": Fresh.set(this, a.getBoolean("on"), a.optBoolean("push")); if (a.optBoolean("push")) askNotes(); return Fresh.json(this);
             case "newsLook": Fresh.schedule(this); Fresh.look(this, a.optBoolean("force") ? 0 : Math.max(10, a.optInt("gap", 1800)) * 1000L); return Fresh.json(this);
-            case "threats": { // look: the person has agreed to take the list from GitHub
-                java.io.File f = new java.io.File(getFilesDir(), "threats.json"); if (a.optBoolean("look")) { String got = Threats.ask().toString(); java.io.File t = new java.io.File(getFilesDir(), "threats.tmp"); java.io.FileOutputStream o = new java.io.FileOutputStream(t); try { o.write(got.getBytes("UTF-8")); } finally { o.close(); } if (!t.renameTo(f)) throw new java.io.IOException("BADLIST"); }
-                return Threats.newer(text(getAssets().open("threats.json")), f.isFile() && f.length() <= Threats.MAX * 2 ? text(new java.io.FileInputStream(f)) : null); }
+            case "threats": return WatchJob.threats(this, a.optBoolean("look")); // look: the person has agreed to take the list from GitHub
             case "outside": { ConnectivityManager.NetworkCallback[] hold = new ConnectivityManager.NetworkCallback[1]; try { return Outside.look(Links.cell(this, hold, 12000).getSocketFactory(), a.getString("ip"), a.getJSONArray("ports")); } finally { Links.drop(this, hold[0]); } }
             case "newsSeen": Fresh.seen(this, a.getString("ver")); return null;
             case "said": return Said.read(Said.file(getFilesDir(), store.currentId()));

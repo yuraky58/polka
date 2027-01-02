@@ -2,6 +2,8 @@
 package ru.polka.nas;
 
 import java.io.IOException;
+import java.util.*;
+import java.util.regex.*;
 import org.json.*;
 
 /** The list of known holes: names, words and versions where they are closed. Nothing in it is ever run. One copy comes with the app, a newer one is taken from GitHub when the person has agreed to it. No Android classes. */
@@ -15,6 +17,31 @@ final class Threats {
         return o;
     }
     private static boolean words(JSONObject x, String k) { JSONArray a = x.optJSONArray(k); return a == null || a.length() != 2 || a.optString(0).length() == 0 || a.optString(0).length() > 120 || a.optString(1).length() > 800; }
+    private static int[] nums(String s) { String[] p = s.split("[._-]"); int[] n = new int[p.length]; for (int i = 0; i < n.length; i++) { Matcher m = Pattern.compile("^\\d{1,9}").matcher(p[i]); n[i] = m.find() ? Integer.parseInt(m.group()) : 0; } return n; }
+    /** As many numbers as the fix names, as in threats.js (pkgCmp). */
+    static int cmp(String have, String fix) { int[] a = nums(have), b = nums(fix); for (int i = 0; i < b.length; i++) { int x = i < a.length ? a[i] : 0; if (x != b[i]) return x < b[i] ? -1 : 1; } return 0; }
+    private static int two(String v) { int[] n = nums(v); return n[0] * 100 + (n.length > 1 ? n[1] : 0); }
+    private static String full(String v) { return v.split("\\.").length < 3 ? v + ".0" : v; }
+    private static String dsm(JSONArray r) { return "DSM " + r.optString(0).replaceAll("^(\\d+\\.\\d+)\\.0$", "$1") + "-" + r.optInt(1) + (r.optInt(2) > 0 ? " Update " + r.optInt(2) : ""); }
+    /** The row to go up to, or null when it is closed here or nothing is known about so old a DSM. The same rules as in threats.js (dsmHole). */
+    private static JSONArray hole(String ver, int build, int up, JSONArray t) {
+        List<JSONArray> rows = new ArrayList<JSONArray>(); for (int i = 0; i < t.length(); i++) if (t.optJSONArray(i) != null) rows.add(t.optJSONArray(i));
+        Collections.sort(rows, new Comparator<JSONArray>() { public int compare(JSONArray a, JSONArray b) { return cmp(full(a.optString(0)), full(b.optString(0))); } });
+        if (rows.isEmpty() || two(ver) < two(rows.get(0).optString(0))) return null;
+        for (int i = 0; i < rows.size(); i++) { JSONArray r = rows.get(i); String v = full(r.optString(0)); int c = cmp(ver, v); if (c == 0) return build > r.optInt(1) || build == r.optInt(1) && up >= r.optInt(2) ? null : r; if (c < 0) return r; if (two(ver) == two(v) && (i + 1 == rows.size() || two(rows.get(i + 1).optString(0)) != two(v))) return null; }
+        return null;
+    }
+    /** What to tell this NAS about: only the grave ones, only what is open here, each in a few calm words. firmware: as DSM writes it; own: its packages. */
+    static Map<String, String> of(JSONObject list, String firmware, JSONArray own) throws IOException {
+        Matcher m = Pattern.compile("(\\d+\\.\\d+(?:\\.\\d+)?)-(\\d{1,9})(?:-\\d+)?(?:.*?[Uu]pdate\\s*(\\d{1,6}))?").matcher(firmware == null ? "" : firmware); if (!m.find() || nums(m.group(1))[0] < 5) throw new IOException("JSON");
+        String ver = full(m.group(1)); int build = Integer.parseInt(m.group(2)), up = m.group(3) == null ? 0 : Integer.parseInt(m.group(3)); Map<String, String> out = new LinkedHashMap<String, String>(); JSONArray l = list.optJSONArray("list"); String lang = "ru".equals(Say.lang()) ? "ru" : "en";
+        for (int i = 0; i < l.length(); i++) { JSONObject x = l.optJSONObject(i); if (!"bad".equals(x.optString("lv"))) continue; String id = "thr:" + x.optString("id"), name = x.optJSONArray(lang).optString(0);
+            if (x.optJSONArray("dsm") != null) { JSONArray r = hole(ver, build, up, x.optJSONArray("dsm")); if (r != null) out.put(id, Say.t("Есть важное исправление DSM: {0}. Нужна {1} или новее", name, dsm(r))); }
+            JSONArray ps = x.optJSONArray("packs"); if (ps != null && own != null) for (int j = 0; j < ps.length(); j++) { JSONObject p = ps.optJSONObject(j), fix = p == null ? null : p.optJSONObject("fix"); if (fix == null) continue;
+                for (int k = 0; k < own.length(); k++) { JSONObject o = own.optJSONObject(k); if (o == null || !o.optString("id").equalsIgnoreCase(p.optString("id"))) continue; String best = null; for (Iterator<String> it = fix.keys(); it.hasNext(); ) { String v = it.next(); if (two(v) <= two(ver) && (best == null || two(v) > two(best))) best = v; } if (best == null) continue;
+                    String to = fix.optString(best), title = o.optString("name").length() > 0 ? o.optString("name") : o.optString("id"); if (to.length() == 0) out.put(id + ":" + o.optString("id"), Say.t("Пакет {0} больше не исправляют, а дыра в нём известна. Если он не нужен, удалите его", title)); else if (cmp(o.optString("version"), to) < 0) out.put(id + ":" + o.optString("id"), Say.t("Есть важное исправление пакета {0}: обновите до {1}", title, to)); } } }
+        return out;
+    }
     /** The newer of the two; a kept copy that went bad is as if there were none. */
     static JSONObject newer(String own, String kept) throws IOException, JSONException { JSONObject a = read(own), b = null; if (kept != null) try { b = read(kept); } catch (IOException e) { } catch (JSONException e) { } return b != null && b.getString("date").compareTo(a.getString("date")) > 0 ? b : a; }
 }

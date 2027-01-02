@@ -4,7 +4,7 @@ package ru.polka.nas;
 import android.app.*;
 import android.app.job.*;
 import android.content.*;
-import java.io.IOException;
+import java.io.*;
 import java.util.*;
 import org.json.*;
 
@@ -14,10 +14,10 @@ public class WatchJob extends JobService {
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("watch", Context.MODE_PRIVATE); }
     static JSONObject json(Context c) throws JSONException {
         SharedPreferences p = prefs(c);
-        return new JSONObject().put("on", p.getBoolean("on", false)).put("gone", p.getBoolean("gone", false)).put("copies", p.getBoolean("copies", true)).put("logins", p.getBoolean("logins", true)).put("conts", p.getBoolean("conts", true)).put("arc", p.getBoolean("arc", true)).put("docker", p.getBoolean("docker", false)).put("pkgs", p.getBoolean("pkgs", true)).put("hist", p.getBoolean("hist", false)).put("cams", p.getBoolean("cams", false)).put("camsOften", p.getBoolean("camsOften", false)).put("dsm", p.getBoolean("dsm", true)).put("often", p.getBoolean("often", false)).put("last", p.getLong("last", 0)).put("arcKnown", p.contains("arc:" + new Store(c).currentId())).put("state", state(c)).put("allowed", android.os.Build.VERSION.SDK_INT < 33 || c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == 0);
+        return new JSONObject().put("on", p.getBoolean("on", false)).put("gone", p.getBoolean("gone", false)).put("copies", p.getBoolean("copies", true)).put("logins", p.getBoolean("logins", true)).put("conts", p.getBoolean("conts", true)).put("arc", p.getBoolean("arc", true)).put("docker", p.getBoolean("docker", false)).put("pkgs", p.getBoolean("pkgs", true)).put("threats", p.getBoolean("threats", false)).put("hist", p.getBoolean("hist", false)).put("cams", p.getBoolean("cams", false)).put("camsOften", p.getBoolean("camsOften", false)).put("dsm", p.getBoolean("dsm", true)).put("often", p.getBoolean("often", false)).put("last", p.getLong("last", 0)).put("arcKnown", p.contains("arc:" + new Store(c).currentId())).put("state", state(c)).put("allowed", android.os.Build.VERSION.SDK_INT < 33 || c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == 0);
     }
     static void configure(Context c, JSONObject a) {
-        SharedPreferences p = prefs(c); SharedPreferences.Editor e = p.edit(); boolean was = p.getBoolean("on", false); for (String k : new String[] { "on", "gone", "copies", "conts", "logins", "arc", "docker", "pkgs", "hist", "cams", "camsOften", "dsm", "often" }) if (a.has(k)) e.putBoolean(k, a.optBoolean(k));
+        SharedPreferences p = prefs(c); SharedPreferences.Editor e = p.edit(); boolean was = p.getBoolean("on", false); for (String k : new String[] { "on", "gone", "copies", "conts", "logins", "arc", "docker", "pkgs", "threats", "hist", "cams", "camsOften", "dsm", "often" }) if (a.has(k)) e.putBoolean(k, a.optBoolean(k));
         if (was && a.has("on") && !a.optBoolean("on")) for (String k : p.getAll().keySet()) if (k.startsWith("seen:") || k.startsWith("miss:") || k.startsWith("blind:") || k.startsWith("state:") || k.startsWith("log:") || k.startsWith("camat:") || k.startsWith("note:at:")) e.remove(k);
         if (a.has("dsm")) for (String k : p.getAll().keySet()) if (k.startsWith("note:at:")) e.remove(k);
         if (a.has("cams")) for (String k : p.getAll().keySet()) if (k.startsWith("camat:")) e.remove(k); // counting starts anew
@@ -120,9 +120,20 @@ public class WatchJob extends JobService {
         } catch (Exception e) { missed(name, "log", e); }
         if (p.getBoolean("docker", false)) keep("img:", before, now, p, "imgat:" + id, 6 * 3600000L, new Ask() { public void ask(Map<String, String> n, Syno s) throws Exception { if (!s.has("SYNO.Docker.Image")) return; JSONArray l = s.data("SYNO.Docker.Image", 1, "list", new JSONObject().put("limit", -1).put("offset", 0).put("show_dsm", false), false).optJSONArray("images"); for (int i = 0; l != null && i < l.length(); i++) { JSONObject x = l.optJSONObject(i); if (x.optBoolean("upgradable")) n.put("img:" + x.optString("repository") + ":" + x.optString("tags"), Say.t("Новый образ: {0}", x.optString("repository"))); } } }, s, name);
         if (p.getBoolean("pkgs", true)) keep("pkg:", before, now, p, "pkgat:" + id, 12 * 3600000L, new Ask() { public void ask(Map<String, String> n, Syno s) throws Exception { JSONObject q = new JSONObject().put("blforcereload", now_); JSONArray own = s.data("SYNO.Core.Package", 2, "list", new JSONObject(), false).optJSONArray("packages"), a = s.data("SYNO.Core.Package.Server", 2, "list", q.put("blloadothers", false), false).optJSONArray("packages"), b = null; try { b = s.data("SYNO.Core.Package.Server", 2, "list", q.put("blloadothers", true), false).optJSONArray("packages"); } catch (IOException e) { } for (Late.One l : Late.of(own, a, b)) n.put("pkg:" + l.id + ":" + l.to, Say.t("Обновление пакета {0}: {1}, у вас {2}", l.name, l.to, l.was)); } }, s, name);
+        final Context box = c; if (p.getBoolean("threats", false)) keep("thr:", before, now, p, "thrat:" + id, 12 * 3600000L, new Ask() { public void ask(Map<String, String> n, Syno s) throws Exception {
+            long t = System.currentTimeMillis(); SharedPreferences w = prefs(box); if (now_ || Math.abs(t - w.getLong("thrgot", 0)) > 11 * 3600000L) try { threats(box, true); w.edit().putLong("thrgot", t).apply(); } catch (IOException e) { /* the kept list goes on serving */ } catch (JSONException e) { }
+            n.putAll(Threats.of(threats(box, false), s.data("SYNO.Core.System", 3, "info", new JSONObject(), false).optString("firmware_ver"), s.data("SYNO.Core.Package", 2, "list", new JSONObject(), false).optJSONArray("packages")));
+        } }, s, name);
         final JSONObject mark; try { mark = new JSONObject(p.getString("arc:" + id, "")); } catch (JSONException e) { return; } final String model = o.optString("model"); final Context x = c;
         if (p.getBoolean("arc", true) && model.length() > 0) keep("arc:", before, now, p, "arcat:" + id, 6 * 3600000L, new Ask() { public void ask(Map<String, String> n, Syno s) throws Exception { String kind = mark.optString("kind"); boolean known = kind.matches("arc|arx|rr"); JSONObject l = Plus.look(x, model, known ? kind : "", true); n.putAll(Arc.news(mark, l.optString("loader"), l.optString("control"))); } }, s, name);
     }
+    private static String read(java.io.InputStream i) throws java.io.IOException { try { java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] b = new byte[16384]; int n; while ((n = i.read(b)) > 0) o.write(b, 0, n); return o.toString("UTF-8"); } finally { i.close(); } }
+    private static final Object BOX = new Object();
+    /** The list of known holes: the newer of the one that came with the app and the one kept from GitHub. look: take a fresh one first. */
+    static JSONObject threats(Context c, boolean look) throws IOException, JSONException { synchronized (BOX) {
+        File f = new File(c.getFilesDir(), "threats.json"); if (look) { String got = Threats.ask().toString(); File t = new File(c.getFilesDir(), "threats.tmp"); FileOutputStream o = new FileOutputStream(t); try { o.write(got.getBytes("UTF-8")); } finally { o.close(); } if (!t.renameTo(f)) throw new IOException("BADLIST"); }
+        return Threats.newer(read(c.getAssets().open("threats.json")), f.isFile() && f.length() <= Threats.MAX * 2 ? read(new FileInputStream(f)) : null);
+    } }
     private interface Ask { void ask(Map<String, String> n, Syno s) throws Exception; }
     private static void keep(String pre, Set<String> before, Map<String, String> now, SharedPreferences p, String at, long every, Ask a, Syno s, String name) {
         long t = System.currentTimeMillis(); if (now_ || Math.abs(t - p.getLong(at, 0)) >= every) try { Map<String, String> n = new LinkedHashMap<String, String>(); a.ask(n, s); now.putAll(n); p.edit().putLong(at, t).apply(); return; } catch (Exception e) { missed(name, pre.substring(0, 3), e); }

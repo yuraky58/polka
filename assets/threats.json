@@ -355,15 +355,15 @@
   },
   {
    "id": "sa2617",
-   "lv": "soso",
-   "hit": false,
+   "lv": "bad",
+   "hit": true,
    "ru": [
     "Plex Media Server",
-    "Несколько дыр, самой опасной нужен вход администратора Plex."
+    "Через эти дыры уже взламывают, сообщает американское агентство CISA. Самой опасной нужен вход администратора Plex."
    ],
    "en": [
     "Plex Media Server",
-    "Several holes, the worst needs a Plex administrator to sign in."
+    "These holes are already used in attacks, says the US agency CISA. The worst one needs a Plex administrator's sign-in."
    ],
    "src": "Synology-SA-26:17",
    "packs": [

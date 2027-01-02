@@ -1,0 +1,25 @@
+# Once a day: is there a new hole in DSM or its packages? Opens an issue with a draft and may do nothing else: the list itself is changed by people.
+name: threats
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+  push: # a change of the robot itself: a trial run that only prints
+    paths: ['.github/scripts/threats.py', '.github/workflows/threats.yml']
+permissions: {}
+concurrency:
+  group: threats
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - name: Get the sources
+        run: git init -q . && git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA" && git checkout -q FETCH_HEAD
+      - name: Look for new holes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DRY: ${{ github.event_name == 'push' && '1' || '0' }}
+        run: python3 .github/scripts/threats.py
